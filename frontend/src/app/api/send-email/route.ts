@@ -1,0 +1,109 @@
+import { NextRequest, NextResponse } from 'next/server';
+import nodemailer from 'nodemailer';
+import connectDB from '@/lib/db';
+import Contact from '@/models/Contact';
+import Profile from '@/models/Profile';
+
+export async function POST(req: NextRequest) {
+  try {
+    await connectDB();
+    const body = await req.json();
+    const { contactId } = body;
+
+    if (!contactId) {
+      return NextResponse.json({ error: 'Contact ID is required' }, { status: 400 });
+    }
+
+    const contact = await Contact.findById(contactId);
+    if (!contact) {
+      return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+    }
+
+    if (!contact.subject || !contact.body) {
+      return NextResponse.json({ error: 'Email content (subject/body) has not been generated or is empty' }, { status: 400 });
+    }
+
+    // Set status to sending
+    contact.status = 'sending';
+    await contact.save();
+
+    // Fetch candidate profile to attach resume
+    const profile = await Profile.findOne({});
+    
+    // Configure Nodemailer SMTP Transporter
+    const host = process.env.SMTP_HOST;
+    const port = parseInt(process.env.SMTP_PORT || '587');
+    const secure = process.env.SMTP_SECURE === 'true';
+    const user = process.env.SMTP_USER;
+    const pass = process.env.SMTP_PASS;
+    const senderName = process.env.SENDER_NAME || profile?.name || 'Job Seeker';
+    const senderEmail = process.env.SENDER_EMAIL || profile?.email || user;
+
+    if (!host || !user || !pass) {
+      throw new Error('SMTP credentials are not fully configured in environment variables (.env.local)');
+    }
+
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure, // true for port 465, false for other ports
+      auth: {
+        user,
+        pass,
+      },
+    });
+
+    const attachments = [];
+    if (profile && profile.resumeBase64 && profile.resumeName) {
+      attachments.push({
+        filename: profile.resumeName,
+        content: Buffer.from(profile.resumeBase64, 'base64'),
+        contentType: profile.resumeMimeType || 'application/pdf',
+      });
+    }
+
+    const mailOptions = {
+      from: `"${senderName}" <${senderEmail}>`,
+      to: contact.email,
+      subject: contact.subject,
+      text: contact.body, // Text body
+      attachments: attachments,
+    };
+
+    // Send email
+    const info = await transporter.sendMail(mailOptions);
+    console.log('Email sent successfully:', info.messageId);
+
+    // Update contact status
+    contact.status = 'sent';
+    contact.sentAt = new Date();
+    contact.error = undefined;
+    await contact.save();
+
+    return NextResponse.json({
+      message: 'Email sent successfully',
+      messageId: info.messageId,
+      contact,
+    });
+
+  } catch (error: any) {
+    console.error('Error sending email:', error);
+
+    // Update contact status to failed
+    try {
+      const body = await req.json().catch(() => ({}));
+      if (body.contactId) {
+        const contact = await Contact.findById(body.contactId);
+        if (contact) {
+          contact.status = 'failed';
+          contact.error = error.message || 'SMTP sending failed';
+          await contact.save();
+        }
+      }
+    } catch (dbErr) {
+      console.error('Failed to update contact status to failed on email sending error:', dbErr);
+    }
+
+    return NextResponse.json({ error: error.message || 'Failed to send email' }, { status: 500 });
+  }
+}
