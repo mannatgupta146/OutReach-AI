@@ -3,6 +3,7 @@ import nodemailer from 'nodemailer';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
+import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
     const port = parseInt(process.env.SMTP_PORT || '587');
     const secure = process.env.SMTP_SECURE === 'true';
     const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS;
+    const pass = process.env.SMTP_PASS?.replace(/\s+/g, '');
     const senderName = process.env.SENDER_NAME || profile?.name || 'Job Seeker';
     const senderEmail = process.env.SENDER_EMAIL || profile?.email || user;
 
@@ -80,6 +81,9 @@ export async function POST(req: NextRequest) {
     contact.error = undefined;
     await contact.save();
 
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
+
     return NextResponse.json({
       message: 'Email sent successfully',
       messageId: info.messageId,
@@ -103,6 +107,9 @@ export async function POST(req: NextRequest) {
     } catch (dbErr) {
       console.error('Failed to update contact status to failed on email sending error:', dbErr);
     }
+
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
 
     return NextResponse.json({ error: error.message || 'Failed to send email' }, { status: 500 });
   }

@@ -1,22 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --background: #030712;
-  --foreground: #f3f4f6;
-  --card: rgba(17, 24, 39, 0.7);
-  --card-border: rgba(255, 255, 255, 0.08);
-  --card-hover: rgba(31, 41, 55, 0.8);
+  --background: #faf8f0; /* Premium yellowish white paper background */
+  --foreground: #1c1917; /* Warm dark stone 900 text */
+  --card: #ffffff; /* Solid white card panels */
+  --card-border: #e6e2d3; /* Warm stone-beige border */
+  --card-hover: #faf9f6;
   
-  --primary: #3b82f6;
-  --primary-glow: rgba(59, 130, 246, 0.15);
-  --secondary: #8b5cf6;
-  --accent: #06b6d4;
+  --primary: #2563eb; /* Deep royal blue accent */
+  --secondary: #f3eedd; /* Warm light beige secondary */
+  --accent: #2563eb;
   
-  --success: #10b981;
-  --warning: #f59e0b;
-  --error: #ef4444;
-  --muted: #9ca3af;
-  --muted-dark: #374151;
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #b91c1c;
+  --muted: #78716c; /* Muted stone 500 */
+  --muted-dark: #a8a29e;
 }
 
 @theme inline {
@@ -31,48 +30,160 @@
   --color-error: var(--error);
   --color-warning: var(--warning);
   --color-muted: var(--muted);
+  
+  /* Slightly scale up text sizes for enhanced readability */
+  --text-xs: 0.8125rem; /* 13px (was 12px) */
+  --text-sm: 0.9375rem; /* 15px (was 14px) */
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  background-image: 
-    radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.08) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.08) 0px, transparent 50%),
-    radial-gradient(at 50% 50%, rgba(6, 182, 212, 0.03) 0px, transparent 50%);
-  background-attachment: fixed;
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
   min-height: 100vh;
 }
 
-/* Glassmorphism Styles */
+/* Primary Button (Royal Blue Button with White Text) */
+.bg-primary {
+  background-color: #2563eb !important;
+  color: #faf8f0 !important;
+  border: 1px solid #2563eb !important;
+  font-weight: 500 !important;
+}
+
+.bg-primary:hover {
+  background-color: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+}
+
+/* Gradient buttons desaturated to flat royal blue */
+.from-primary.to-accent {
+  background-image: none !important;
+  background-color: #2563eb !important;
+  color: #faf8f0 !important;
+  border: 1px solid #2563eb !important;
+}
+
+.from-primary.to-accent:hover {
+  background-color: #1d4ed8 !important;
+  border-color: #1d4ed8 !important;
+}
+
+/* Secondary Button (Bordered Light Cream/Stone Button) */
+.bg-secondary {
+  background-color: #ffffff !important;
+  color: #2563eb !important;
+  border: 1px solid #d9d4c5 !important;
+}
+
+.bg-secondary:hover {
+  background-color: #f5f2e5 !important;
+  border-color: #c7c1b1 !important;
+}
+
+/* Global Light-mode Overrides for hardcoded Tailwind classes */
+
+.text-white {
+  color: #1c1917 !important; /* Stone 900 text */
+}
+
+/* Keep white text desaturated inside dark blue buttons */
+.bg-primary.text-white,
+.from-primary.to-accent.text-white,
+.bg-primary .text-white,
+a.bg-primary {
+  color: #faf8f0 !important;
+}
+
+/* White text icon components */
+.text-white.w-4.h-4,
+.text-white.w-5.h-5,
+.bg-zinc-900 .text-white {
+  color: #ffffff !important;
+}
+
+/* desaturate gray text for readability on cream backgrounds */
+.text-slate-300, .text-slate-400, .text-muted {
+  color: #78716c !important; /* Muted stone 500 */
+}
+
+.text-slate-500 {
+  color: #a8a29e !important;
+}
+
+/* Background panel normalizations mapping to cream paper */
+.bg-black\/10, .bg-black\/20, .bg-black\/30, .bg-black\/40 {
+  background-color: #f5f2e5 !important; /* Warm beige */
+}
+
+.bg-card\/25 {
+  background-color: #ffffff !important;
+}
+
+.bg-white\/5 {
+  background-color: rgba(28, 25, 23, 0.04) !important;
+}
+
+.hover\:bg-white\/5:hover {
+  background-color: rgba(28, 25, 23, 0.06) !important;
+}
+
+.hover\:text-white:hover {
+  color: #1c1917 !important;
+}
+
+/* Modal Dialog backdrop overlay */
+.bg-black\/60 {
+  background-color: rgba(28, 25, 23, 0.3) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+/* Flat UI Panel Overrides */
 .glass-panel {
   background: var(--card);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--card-border);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  border-radius: 12px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: 0 1px 3px 0 rgba(28, 25, 23, 0.04);
 }
 
 .glass-panel:hover {
-  background: var(--card-hover);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
+  border-color: #c7c1b1;
 }
 
 .glass-input {
-  background: rgba(17, 24, 39, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #fff;
-  transition: all 0.2s ease;
+  background: #ffffff;
+  border: 1px solid #e6e2d3;
+  color: #1c1917;
+  transition: border-color 0.15s ease;
 }
 
 .glass-input:focus {
   outline: none;
   border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary-glow);
-  background: rgba(17, 24, 39, 0.8);
+  background: #ffffff;
+}
+
+/* Status Badge Overrides (Light Mode Desaturated Colors) */
+.bg-success\/10 {
+  background-color: #f0fdf4 !important;
+  color: #166534 !important;
+  border-color: #bbf7d0 !important;
+}
+.bg-error\/10 {
+  background-color: #fef2f2 !important;
+  color: #991b1b !important;
+  border-color: #fecaca !important;
+}
+.bg-blue-500\/10 {
+  background-color: #f0f9ff !important;
+  color: #075985 !important;
+  border-color: #bae6fd !important;
+}
+.bg-purple-500\/10, .bg-violet-500\/10, .bg-cyan-500\/10 {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border-color: #bfdbfe !important;
 }
 
 /* Custom Scrollbar */
@@ -82,39 +193,22 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: rgba(3, 7, 18, 0.5);
+  background: #faf8f0;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: #e6e2d3;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
-}
-
-/* Glow effects */
-.text-glow {
-  text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
-}
-
-.glow-blue {
-  box-shadow: 0 0 20px rgba(59, 130, 246, 0.2);
-}
-
-.glow-purple {
-  box-shadow: 0 0 20px rgba(139, 92, 246, 0.2);
-}
-
-.glow-green {
-  box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
+  background: #c7c1b1;
 }
 
 /* Animations */
 @keyframes pulse-subtle {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(0.98); }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
 }
 
 .animate-pulse-subtle {

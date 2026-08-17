@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
-import { OpenAI } from 'openai';
+import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 
 export async function POST(req: NextRequest) {
   try {
@@ -61,19 +61,11 @@ Return the output strictly in the following JSON format:
 
     let aiResult: { name?: string; company?: string; role?: string; subject?: string; body?: string } = {};
 
-    const openAiKey = process.env.OPENAI_API_KEY;
     const geminiKey = process.env.GEMINI_API_KEY;
+    const mistralKey = process.env.MISTRAL_API_KEY;
+    const mistralModel = process.env.MISTRAL_MODEL || 'mistral-large-latest';
 
-    if (openAiKey && openAiKey !== 'your_openai_api_key_here') {
-      // Use OpenAI
-      const openai = new OpenAI({ apiKey: openAiKey });
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
-        messages: [{ role: 'user', content: prompt }],
-        response_format: { type: 'json_object' }
-      });
-      aiResult = JSON.parse(completion.choices[0].message.content || '{}');
-    } else if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
+    if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
       // Use Gemini via API
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
       const response = await fetch(url, {
@@ -98,8 +90,35 @@ Return the output strictly in the following JSON format:
         throw new Error('Invalid response structure from Gemini API');
       }
       aiResult = JSON.parse(textResponse);
+    } else if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
+      // Use Mistral API
+      const url = 'https://api.mistral.ai/v1/chat/completions';
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${mistralKey}`
+        },
+        body: JSON.stringify({
+          model: mistralModel,
+          messages: [{ role: 'user', content: prompt }],
+          response_format: { type: 'json_object' }
+        })
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Mistral API error: ${response.status} - ${errText}`);
+      }
+
+      const data = await response.json();
+      const textResponse = data.choices?.[0]?.message?.content;
+      if (!textResponse) {
+        throw new Error('Invalid response structure from Mistral API');
+      }
+      aiResult = JSON.parse(textResponse);
     } else {
-      throw new Error('No valid AI API keys (OpenAI or Gemini) configured in environment variables');
+      throw new Error('No valid AI API keys (Gemini or Mistral) configured in environment variables');
     }
 
     // Save generated details to contact
@@ -111,6 +130,9 @@ Return the output strictly in the following JSON format:
     
     contact.status = 'generated';
     await contact.save();
+
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
 
     return NextResponse.json({ contact });
 
@@ -131,6 +153,9 @@ Return the output strictly in the following JSON format:
     } catch (dbErr) {
       console.error('Failed to update contact status to failed:', dbErr);
     }
+
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
 
     return NextResponse.json({ error: error.message || 'Failed to generate email' }, { status: 500 });
   }

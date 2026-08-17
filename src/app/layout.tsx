@@ -25,19 +25,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} dark`}>
-      <body className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className="h-screen w-screen bg-background text-foreground flex flex-col md:flex-row overflow-hidden">
         {/* Sidebar Container */}
         <SidebarNav />
 
         {/* Main Content Area */}
-        <main className="flex-1 flex flex-col min-h-screen overflow-x-hidden">
+        <main className="flex-1 flex flex-col h-screen overflow-hidden">
           <header className="md:hidden flex items-center justify-between p-4 border-b border-card-border bg-card backdrop-blur-md sticky top-0 z-50">
-            <span className="text-xl font-bold bg-linear-to-r from-primary to-accent bg-clip-text text-transparent">
+            <span className="text-xl font-bold text-zinc-900">
               JobReach AI
             </span>
           </header>
-          <div className="flex-1 p-6 md:p-10 max-w-7xl w-full mx-auto">
+          <div className="flex-1 overflow-y-auto p-6 md:p-10 max-w-7xl w-full mx-auto">
             {children}
           </div>
         </main>

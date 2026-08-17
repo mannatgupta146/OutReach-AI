@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PDFParse } from 'pdf-parse';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
+import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 
 export async function POST(req: NextRequest) {
   try {
@@ -71,6 +72,9 @@ export async function POST(req: NextRequest) {
 
       contactsCreatedOrUpdated.push(contact);
     }
+
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
 
     return NextResponse.json({
       message: `Successfully extracted ${uniqueEmails.length} email addresses.`,

@@ -208,7 +208,7 @@ export default function ContactsPage() {
       {/* Header and Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight bg-linear-to-r from-white to-muted bg-clip-text text-transparent">
+          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">
             Contacts & Leads
           </h1>
           <p className="text-sm text-muted mt-2">
@@ -231,7 +231,7 @@ export default function ContactsPage() {
               setShowAddModal(true);
               setMessage({ text: '', type: '' });
             }}
-            className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all shadow-md shadow-primary/10 flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center gap-2 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             Add Contact

@@ -44,13 +44,13 @@ export default function SidebarNav() {
   ];
 
   return (
-    <aside className="w-full md:w-64 bg-card/40 border-b md:border-b-0 md:border-r border-card-border backdrop-blur-md flex flex-col h-auto md:h-screen sticky top-0 z-40">
+    <aside className="w-full md:w-64 bg-[#f3eedd] border-b md:border-b-0 md:border-r border-card-border flex flex-col h-auto md:h-screen sticky top-0 z-40">
       {/* Header / Logo */}
       <div className="p-6 border-b border-card-border flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-linear-to-tr from-primary to-accent flex items-center justify-center glow-blue">
+        <div className="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-900 flex items-center justify-center">
           <Send className="w-4 h-4 text-white" />
         </div>
-        <span className="text-xl font-bold bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent">
+        <span className="text-xl font-bold text-zinc-900">
           JobReach AI
         </span>
       </div>
@@ -67,11 +67,11 @@ export default function SidebarNav() {
               href={item.href}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm font-medium whitespace-nowrap md:whitespace-normal w-full
                 ${isActive 
-                  ? 'bg-primary/10 text-primary border-l-2 border-primary shadow-sm shadow-primary/5' 
-                  : 'text-muted hover:text-white hover:bg-white/5 border-l-2 border-transparent'
+                  ? 'bg-white text-stone-900 border-l-2 border-stone-900 shadow-xs' 
+                  : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 border-l-2 border-transparent'
                 }`}
             >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-primary' : 'text-muted'}`} />
+              <Icon className={`w-4 h-4 ${isActive ? 'text-stone-900' : 'text-stone-500'}`} />
               {item.name}
             </Link>
           );
@@ -80,16 +80,16 @@ export default function SidebarNav() {
 
       {/* User Section at the bottom */}
       <div className="p-6 border-t border-card-border hidden md:flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-white/5 border border-card-border flex items-center justify-center relative">
-          <User className="w-5 h-5 text-muted" />
+        <div className="w-10 h-10 rounded-full bg-[#e6e2d3] border border-card-border flex items-center justify-center relative">
+          <User className="w-5 h-5 text-stone-600" />
           <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-background 
             ${hasResume ? 'bg-success animate-pulse' : 'bg-error'}`} 
             title={hasResume ? 'Resume uploaded' : 'Resume missing'}
           />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-white truncate">{profileName}</p>
-          <p className="text-xs text-muted truncate">
+          <p className="text-sm font-medium text-zinc-900 truncate">{profileName}</p>
+          <p className="text-xs text-stone-500 truncate">
             {hasResume ? 'Resume Ready' : 'Upload Resume'}
           </p>
         </div>

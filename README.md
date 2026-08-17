@@ -1,36 +1,51 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# JobReach AI - Cold Email Recruiter Agent
 
-## Getting Started
+JobReach AI is an intelligent, full-stack Next.js application designed to automate and scale recruiter outreach for job seekers. Upload a PDF of recruiter lists/leads, let the AI agent (OpenAI or Gemini) personalize cold emails using your career profile, and send them out sequentially with your resume attached.
 
-First, run the development server:
+---
 
+## 🚀 Quick Start
+
+### 1. Prerequisites
+- **Node.js**: `v20+` or `v22+`
+- **MongoDB**: Ensure a local instance is running (`mongodb://localhost:27017/jobreach`) or obtain a MongoDB Atlas URL.
+- **Outbound Email**: A Gmail or standard SMTP account. For Gmail, you will need to generate an **App Password** from your Google Account security settings.
+
+### 2. Installation
+Navigate to the `frontend` directory and install the packages:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd frontend
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Configuration
+Copy the env template and customize your credentials:
+```bash
+cp .env.example .env.local
+```
+Open [`.env.local`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/.env.local) and edit the following:
+```env
+MONGODB_URI=mongodb://127.0.0.1:27017/jobreach
+GEMINI_API_KEY=your_gemini_key       # (or MISTRAL_API_KEY=your_mistral_key)
+SMTP_USER=your_email@gmail.com
+SMTP_PASS=your_gmail_app_password
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### 4. Running Locally
+Launch the Next.js development server:
+```bash
+npm run dev
+```
+Open **`http://localhost:3000`** in your browser.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 📖 Project Documentation
 
-To learn more about Next.js, take a look at the following resources:
+We have added detailed markdown documentation inside the [`docs/`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs) folder to help guide your setup, development, and understanding of the system architecture:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. **[`PRD.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/PRD.md) (Product Requirements Document)**: Outlines the product vision, core problem solved, user personas, and future development roadmaps.
+2. **[`TechStack.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/TechStack.md) (Technology Stack Specs)**: Detailed descriptions of the frontend styling (Tailwind CSS v4, Lucide), backend (Next.js serverless routing), database models (Mongoose), and parsing engines used.
+3. **[`Architecture.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Architecture.md) (System Architecture & Data Flows)**: Features a Mermaid flow diagram detailing the upload, extraction, AI draft generation, and Nodemailer email dispatch sequences.
+4. **[`Context.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Context.md) (Business & Outbound Best Practices)**: Contains guidelines on cold email lengths, personalization styles, data security/privacy configurations, and Gmail anti-spam sending strategies.
+5. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Memory.md) (Developer logs & Decisions)**: Records decisions (such as using SMTP App Passwords instead of OAuth 2.0 to reduce user friction) and notes on bugs resolved.

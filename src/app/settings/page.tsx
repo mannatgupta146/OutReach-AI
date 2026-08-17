@@ -144,7 +144,7 @@ export default function SettingsPage() {
     <div className="space-y-8 animate-fade-in pb-12">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-extrabold tracking-tight bg-linear-to-r from-white to-muted bg-clip-text text-transparent">
+        <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">
           Settings & Configurations
         </h1>
         <p className="text-sm text-muted mt-2">
@@ -160,10 +160,10 @@ export default function SettingsPage() {
           {/* Card: Profile Details */}
           <div className="glass-panel rounded-2xl p-6 space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                 <User className="w-4 h-4" />
               </div>
-              <h2 className="text-lg font-semibold text-white">Job Seeker Profile Context</h2>
+              <h2 className="text-lg font-semibold text-stone-900">Job Seeker Profile Context</h2>
             </div>
 
             <form onSubmit={handleProfileSave} className="space-y-4">
@@ -257,7 +257,7 @@ export default function SettingsPage() {
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className="px-6 py-3 bg-secondary hover:bg-secondary/95 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-secondary/10 items-center gap-2 inline-flex cursor-pointer disabled:opacity-50"
+                  className="px-6 py-3 bg-secondary hover:bg-secondary/95 text-white text-sm font-semibold rounded-xl transition-all items-center gap-2 inline-flex cursor-pointer disabled:opacity-50"
                 >
                   {savingProfile ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -274,10 +274,10 @@ export default function SettingsPage() {
           <div className="glass-panel rounded-2xl p-6 space-y-6">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary">
+                <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                   <Mail className="w-4 h-4" />
                 </div>
-                <h2 className="text-lg font-semibold text-white">SMTP Email Config Diagnostics</h2>
+                <h2 className="text-lg font-semibold text-stone-900">SMTP Email Config Diagnostics</h2>
               </div>
               
               <button
@@ -330,36 +330,36 @@ export default function SettingsPage() {
           {/* Card: Env variables guide */}
           <div className="glass-panel rounded-2xl p-6 space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-purple-500/10 flex items-center justify-center text-purple-400">
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
                 <Database className="w-4 h-4" />
               </div>
-              <h2 className="text-lg font-semibold text-white">Environment Details</h2>
+              <h2 className="text-lg font-semibold text-stone-900">Environment Details</h2>
             </div>
             
             <p className="text-xs text-muted">
               Verify that the following variables are loaded in your local server session (`.env.local`):
             </p>
 
-            <div className="space-y-3 font-mono text-[11px]">
-              <div className="p-3 bg-black/30 border border-card-border rounded-xl">
-                <p className="text-muted mb-1 text-[9px] uppercase tracking-wider font-semibold">MongoDB URI</p>
-                <p className="text-white truncate">MONGODB_URI</p>
+            <div className="space-y-3">
+              <div className="p-3 bg-[#f5f2e5] border border-card-border rounded-xl">
+                <p className="text-stone-500 mb-1 text-[11px] uppercase tracking-wider font-semibold">MongoDB URI</p>
+                <p className="text-stone-900 font-mono text-xs truncate">MONGODB_URI</p>
               </div>
-              <div className="p-3 bg-black/30 border border-card-border rounded-xl">
-                <p className="text-muted mb-1 text-[9px] uppercase tracking-wider font-semibold">SMTP Host</p>
-                <p className="text-white truncate">SMTP_HOST</p>
+              <div className="p-3 bg-[#f5f2e5] border border-card-border rounded-xl">
+                <p className="text-stone-500 mb-1 text-[11px] uppercase tracking-wider font-semibold">SMTP Host</p>
+                <p className="text-stone-900 font-mono text-xs truncate">SMTP_HOST</p>
               </div>
-              <div className="p-3 bg-black/30 border border-card-border rounded-xl">
-                <p className="text-muted mb-1 text-[9px] uppercase tracking-wider font-semibold">SMTP Username</p>
-                <p className="text-white truncate">SMTP_USER</p>
+              <div className="p-3 bg-[#f5f2e5] border border-card-border rounded-xl">
+                <p className="text-stone-500 mb-1 text-[11px] uppercase tracking-wider font-semibold">SMTP Username</p>
+                <p className="text-stone-900 font-mono text-xs truncate">SMTP_USER</p>
               </div>
-              <div className="p-3 bg-black/30 border border-card-border rounded-xl">
-                <p className="text-muted mb-1 text-[9px] uppercase tracking-wider font-semibold">AI Assistant API Key</p>
-                <p className="text-white truncate">OPENAI_API_KEY / GEMINI_API_KEY</p>
+              <div className="p-3 bg-[#f5f2e5] border border-card-border rounded-xl">
+                <p className="text-stone-500 mb-1 text-[11px] uppercase tracking-wider font-semibold">AI Assistant API Key</p>
+                <p className="text-stone-900 font-mono text-xs truncate">GEMINI_API_KEY / MISTRAL_API_KEY</p>
               </div>
             </div>
             
-            <div className="p-3.5 bg-yellow-500/5 border border-yellow-500/15 rounded-xl text-[11px] text-yellow-500/80 leading-relaxed">
+            <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 leading-relaxed">
               <strong>Note:</strong> Changes to `.env.local` require a local Next.js dev server restart to take effect on the node process.
             </div>
           </div>
@@ -367,23 +367,23 @@ export default function SettingsPage() {
           {/* Card: Gmail Help */}
           <div className="glass-panel rounded-2xl p-6 space-y-6">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-yellow-500/10 flex items-center justify-center text-yellow-500">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
                 <HelpCircle className="w-4 h-4" />
               </div>
-              <h2 className="text-lg font-semibold text-white">Gmail App Passwords Setup</h2>
+              <h2 className="text-lg font-semibold text-stone-900">Gmail App Passwords Setup</h2>
             </div>
 
-            <div className="space-y-4 text-xs text-muted leading-relaxed">
+            <div className="space-y-4 text-sm text-stone-600 leading-relaxed">
               <p>
-                If using Gmail, standard account passwords will be blocked by Google security. You must generate a secure **App Password**:
+                If using Gmail, standard account passwords will be blocked by Google security. You must generate a secure <strong className="text-stone-900 font-semibold">App Password</strong>:
               </p>
-              <ol className="list-decimal pl-4 space-y-2">
+              <ol className="list-decimal pl-4 space-y-2.5">
                 <li>Go to your <a href="https://myaccount.google.com/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Google Account portal</a>.</li>
-                <li>Make sure **2-Step Verification** is enabled under the **Security** tab.</li>
-                <li>Search for or go to the **App passwords** menu.</li>
-                <li>Select &ldquo;Mail&rdquo; and your device type, then click **Generate**.</li>
-                <li>Copy the 16-character generated password (e.g., `abcd efgh ijkl mnop`).</li>
-                <li>Paste it in your `SMTP_PASS` field inside your `.env.local` file (spaces can be omitted or kept).</li>
+                <li>Make sure <strong className="text-stone-900 font-semibold">2-Step Verification</strong> is enabled under the <strong className="text-stone-900 font-semibold">Security</strong> tab.</li>
+                <li>Search for or go to the <strong className="text-stone-900 font-semibold">App passwords</strong> menu.</li>
+                <li>Select &ldquo;Mail&rdquo; and your device type, then click <strong className="text-stone-900 font-semibold">Generate</strong>.</li>
+                <li>Copy the 16-character generated password (e.g., <code className="bg-[#f5f2e5] border border-card-border px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs">abcd efgh ijkl mnop</code>).</li>
+                <li>Paste it in your <code className="bg-[#f5f2e5] border border-card-border px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs">SMTP_PASS</code> field inside your <code className="bg-[#f5f2e5] border border-card-border px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs">.env.local</code> file (spaces can be omitted or kept).</li>
               </ol>
             </div>
           </div>

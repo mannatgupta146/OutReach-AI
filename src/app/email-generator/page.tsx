@@ -61,6 +61,10 @@ export default function EmailGeneratorPage() {
     body: ''
   });
 
+  // Batch Sending Limits & Delay
+  const [batchSize, setBatchSize] = useState<number>(10);
+  const [sendDelay, setSendDelay] = useState<number>(5);
+
   const [feedbackMsg, setFeedbackMsg] = useState({ text: '', type: '' });
   const [resumeName, setResumeName] = useState<string>('');
 
@@ -265,7 +269,7 @@ export default function EmailGeneratorPage() {
     alert('Bulk AI email generation completed!');
   };
 
-  // BULK OPERATION: Send All Generated Drafts
+  // BULK OPERATION: Send Generated Drafts in Batches
   const bulkSendEmails = async () => {
     const drafts = contacts.filter(c => c.status === 'generated');
     if (drafts.length === 0) {
@@ -278,22 +282,25 @@ export default function EmailGeneratorPage() {
       return;
     }
 
-    if (!confirm(`Are you sure you want to SEND all ${drafts.length} personalized emails? They will be sent with your resume attached, with a 2-second delay between each.`)) return;
+    // Slice the drafts list to match selected batch size limit
+    const draftsToSend = drafts.slice(0, batchSize);
+
+    if (!confirm(`Are you sure you want to SEND a batch of ${draftsToSend.length} personalized emails? They will be sent with your resume attached, with a ${sendDelay}-second delay between each.`)) return;
 
     setBulkStatus({
       inProgress: true,
       type: 'send',
-      total: drafts.length,
+      total: draftsToSend.length,
       currentIdx: 0,
       message: 'Preparing outbound batch...'
     });
 
-    for (let i = 0; i < drafts.length; i++) {
-      const item = drafts[i];
+    for (let i = 0; i < draftsToSend.length; i++) {
+      const item = draftsToSend[i];
       setBulkStatus(prev => ({
         ...prev,
         currentIdx: i + 1,
-        message: `Sending email to ${item.email} (${i + 1}/${drafts.length})...`
+        message: `Sending email to ${item.email} (${i + 1}/${draftsToSend.length})...`
       }));
 
       try {
@@ -306,9 +313,9 @@ export default function EmailGeneratorPage() {
         console.error(`Failed to send email to ${item.email}`, err);
       }
 
-      // Add a 2-second throttle delay between sends to prevent triggering email spam flags
-      if (i < drafts.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
+      // Add a configurable throttle delay between sends to prevent triggering email spam flags
+      if (i < draftsToSend.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, sendDelay * 1000));
       }
     }
 
@@ -321,7 +328,7 @@ export default function EmailGeneratorPage() {
     });
 
     fetchData(selectedContact?._id);
-    alert('Bulk email sending completed!');
+    alert(`Batch of ${draftsToSend.length} emails dispatched!`);
   };
 
   // Status color helper
@@ -341,7 +348,7 @@ export default function EmailGeneratorPage() {
       {/* Header and Bulk Control Panel */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight bg-linear-to-r from-white to-muted bg-clip-text text-transparent">
+          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">
             AI Email Generator
           </h1>
           <p className="text-sm text-muted mt-2">
@@ -349,7 +356,43 @@ export default function EmailGeneratorPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Batch controls */}
+          <div className="flex items-center gap-3 bg-black/20 border border-card-border/50 px-3.5 py-1.5 rounded-xl shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted font-medium">Batch:</span>
+              <select
+                value={batchSize}
+                onChange={(e) => setBatchSize(Number(e.target.value))}
+                disabled={bulkStatus.inProgress}
+                className="bg-black/40 border border-card-border/30 rounded-lg text-xs px-2 py-1 text-white focus:outline-none focus:border-primary"
+              >
+                <option value={5}>5 leads</option>
+                <option value={10}>10 leads</option>
+                <option value={20}>20 leads</option>
+                <option value={999}>Send All</option>
+              </select>
+            </div>
+            
+            <div className="w-px h-4 bg-card-border/50" />
+            
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-muted font-medium">Delay:</span>
+              <select
+                value={sendDelay}
+                onChange={(e) => setSendDelay(Number(e.target.value))}
+                disabled={bulkStatus.inProgress}
+                className="bg-black/40 border border-card-border/30 rounded-lg text-xs px-2 py-1 text-white focus:outline-none focus:border-primary"
+              >
+                <option value={2}>2s</option>
+                <option value={5}>5s</option>
+                <option value={10}>10s</option>
+                <option value={15}>15s</option>
+                <option value={30}>30s</option>
+              </select>
+            </div>
+          </div>
+
           <button
             onClick={bulkGenerateEmails}
             disabled={bulkStatus.inProgress || contacts.length === 0}
@@ -361,10 +404,10 @@ export default function EmailGeneratorPage() {
           <button
             onClick={bulkSendEmails}
             disabled={bulkStatus.inProgress || contacts.filter(c => c.status === 'generated').length === 0}
-            className="px-4 py-2.5 rounded-xl bg-linear-to-r from-primary to-accent hover:opacity-95 text-white text-sm font-medium transition-all shadow-md shadow-primary/10 flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2.5 rounded-xl bg-linear-to-r from-primary to-accent hover:opacity-95 text-white text-sm font-medium transition-all flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <Play className="w-4 h-4 text-white" />
-            Send All Drafts
+            Send Batch
           </button>
         </div>
       </div>
@@ -488,7 +531,7 @@ export default function EmailGeneratorPage() {
                     </p>
                     <button
                       onClick={generateEmailForSelected}
-                      className="px-6 py-2.5 bg-secondary hover:bg-secondary/95 text-white font-medium text-xs rounded-xl transition-all shadow-md shadow-secondary/15 flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
+                      className="px-6 py-2.5 bg-secondary hover:bg-secondary/95 text-white font-medium text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
                     >
                       <Sparkles className="w-4.5 h-4.5" />
                       Generate AI Email
@@ -611,7 +654,7 @@ export default function EmailGeneratorPage() {
                     <button
                       onClick={sendSelectedEmail}
                       disabled={sendingSingle || bulkStatus.inProgress}
-                      className="px-5 py-2 bg-primary hover:bg-primary/95 text-white rounded-xl text-xs font-medium transition-all shadow-md shadow-primary/10 flex items-center gap-2 cursor-pointer disabled:opacity-50 hover:scale-[1.01]"
+                      className="px-5 py-2 bg-primary hover:bg-primary/95 text-white rounded-xl text-xs font-medium transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 hover:scale-[1.01]"
                     >
                       {sendingSingle ? (
                         <>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
+import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 
 // GET: Fetch all contacts
 export async function GET() {
@@ -38,6 +39,9 @@ export async function POST(req: NextRequest) {
       status: 'extracted',
     });
 
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
+
     return NextResponse.json({ contact });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to create contact' }, { status: 500 });
@@ -69,6 +73,10 @@ export async function PUT(req: NextRequest) {
     if (emailBody !== undefined) contact.body = emailBody;
 
     await contact.save();
+
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
+
     return NextResponse.json({ contact });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to update contact' }, { status: 500 });
@@ -85,6 +93,8 @@ export async function DELETE(req: NextRequest) {
 
     if (all === 'true') {
       await Contact.deleteMany({});
+      // Update markdown status tracker
+      await updateOutboundStatusMarkdown();
       return NextResponse.json({ message: 'All contacts deleted successfully' });
     }
 
@@ -96,6 +106,9 @@ export async function DELETE(req: NextRequest) {
     if (!contact) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
     }
+
+    // Update markdown status tracker
+    await updateOutboundStatusMarkdown();
 
     return NextResponse.json({ message: 'Contact deleted successfully', id });
   } catch (error: any) {
