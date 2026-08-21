@@ -40,21 +40,23 @@ Profile Links:
 ${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n')}` : ''}
 
 RECRUITER / JOB CONTEXT:
+Target Email: ${contact.email}
+Context Block:
 ${contact.rawContext || 'No specific context provided.'}
 
 YOUR TASKS:
-1. Extract the recruiter's name (use "Hiring Team" or "Hiring Manager" if not found).
-2. Extract the company name (leave blank if not found).
-3. Extract the job role mentioned (leave blank if not found).
-4. Write a compelling, concise cold outreach email (120-160 words max) with these strict rules:
+1. Extract the recruiter's name, company name, and their job title strictly associated with the target email ("${contact.email}") from the context block.
+2. If the name is missing, use "Hiring Team" or "Hiring Manager".
+3. Write a compelling, concise cold outreach email (120-160 words max) with these strict rules:
 
 WRITING RULES (follow exactly):
 - DO NOT use em dashes (—) anywhere in the email. Use a period or rewrite the sentence instead.
 - DO NOT use a comma before "and" or "but" in any sentence.
 - DO NOT end the email with a question. End with a confident, forward-looking statement instead (e.g. "I've attached my resume and look forward to connecting." or "I'd love to bring this to your team.").
 - Write in first-person, natural, human voice. Not robotic or formal.
-- Mention the specific role and company if known.
-- Briefly connect the candidate's background to the role requirements.
+- The extracted job title belongs to the RECRUITER (e.g. HR Manager). DO NOT say you are applying for their job title. Instead, pitch yourself generally for a role that matches your bio.
+- Mention the company name naturally.
+- Briefly connect the candidate's background to the company's potential needs.
 - State that the resume is attached.
 - Keep it punchy and skimmable. No filler phrases.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.

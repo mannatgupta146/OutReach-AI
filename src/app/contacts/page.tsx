@@ -1,18 +1,18 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { 
-  Users, 
-  Plus, 
-  Trash2, 
-  Edit2, 
-  Search, 
-  Eye, 
-  EyeOff, 
-  X, 
-  Loader2, 
-  AlertCircle, 
-  CheckCircle2, 
+import {
+  Users,
+  Plus,
+  Trash2,
+  Edit2,
+  Search,
+  Eye,
+  EyeOff,
+  X,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
   ChevronRight,
   Filter
 } from 'lucide-react';
@@ -26,6 +26,7 @@ interface Contact {
   rawContext?: string;
   status: 'extracted' | 'generating' | 'generated' | 'sending' | 'sent' | 'failed';
   error?: string;
+  sentAt?: string;
   createdAt: string;
 }
 
@@ -34,15 +35,17 @@ export default function ContactsPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  
+  const [sortField, setSortField] = useState<'company' | 'recruiter' | 'date'>('company');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
   // Modals state
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [viewingContext, setViewingContext] = useState<string | null>(null);
-  
+
   // Active editing contact
   const [currentContact, setCurrentContact] = useState<Partial<Contact>>({});
-  
+
   // Form states
   const [formData, setFormData] = useState({
     name: '',
@@ -181,7 +184,7 @@ export default function ContactsPage() {
       sent: 'bg-success/10 text-success border-success/20',
       failed: 'bg-error/10 text-error border-error/20'
     };
-    
+
     return (
       <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${classes[status as keyof typeof classes] || 'bg-white/5 border-white/10 text-muted'}`}>
         {status}
@@ -192,15 +195,29 @@ export default function ContactsPage() {
   // Filter and search logic
   const filteredContacts = contacts.filter(contact => {
     const query = searchQuery.toLowerCase();
-    const matchesSearch = 
+    const matchesSearch =
       contact.email.toLowerCase().includes(query) ||
       (contact.company || '').toLowerCase().includes(query) ||
       (contact.role || '').toLowerCase().includes(query) ||
       (contact.name || '').toLowerCase().includes(query);
 
     const matchesStatus = statusFilter === 'all' || contact.status === statusFilter;
-    
+
     return matchesSearch && matchesStatus;
+  }).sort((a, b) => {
+    if (sortField === 'company') {
+      const compA = (a.company || '').toLowerCase();
+      const compB = (b.company || '').toLowerCase();
+      return sortDir === 'asc' ? compA.localeCompare(compB) : compB.localeCompare(compA);
+    } else if (sortField === 'recruiter') {
+      const recA = (a.name || '').toLowerCase();
+      const recB = (b.name || '').toLowerCase();
+      return sortDir === 'asc' ? recA.localeCompare(recB) : recB.localeCompare(recA);
+    } else {
+      const dateA = new Date(a.createdAt).getTime();
+      const dateB = new Date(b.createdAt).getTime();
+      return sortDir === 'asc' ? dateA - dateB : dateB - dateA;
+    }
   });
 
   return (
@@ -215,7 +232,7 @@ export default function ContactsPage() {
             View, search, and manage recruiter email addresses extracted from your PDF leads.
           </p>
         </div>
-        
+
         <div className="flex items-center gap-3">
           {contacts.length > 0 && (
             <button
@@ -254,15 +271,15 @@ export default function ContactsPage() {
         </div>
 
         {/* Filter buttons */}
-        <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
+        <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 no-scrollbar">
           <Filter className="w-4 h-4 text-muted shrink-0" />
-          {['all', 'extracted', 'generated', 'sent', 'failed'].map((status) => (
+          {['all', 'extracted', 'generated', 'sending', 'sent', 'failed'].map((status) => (
             <button
               key={status}
               onClick={() => setStatusFilter(status)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap
-                ${statusFilter === status 
-                  ? 'bg-primary/20 text-primary border border-primary/30' 
+                ${statusFilter === status
+                  ? 'bg-primary/20 text-primary border border-primary/30'
                   : 'text-muted border border-transparent hover:text-white hover:bg-white/5'
                 }`}
             >
@@ -284,8 +301,8 @@ export default function ContactsPage() {
             <Users className="w-12 h-12 text-muted mx-auto mb-4 opacity-50" />
             <h3 className="text-lg font-medium text-white">No contacts found</h3>
             <p className="text-sm text-muted mt-1 max-w-sm mx-auto">
-              {searchQuery || statusFilter !== 'all' 
-                ? 'Try adjusting your search query or status filter criteria.' 
+              {searchQuery || statusFilter !== 'all'
+                ? 'Try adjusting your search query or status filter criteria.'
                 : 'Upload a leads list PDF in the Dashboard to automatically populate contacts.'}
             </p>
           </div>
@@ -294,43 +311,62 @@ export default function ContactsPage() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-card-border bg-black/20 text-xs font-semibold text-muted uppercase tracking-wider">
-                  <th className="p-4 pl-6">Company / Recruiter</th>
+                  <th
+                    className="p-4 pl-6 cursor-pointer hover:text-white transition-colors select-none"
+                    onClick={() => { if (sortField === 'company') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('company'); setSortDir('asc'); } }}
+                  >
+                    Company {sortField === 'company' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
+                  </th>
+                  <th
+                    className="p-4 cursor-pointer hover:text-white transition-colors select-none"
+                    onClick={() => { if (sortField === 'recruiter') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('recruiter'); setSortDir('asc'); } }}
+                  >
+                    Recruiter {sortField === 'recruiter' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
+                  </th>
                   <th className="p-4">Role</th>
                   <th className="p-4">Email</th>
-                  <th className="p-4">Status</th>
+                  <th
+                    className="p-4 cursor-pointer hover:text-white transition-colors select-none"
+                    onClick={() => { if (sortField === 'date') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('date'); setSortDir('desc'); } }}
+                  >
+                    Status {sortField === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
+                  </th>
                   <th className="p-4 text-right pr-6">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-card-border/50 text-sm">
                 {filteredContacts.map((contact) => (
                   <tr key={contact._id} className="hover:bg-white/5 transition-colors">
-                    {/* Company / Name */}
-                    <td className="p-4 pl-6">
-                      <div>
-                        <p className="font-semibold text-white truncate max-w-50">
-                          {contact.company || 'Not Extracted'}
-                        </p>
-                        <p className="text-xs text-muted mt-0.5 truncate max-w-50">
-                          {contact.name || 'Hiring Manager'}
-                        </p>
-                      </div>
+                    {/* Company */}
+                    <td className="p-4 pl-6 font-semibold text-white wrap-break-word whitespace-normal max-w-50">
+                      {contact.company || 'Not Extracted'}
                     </td>
-                    
+
+                    {/* Recruiter */}
+                    <td className="p-4 text-slate-300 wrap-break-word whitespace-normal max-w-37.5">
+                      {contact.name || 'Hiring Manager'}
+                    </td>
+
                     {/* Role */}
                     <td className="p-4">
-                      <p className="text-white font-medium truncate max-w-37.5">
+                      <p className="text-white font-medium wrap-break-word whitespace-normal max-w-40">
                         {contact.role || 'Not Inferred'}
                       </p>
                     </td>
 
                     {/* Email */}
-                    <td className="p-4 font-mono text-xs text-muted">
+                    <td className="p-4 font-mono text-xs text-muted break-all">
                       {contact.email}
                     </td>
 
                     {/* Status Badge */}
                     <td className="p-4">
                       {getStatusBadge(contact.status)}
+                      {contact.status === 'sent' && contact.sentAt && (
+                        <p className="text-[10px] text-slate-400 mt-1 font-mono whitespace-nowrap select-none">
+                          {new Date(contact.sentAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} • {new Date(contact.sentAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                        </p>
+                      )}
                       {contact.status === 'failed' && contact.error && (
                         <p className="text-[10px] text-error mt-1 truncate max-w-37.5" title={contact.error}>
                           {contact.error}
@@ -339,7 +375,7 @@ export default function ContactsPage() {
                     </td>
 
                     {/* Actions */}
-                    <td className="p-4 text-right pr-6 space-x-2">
+                    <td className="p-4 text-right pr-6 space-x-2 whitespace-nowrap">
                       {contact.rawContext && (
                         <button
                           onClick={() => setViewingContext(contact.rawContext || null)}
@@ -378,7 +414,7 @@ export default function ContactsPage() {
           <div className="glass-panel w-full max-w-xl rounded-2xl overflow-hidden animate-scale-in">
             <div className="p-6 border-b border-card-border flex items-center justify-between">
               <h3 className="text-lg font-bold text-white">Extracted PDF Context</h3>
-              <button 
+              <button
                 onClick={() => setViewingContext(null)}
                 className="p-1 rounded-lg hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
               >
@@ -413,7 +449,7 @@ export default function ContactsPage() {
               <h3 className="text-lg font-bold text-white">
                 {showAddModal ? 'Add Recruiter Lead' : 'Edit Recruiter Details'}
               </h3>
-              <button 
+              <button
                 onClick={() => {
                   setShowAddModal(false);
                   setShowEditModal(false);
@@ -468,7 +504,7 @@ export default function ContactsPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
-                    Target Job Role
+                    Recruiter's Job Title
                   </label>
                   <input
                     type="text"
@@ -481,8 +517,8 @@ export default function ContactsPage() {
 
                 {message.text && (
                   <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
-                    ${message.type === 'success' 
-                      ? 'bg-success/10 text-success border border-success/20' 
+                    ${message.type === 'success'
+                      ? 'bg-success/10 text-success border border-success/20'
                       : 'bg-error/10 text-error border border-error/20'}`}>
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{message.text}</span>

@@ -34,7 +34,7 @@ flowchart TD
     %% AI Generation Flow
     Model_Profile -->|Read Candidate Bio| API_Generate
     Model_Contact -->|Read Raw Recruiter Context| API_Generate
-    API_Generate -->|Query prompt| LLM_Service[AI: Gemini / Mistral]
+    API_Generate -->|Query prompt| LLM_Service[AI: Mistral]
     LLM_Service -->|Return structured JSON| API_Generate
     API_Generate -->|Save Subject, Body, Company & Role| Model_Contact
     
@@ -46,7 +46,6 @@ flowchart TD
     
     %% Diagnostics Flow
     API_TestSMTP -->|Verify Auth credentials| SMTP_Server([Outbound SMTP Server])
-end
 ```
 
 ---
@@ -69,7 +68,7 @@ end
    - The candidate's `Profile` details (name, email, and bio).
    - The `Contact` document (which contains the `rawContext` extracted from the PDF).
 3. The server builds a structured system prompt that orders the LLM to extract company details and write a cold email referencing the candidate's achievements.
-4. The LLM (Gemini `gemini-2.5-flash` or Mistral `mistral-large-latest`) parses the context, structures the output, and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
+4. The LLM (Mistral `mistral-medium-latest` / `mistral-large-latest`) parses the context, structures the output, and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
 5. The API route updates the contact in MongoDB and flags the status as `generated`.
 
 ### C. SMTP Dispatching Sequence

@@ -15,8 +15,16 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Rationale**: Local disk writing can trigger permission errors (e.g., macOS `EPERM` operation blocks) and files are lost when deploying to containerized or serverless hosting environments (like Vercel, which has a read-only filesystem). Saving the file directly in MongoDB ensures portability.
 
 ### C. Sequential Rate-Throttled Batch Sending
+### C. Global Background Action Context & Navigation Persistence
+- **Decision**: Bulk sending and draft generation operations were lifted from local page components into a global `BulkActionContext`.
+- **Rationale**: When using local page states, switching tabs or screens causes the component to unmount, immediately terminating any active bulk operations. A global React Context Provider wraps the entire layout, keeping bulk loops running seamlessly in the background and resyncing progress bars upon tab return. Added a manual "Stop Processing" button to cleanly interrupt background tasks.
+
+### D. Sequential Rate-Throttled Batch Sending & Double-Send API Safeguards
 - **Decision**: Bulk sending of emails is designed as a sequential loop on the client side with a **2-second throttle delay** between requests, rather than bulk-dispatching all requests in parallel (`Promise.all`).
-- **Rationale**: Outbound bulk mails without a delay trigger email provider rate-limits, resulting in SMTP rejection errors, and risk flagging the sender's domain as a spam engine. The 2-second sequential throttle ensures safe, steady delivery.
+- **Safety Guards**: Implemented a backend guard in `/api/send-email/route.ts` that immediately blocks outgoing mail if the lead's status is already `sending`. Added a manual browser confirmation dialog to prevent accidental double-clicks from resending already-sent emails.
+- **AI Engines**: Switched exclusively to Mistral AI endpoint completions (`mistral-medium-latest`) to bypass Gemini API limits. Banned AI from outputting raw HTML tags directly in raw text completions.
+- **Dynamic Links System**: Profile links are stored in an array of `{label, url}` blocks rather than fixed fields, supporting quick toggles for preset chips and custom additions. Presets have locked labels to prevent renaming errors.
+- **HTML Delivery Conversion**: Mails are delivered as dual text/HTML messages. URLs in the body text are automatically linkified (`<a>` tags) during transporter compilation.
 
 ---
 
@@ -24,20 +32,23 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ### A. Next.js Turbopack pdf-parse Import Failure
 - **Symptom**: Turbopack build failed with the error:
-  `Error: Export default doesn't exist in target module. The export default was not found in module pdf-parse/dist/pdf-parse/esm/index.js`
-- **Root Cause**: The installed version of `pdf-parse` (v2.4.5) is a ESM typescript wrapper. It exports a named class `{ PDFParse }` rather than a default function export.
-- **Resolution**: Updated `src/app/api/extract-emails/route.ts` to import `PDFParse` and instantiate it:
+   `Error: Export default doesn't exist in target module. The export default was not found in module pdf-parse/dist/pdf-parse/esm/index.js`
+- **Root Cause**: The installed version of `pdf-parse` (v2.4.5) is an ESM typescript wrapper. It exports a named class `{ PDFParse }` rather than a default function export. Additionally, Next.js requires listing ESM worker libraries in `serverExternalPackages` inside `next.config.ts` to prevent worker thread bundling failures.
+- **Resolution**: Updated `src/app/api/extract-emails/route.ts` to import `PDFParse` and pass a `Uint8Array` instead of a Node `Buffer` since the ESM version expects typed arrays. Added `pdfjs-dist` and `pdf-parse` to `serverExternalPackages` in `next.config.ts`.
   ```typescript
   import { PDFParse } from 'pdf-parse';
+  const buffer = new Uint8Array(bytes);
   const parser = new PDFParse(buffer);
   const pdfData = await parser.getText();
   ```
 
-### B. Next.js Build TypeScript Compilation Failures
-- **Symptom**: Next.js production build check crashed with:
-  `error TS2304: Cannot find name 'Mail'` in `src/app/page.tsx`.
-- **Root Cause**: The `Mail` icon from `lucide-react` was used in the TSX code but was missing from the import list at the top of the file.
-- **Resolution**: Updated the imports block in [`page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/frontend/src/app/page.tsx) to import `Mail`.
+### B. Recruiter Table Context Overlap
+- **Symptom**: In dense PDF files listing multiple recruiters, a sliding window of 500 characters captured overlapping data, causing the AI to confuse recruiters, names, and titles.
+- **Resolution**: Replaced the 500-character block parser with a precise line-by-line extraction scanner. It matches lines containing the email address and only pulls the immediate line block to guarantee zero bleed-through from adjacent recruiters.
+
+### C. Company / Recruiter Table Sorting Layout
+- **Symptom**: The combined 'Company / Recruiter' column made alphabetical sorting confusing. Adding separate dropdowns created a cluttered toolbar layout.
+- **Resolution**: Split the column into two distinct columns ('Company' and 'Recruiter') and made their table headers clickable sort triggers (Company, Recruiter, and Status/Date). Added explicit CSS cell formatting (`wrap-break-word` and `whitespace-normal`) to handle long values without stretching the table or creating horizontal scrollbars.
 
 ---
 
@@ -50,23 +61,23 @@ This log serves as a persistent record of engineering decisions, bugs encountere
     ...
   });
   ```
-- **AI API Fallback**: The AI route automatically evaluates `GEMINI_API_KEY` first. If missing, it queries the `MISTRAL_API_KEY` endpoint. Ensure prompts stay generic enough to prevent provider-specific formatting differences.
 - **Spam Scoring**: Advise users to ensure the candidate biography has links to their LinkedIn or GitHub to improve outreach trust score.
 
 ---
 
 ## 4. Current Status: What's Done
 The initial version of JobReach AI is completely built, compilation-tested, and fully documented:
-1. **Next.js Fullstack Bootstrap**: The application is structured inside the `frontend/` directory.
+1. **Next.js Fullstack Bootstrap**: The application is structured inside the workspace root.
 2. **MongoDB Schemas**: Formulated cached connection singleton (`db.ts`) and schemas (`Contact.ts` and `Profile.ts`).
 3. **Outbound APIs**: Created backend routers for email parsing (`/api/extract-emails`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
-4. **Visual Dashboard Console**: Built four highly interactive, styled dark-mode screens:
+4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige glassmorphic screens:
    - **Dashboard**: Central metrics, profile configs, and uploader dropzone.
-   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, and raw context hover panel.
-   - **Email Generator Workspace**: Sidebar recruiter list, markdown text editor, and single-click or bulk dispatch mechanisms (with sequential sending and rate throttles).
-   - **Settings Hub**: masked environment variables panel, App Password tutorial guides, and SMTP connection verification portal.
-5. **Resolved Turbopack Bundler Incompatibilities**: Addressed import errors for the ESM parser wrapper and corrected missing React icons.
-6. **Documentation Suite**: Added root guides (`README.md`, `CLAUDE.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`).
+   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, clickable table header sorting, and raw context hover panel.
+   - **Email Generator Workspace**: Sidebar recruiter list with search filter, status color coding (green/red/yellow/blue), optimized compact layout elements, and single-click or bulk dispatch mechanisms.
+   - **Settings Hub**: Masked environment variables panel containing SMTP and `MISTRAL_API_KEY` status trackers, App Password tutorial guides, and profile links manager.
+5. **Global Background context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
+6. **Resolved Turbopack Bundler Incompatibilities**: Addressed import errors for the ESM parser wrapper and corrected missing React icons.
+7. **Documentation Suite**: Added root guides (`README.md`, `CLAUDE.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`).
 
 ---
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { 
   Mail, 
   Send, 
@@ -13,8 +13,11 @@ import {
   RotateCw,
   FileText,
   Clock,
-  Play
+  Play,
+  Square,
+  Search
 } from 'lucide-react';
+import { useBulkAction } from '@/context/BulkActionContext';
 
 interface Contact {
   _id: string;
@@ -28,32 +31,23 @@ interface Contact {
   body?: string;
   sentAt?: string;
   error?: string;
+  createdAt?: string;
 }
 
 export default function EmailGeneratorPage() {
+  const { bulkStatus, bulkGenerateEmails, bulkSendEmails, stopBulkAction } = useBulkAction();
+
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [sortBy, setSortBy] = useState<'name' | 'date'>('name');
   
   // Single contact action loading states
   const [generatingSingle, setGeneratingSingle] = useState(false);
   const [sendingSingle, setSendingSingle] = useState(false);
   const [savingSingle, setSavingSingle] = useState(false);
-  
-  // Bulk operations states
-  const [bulkStatus, setBulkStatus] = useState<{
-    inProgress: boolean;
-    type: 'generate' | 'send' | null;
-    currentIdx: number;
-    total: number;
-    message: string;
-  }>({
-    inProgress: false,
-    type: null,
-    currentIdx: 0,
-    total: 0,
-    message: ''
-  });
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
 
   // Edit fields state
   const [emailFields, setEmailFields] = useState({
@@ -195,6 +189,14 @@ export default function EmailGeneratorPage() {
   // Send Email for Selected Contact
   const sendSelectedEmail = async () => {
     if (!selectedContact) return;
+
+    if (selectedContact.status === 'sent') {
+      const ok = confirm(
+        `⚠️ Already Sent!\n\n${selectedContact.email} has already received this email.\n\nDo you want to send it again?`
+      );
+      if (!ok) return;
+    }
+
     setSendingSingle(true);
     setFeedbackMsg({ text: '', type: '' });
 
@@ -220,7 +222,7 @@ export default function EmailGeneratorPage() {
   };
 
   // BULK OPERATION: Generate for All Extracted Contacts
-  const bulkGenerateEmails = async () => {
+  const handleBulkGenerate = async () => {
     const extractedList = contacts.filter(c => c.status === 'extracted' || c.status === 'failed');
     if (extractedList.length === 0) {
       alert('No extracted or failed leads found to generate drafts for.');
@@ -229,48 +231,14 @@ export default function EmailGeneratorPage() {
 
     if (!confirm(`Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`)) return;
 
-    setBulkStatus({
-      inProgress: true,
-      type: 'generate',
-      total: extractedList.length,
-      currentIdx: 0,
-      message: 'Starting bulk AI generation...'
+    await bulkGenerateEmails(extractedList, () => {
+      fetchData(selectedContact?._id);
+      alert('Bulk AI email generation completed!');
     });
-
-    for (let i = 0; i < extractedList.length; i++) {
-      const item = extractedList[i];
-      setBulkStatus(prev => ({
-        ...prev,
-        currentIdx: i + 1,
-        message: `Personalizing draft for ${item.email} (${i + 1}/${extractedList.length})...`
-      }));
-
-      try {
-        await fetch('/api/generate-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contactId: item._id })
-        });
-      } catch (err) {
-        console.error(`Failed to generate email for ${item.email}`, err);
-      }
-    }
-
-    setBulkStatus({
-      inProgress: false,
-      type: null,
-      currentIdx: 0,
-      total: 0,
-      message: ''
-    });
-
-    // Refresh and preserve selected contact if possible
-    fetchData(selectedContact?._id);
-    alert('Bulk AI email generation completed!');
   };
 
   // BULK OPERATION: Send Generated Drafts in Batches
-  const bulkSendEmails = async () => {
+  const handleBulkSend = async () => {
     const drafts = contacts.filter(c => c.status === 'generated');
     if (drafts.length === 0) {
       alert('No generated drafts ready to send.');
@@ -282,53 +250,14 @@ export default function EmailGeneratorPage() {
       return;
     }
 
-    // Slice the drafts list to match selected batch size limit
     const draftsToSend = drafts.slice(0, batchSize);
 
     if (!confirm(`Are you sure you want to SEND a batch of ${draftsToSend.length} personalized emails? They will be sent with your resume attached, with a ${sendDelay}-second delay between each.`)) return;
 
-    setBulkStatus({
-      inProgress: true,
-      type: 'send',
-      total: draftsToSend.length,
-      currentIdx: 0,
-      message: 'Preparing outbound batch...'
+    await bulkSendEmails(draftsToSend, sendDelay, () => {
+      fetchData(selectedContact?._id);
+      alert(`Batch of ${draftsToSend.length} emails dispatched!`);
     });
-
-    for (let i = 0; i < draftsToSend.length; i++) {
-      const item = draftsToSend[i];
-      setBulkStatus(prev => ({
-        ...prev,
-        currentIdx: i + 1,
-        message: `Sending email to ${item.email} (${i + 1}/${draftsToSend.length})...`
-      }));
-
-      try {
-        await fetch('/api/send-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contactId: item._id })
-        });
-      } catch (err) {
-        console.error(`Failed to send email to ${item.email}`, err);
-      }
-
-      // Add a configurable throttle delay between sends to prevent triggering email spam flags
-      if (i < draftsToSend.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, sendDelay * 1000));
-      }
-    }
-
-    setBulkStatus({
-      inProgress: false,
-      type: null,
-      currentIdx: 0,
-      total: 0,
-      message: ''
-    });
-
-    fetchData(selectedContact?._id);
-    alert(`Batch of ${draftsToSend.length} emails dispatched!`);
   };
 
   // Status color helper
@@ -342,6 +271,29 @@ export default function EmailGeneratorPage() {
       default:           return 'bg-stone-400';
     }
   };
+
+  // Filter and sort contacts list
+  const filteredContacts = contacts
+    .filter(c => {
+      const matchesSearch = 
+        c.name?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+        c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.company?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        c.status.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesStatus = statusFilter === 'all' || c.status === statusFilter;
+      return matchesSearch && matchesStatus;
+    })
+    .sort((a, b) => {
+      if (sortBy === 'name') {
+        const nameA = (a.company || a.name || a.email).toLowerCase();
+        const nameB = (b.company || b.name || b.email).toLowerCase();
+        return nameA.localeCompare(nameB);
+      } else {
+        const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return dateB - dateA; // Newest first
+      }
+    });
 
   return (
     <div className="space-y-6 animate-fade-in h-[calc(100vh-80px)] flex flex-col">
@@ -393,22 +345,34 @@ export default function EmailGeneratorPage() {
             </div>
           </div>
 
-          <button
-            onClick={bulkGenerateEmails}
-            disabled={bulkStatus.inProgress || contacts.length === 0}
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 border border-card-border text-stone-700 text-sm font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
-          >
-            <Sparkles className="w-4 h-4 text-purple-600" />
-            Generate All Drafts
-          </button>
-          <button
-            onClick={bulkSendEmails}
-            disabled={bulkStatus.inProgress || contacts.filter(c => c.status === 'generated').length === 0}
-            className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
-          >
-            <Play className="w-4 h-4 text-white" />
-            Send Batch
-          </button>
+          {bulkStatus.inProgress ? (
+            <button
+              onClick={stopBulkAction}
+              className="px-5 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-sm font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
+            >
+              <Square className="w-4 h-4 fill-white" />
+              Stop Processing
+            </button>
+          ) : (
+            <>
+              <button
+                onClick={handleBulkGenerate}
+                disabled={contacts.length === 0}
+                className="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 border border-card-border text-stone-700 text-sm font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
+              >
+                <Sparkles className="w-4 h-4 text-purple-600" />
+                Generate All Drafts
+              </button>
+              <button
+                onClick={handleBulkSend}
+                disabled={contacts.filter(c => c.status === 'generated').length === 0}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
+              >
+                <Play className="w-4 h-4 text-white" />
+                Send Batch
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -433,10 +397,45 @@ export default function EmailGeneratorPage() {
         
         {/* Left: Contacts List Sidebar */}
         <div className="w-full md:w-80 bg-card/25 border border-card-border rounded-2xl flex flex-col min-h-0">
-          <div className="p-4 border-b border-card-border">
-            <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
-              Recruiter List ({contacts.length})
-            </h3>
+          <div className="p-4 border-b border-card-border space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-muted uppercase tracking-wider">
+                Recruiter List ({contacts.length})
+              </h3>
+              <button
+                onClick={() => setSortBy(s => s === 'name' ? 'date' : 'name')}
+                className="text-[10px] font-bold text-primary hover:text-primary/80 transition-colors cursor-pointer select-none bg-primary/10 px-2 py-0.5 border border-primary/20 rounded-md"
+              >
+                Sort: {sortBy === 'name' ? 'A-Z' : 'Newest'}
+              </button>
+            </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
+              <input
+                type="text"
+                placeholder="Search leads..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 bg-[#f5f2e5] hover:bg-[#eae7d9] border border-card-border/80 rounded-lg text-xs text-stone-900 focus:outline-none focus:ring-1 focus:ring-primary transition-all placeholder:text-stone-500"
+              />
+            </div>
+            
+            {/* Status filter chips */}
+            <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+              {['all', 'extracted', 'generated', 'sending', 'sent', 'failed'].map((status) => (
+                <button
+                  key={status}
+                  onClick={() => setStatusFilter(status)}
+                  className={`px-2 py-1 rounded text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap border
+                    ${statusFilter === status
+                      ? 'bg-primary/20 text-primary border-primary/30'
+                      : 'text-stone-500 border-transparent hover:text-white hover:bg-white/5'
+                    }`}
+                >
+                  {status}
+                </button>
+              ))}
+            </div>
           </div>
 
           {loadingList ? (
@@ -449,9 +448,14 @@ export default function EmailGeneratorPage() {
               <Mail className="w-8 h-8 opacity-40 mb-2" />
               <span className="text-xs">No recruiters in database.</span>
             </div>
+          ) : filteredContacts.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-muted">
+              <Mail className="w-8 h-8 opacity-40 mb-2" />
+              <span className="text-xs">No matching leads found.</span>
+            </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
-              {contacts.map((c) => (
+              {filteredContacts.map((c) => (
                 <button
                   key={c._id}
                   onClick={() => selectContactItem(c)}
@@ -591,7 +595,11 @@ export default function EmailGeneratorPage() {
                     <div className="p-3 bg-success/10 text-success border border-success/20 rounded-xl flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4 shrink-0" />
-                        <span>Sent on {new Date(selectedContact.sentAt).toLocaleString()}</span>
+                        <span>Sent on {new Date(selectedContact.sentAt).toLocaleString('en-US', {
+                          day: '2-digit', month: '2-digit', year: 'numeric',
+                          hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true
+                        })}</span>
+
                       </div>
                       {feedbackMsg.text && feedbackMsg.type === 'success' && (
                         <span className="font-semibold text-[11px] bg-success/20 px-2 py-0.5 rounded-md">

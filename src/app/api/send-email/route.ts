@@ -24,6 +24,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Email content (subject/body) has not been generated or is empty' }, { status: 400 });
     }
 
+    if (contact.status === 'sending') {
+      return NextResponse.json({ error: 'This email is currently being sent.' }, { status: 400 });
+    }
+
     // Set status to sending
     contact.status = 'sending';
     await contact.save();

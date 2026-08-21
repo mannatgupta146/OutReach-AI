@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
+    const buffer = new Uint8Array(bytes);
 
     // Parse PDF text
     const parser = new PDFParse(buffer);
@@ -45,11 +45,22 @@ export async function POST(req: NextRequest) {
     const contactsCreatedOrUpdated = [];
 
     for (const email of uniqueEmails) {
-      // Find the context around the email (e.g. 250 characters before and after)
-      const emailIndex = text.indexOf(email);
-      const start = Math.max(0, emailIndex - 250);
-      const end = Math.min(text.length, emailIndex + email.length + 250);
-      const rawContext = text.substring(start, end).trim();
+      // Find the line containing the email
+      const lines = text.split(/\r?\n/);
+      const lineIndex = lines.findIndex(line => line.includes(email));
+      let rawContext = '';
+      if (lineIndex !== -1) {
+        // Grab the line with the email, and 1 line before/after for safety if broken across lines
+        const start = Math.max(0, lineIndex - 1);
+        const end = Math.min(lines.length - 1, lineIndex + 1);
+        rawContext = lines.slice(start, end + 1).join('\n').trim();
+      } else {
+        // Fallback to substring if something weird happens with linebreaks
+        const emailIndex = text.indexOf(email);
+        const start = Math.max(0, emailIndex - 250);
+        const end = Math.min(text.length, emailIndex + email.length + 250);
+        rawContext = text.substring(start, end).trim();
+      }
 
       // Find if email already exists
       let contact = await Contact.findOne({ email });

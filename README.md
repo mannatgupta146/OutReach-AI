@@ -12,9 +12,8 @@ JobReach AI is an intelligent, full-stack Next.js application designed to automa
 - **Outbound Email**: A Gmail or standard SMTP account. For Gmail, you will need to generate an **App Password** from your Google Account security settings.
 
 ### 2. Installation
-Navigate to the `frontend` directory and install the packages:
+Install the dependencies directly in the project directory:
 ```bash
-cd frontend
 npm install
 ```
 
@@ -26,7 +25,7 @@ cp .env.example .env.local
 Open [`.env.local`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/.env.local) and edit the following:
 ```env
 MONGODB_URI=mongodb://127.0.0.1:27017/jobreach
-GEMINI_API_KEY=your_gemini_key       # (or MISTRAL_API_KEY=your_mistral_key)
+MISTRAL_API_KEY=your_mistral_key
 SMTP_USER=your_email@gmail.com
 SMTP_PASS=your_gmail_app_password
 ```
