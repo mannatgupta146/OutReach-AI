@@ -63,11 +63,21 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Convert body newlines to HTML elements and auto-link URLs for the HTML variant
+    const bodyHtml = contact.body
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br />')
+      // Simple regex replacement to find http/https URLs and wrap them in <a> tags
+      .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color: #2563eb; text-decoration: none;">$1</a>');
+
     const mailOptions = {
       from: `"${senderName}" <${senderEmail}>`,
       to: contact.email,
       subject: contact.subject,
-      text: contact.body, // Text body
+      text: contact.body, // Plain text fallback
+      html: `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.6; color: #1e293b;">${bodyHtml}</div>`,
       attachments: attachments,
     };
 

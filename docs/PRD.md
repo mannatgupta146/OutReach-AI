@@ -29,25 +29,26 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **DB Persistence**: Saves extracted email records to MongoDB.
 
 ### C. AI Cold Email Personalization
-- **LLM Config**: Supports Google Gemini (`gemini-2.5-flash`) and Mistral (`mistral-large-latest`) APIs.
-- **Prompt Engineering**: Custom-tailored prompts that analyze surrounding PDF text block, extract recruiter name, company, target job role, and write a human-sounding cold outreach message referencing the candidate's bio.
+- **LLM Config**: Configured exclusively for Mistral AI (`mistral-medium-latest` / `mistral-large-latest`) for email generation.
+- **Prompt Engineering**: Custom-tailored prompts that analyze surrounding PDF text block, extract recruiter name, company, target job role, and write a human-sounding cold outreach message referencing the candidate's bio. It avoids em-dashes and Oxford commas, and appends a clean signature footer containing profile links.
 - **Bulk Action**: Support for bulk-draft generation to generate all emails in one click.
 
 ### D. Interactive Editing & Sender Workspace
-- **Split-Screen Console**: Scrollable contact sidebar list displaying status dots next to a full-featured markdown text editor.
+- **Split-Screen Console**: Scrollable contact sidebar list displaying status dots next to a full-featured text editor.
 - **Manual Adjustments**: Ability to edit the Subject line and Body content of the generated email and save it.
 - **Sequential SMTP Sender**: Sends emails to recruiters with the resume attached.
-- **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting a 2-second delay between dispatches to respect SMTP server spam rate limits.
+- **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (e.g. 5 seconds) between dispatches to respect SMTP server spam rate limits.
 
-### E. Integrations Diagnostics
+### E. Integrations Diagnostics & Profile Links
 - **SMTP Tester**: Form showing loaded `.env` environment variables and a button to test transporter credentials in real-time, outputting connection results or debug error logs.
+- **Dynamic Links Manager**: Manage optional profile links (such as GitHub, LinkedIn, Portfolio, or custom names) with quick toggle presets or manual custom link fields in Settings. Links automatically parse and append dynamically as a footer to generated emails, and render as clickable HTML links when delivered.
 
 ---
 
 ## 5. Non-Functional Requirements
 - **Performance**: PDF parse & extraction should execute in < 3 seconds for a 1-5 page document.
 - **Security**: Resume is saved as a base64 string directly in MongoDB to ensure data integrity and avoid temporary disk permission blocks. Credentials are stored securely in `.env.local` (masked in the UI).
-- **Aesthetics**: Sleek glassmorphism dark-mode UI with custom gradients, blur backdrops, and interactive animations.
+- **Aesthetics**: Premium light-mode styling with smooth beige/cream glassmorphism panels, high-contrast violet accent actions, and micro-interactions.
 
 ---
 

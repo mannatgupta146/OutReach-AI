@@ -334,12 +334,12 @@ export default function EmailGeneratorPage() {
   // Status color helper
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'sent': return 'bg-success';
-      case 'failed': return 'bg-error';
-      case 'generated': return 'bg-cyan-500';
-      case 'generating': return 'bg-purple-500 animate-pulse';
-      case 'sending': return 'bg-violet-500 animate-pulse';
-      default: return 'bg-blue-500';
+      case 'sent':       return 'bg-green-500';
+      case 'failed':     return 'bg-red-500';
+      case 'sending':    return 'bg-yellow-400 animate-pulse';
+      case 'generating': return 'bg-yellow-400 animate-pulse';
+      case 'generated':  return 'bg-blue-500';
+      default:           return 'bg-stone-400';
     }
   };
 
@@ -356,16 +356,16 @@ export default function EmailGeneratorPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-row flex-nowrap items-center gap-3 shrink-0">
           {/* Batch controls */}
-          <div className="flex items-center gap-3 bg-black/20 border border-card-border/50 px-3.5 py-1.5 rounded-xl shrink-0">
+          <div className="flex items-center gap-3 bg-white border border-card-border px-4 py-2 rounded-xl shadow-xs shrink-0">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted font-medium">Batch:</span>
+              <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider">Batch:</span>
               <select
                 value={batchSize}
                 onChange={(e) => setBatchSize(Number(e.target.value))}
                 disabled={bulkStatus.inProgress}
-                className="bg-black/40 border border-card-border/30 rounded-lg text-xs px-2 py-1 text-white focus:outline-none focus:border-primary"
+                className="bg-[#f5f2e5] hover:bg-[#eae7d9] border border-card-border/80 rounded-lg text-xs font-semibold px-2.5 py-1 text-stone-900 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
               >
                 <option value={5}>5 leads</option>
                 <option value={10}>10 leads</option>
@@ -374,15 +374,15 @@ export default function EmailGeneratorPage() {
               </select>
             </div>
             
-            <div className="w-px h-4 bg-card-border/50" />
+            <div className="w-px h-4 bg-card-border" />
             
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted font-medium">Delay:</span>
+              <span className="text-xs text-stone-500 font-semibold uppercase tracking-wider">Delay:</span>
               <select
                 value={sendDelay}
                 onChange={(e) => setSendDelay(Number(e.target.value))}
                 disabled={bulkStatus.inProgress}
-                className="bg-black/40 border border-card-border/30 rounded-lg text-xs px-2 py-1 text-white focus:outline-none focus:border-primary"
+                className="bg-[#f5f2e5] hover:bg-[#eae7d9] border border-card-border/80 rounded-lg text-xs font-semibold px-2.5 py-1 text-stone-900 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
               >
                 <option value={2}>2s</option>
                 <option value={5}>5s</option>
@@ -396,15 +396,15 @@ export default function EmailGeneratorPage() {
           <button
             onClick={bulkGenerateEmails}
             disabled={bulkStatus.inProgress || contacts.length === 0}
-            className="px-4 py-2.5 rounded-xl border border-card-border hover:bg-white/5 text-slate-300 text-sm font-medium transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 border border-card-border text-stone-700 text-sm font-semibold transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
           >
-            <Sparkles className="w-4 h-4 text-purple-400" />
+            <Sparkles className="w-4 h-4 text-purple-600" />
             Generate All Drafts
           </button>
           <button
             onClick={bulkSendEmails}
             disabled={bulkStatus.inProgress || contacts.filter(c => c.status === 'generated').length === 0}
-            className="px-4 py-2.5 rounded-xl bg-linear-to-r from-primary to-accent hover:opacity-95 text-white text-sm font-medium transition-all flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-semibold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
           >
             <Play className="w-4 h-4 text-white" />
             Send Batch
@@ -464,7 +464,7 @@ export default function EmailGeneratorPage() {
                 >
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-xs truncate">
-                      {c.company || 'Extracting...'}
+                      {c.name || c.company || c.role || (c.status === 'extracted' ? 'Pending AI Draft' : c.status === 'failed' ? 'Generation Failed' : 'New Lead')}
                     </p>
                     <p className="text-[11px] text-muted truncate mt-0.5 font-mono">
                       {c.email}
@@ -488,12 +488,12 @@ export default function EmailGeneratorPage() {
             <div className="flex-1 flex flex-col min-h-0">
               
               {/* Editor Header Info */}
-              <div className="p-6 border-b border-card-border flex flex-col sm:flex-row justify-between sm:items-center gap-4 shrink-0 bg-black/10">
+              <div className="p-4 border-b border-card-border flex flex-col sm:flex-row justify-between sm:items-center gap-4 shrink-0 bg-black/10">
                 <div>
-                  <h3 className="text-lg font-bold text-white">
+                  <h3 className="text-base font-bold text-white">
                     {selectedContact.company || 'Leads Context'}
                   </h3>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-muted">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5 text-xs text-muted">
                     <span className="font-mono">{selectedContact.email}</span>
                     {selectedContact.name && (
                       <>
@@ -505,6 +505,14 @@ export default function EmailGeneratorPage() {
                       <>
                         <span>•</span>
                         <span>Role: {selectedContact.role}</span>
+                      </>
+                    )}
+                    {resumeName && (
+                      <>
+                        <span>•</span>
+                        <span className="inline-flex items-center gap-1 text-emerald-400">
+                          <FileText className="w-3 h-3" /> Resume Attached
+                        </span>
                       </>
                     )}
                   </div>
@@ -519,11 +527,11 @@ export default function EmailGeneratorPage() {
               </div>
 
               {/* Editor Main Form / Content */}
-              <div className="flex-1 min-h-0 overflow-y-auto p-6 space-y-6 flex flex-col justify-between">
+              <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4 flex flex-col justify-between">
                 
                 {selectedContact.status === 'extracted' && !generatingSingle ? (
                   /* State A: Email not yet generated */
-                  <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-4">
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-4">
                     <Sparkles className="w-12 h-12 text-purple-400 animate-pulse" />
                     <h3 className="text-base font-semibold text-white">Personalize this cold email</h3>
                     <p className="text-xs text-muted max-w-sm">
@@ -539,61 +547,57 @@ export default function EmailGeneratorPage() {
                   </div>
                 ) : generatingSingle ? (
                   /* State B: Email is currently generating */
-                  <div className="flex-1 flex flex-col items-center justify-center p-8 space-y-3">
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-3">
                     <Loader2 className="w-10 h-10 animate-spin text-secondary" />
                     <h3 className="text-sm font-medium text-white">Drafting personalized pitch...</h3>
                     <p className="text-xs text-muted">Evaluating recruiter context and bio requirements...</p>
                   </div>
                 ) : (
                   /* State C: Email is generated, sent or failed */
-                  <div className="space-y-4 flex-1 flex flex-col min-h-0">
+                  <div className="space-y-3 flex-1 flex flex-col min-h-0">
                     
                     {/* Subject line input */}
                     <div>
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5">
                         Email Subject
                       </label>
                       <input
                         type="text"
                         value={emailFields.subject}
                         onChange={(e) => setEmailFields({ ...emailFields, subject: e.target.value })}
-                        className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                        className="w-full glass-input px-4 py-2 rounded-xl text-sm"
                         placeholder="Subject Line"
                       />
                     </div>
 
                     {/* Email body editor */}
                     <div className="flex-1 flex flex-col min-h-0">
-                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2 shrink-0">
+                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1.5 shrink-0">
                         Email Body
                       </label>
                       <textarea
                         value={emailFields.body}
                         onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
-                        rows={10}
-                        className="flex-1 w-full glass-input p-4 rounded-xl text-sm font-mono leading-relaxed resize-none overflow-y-auto"
+                        className="flex-1 w-full glass-input p-4 rounded-xl text-sm font-mono leading-relaxed resize-none overflow-y-auto min-h-55"
                         placeholder="Write or edit the email content here..."
                       />
                     </div>
-
-                    {/* Attachment notification banner */}
-                    {resumeName && (
-                      <div className="p-3 bg-white/5 border border-card-border rounded-xl flex items-center gap-2 shrink-0">
-                        <FileText className="w-4 h-4 text-primary" />
-                        <span className="text-xs text-muted">
-                          Attachment: <strong className="text-white">{resumeName}</strong> will be sent with this email.
-                        </span>
-                      </div>
-                    )}
                   </div>
                 )}
 
                 {/* Status-specific warning banners (Failed details, Sent at timestamp) */}
-                <div className="mt-4 shrink-0">
+                <div className="mt-4 shrink-0 space-y-2">
                   {selectedContact.status === 'sent' && selectedContact.sentAt && (
-                    <div className="p-3 bg-success/10 text-success border border-success/20 rounded-xl flex items-center gap-2 text-xs">
-                      <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Sent on {new Date(selectedContact.sentAt).toLocaleString()}</span>
+                    <div className="p-3 bg-success/10 text-success border border-success/20 rounded-xl flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>Sent on {new Date(selectedContact.sentAt).toLocaleString()}</span>
+                      </div>
+                      {feedbackMsg.text && feedbackMsg.type === 'success' && (
+                        <span className="font-semibold text-[11px] bg-success/20 px-2 py-0.5 rounded-md">
+                          {feedbackMsg.text}
+                        </span>
+                      )}
                     </div>
                   )}
 
@@ -607,8 +611,8 @@ export default function EmailGeneratorPage() {
                     </div>
                   )}
 
-                  {feedbackMsg.text && (
-                    <div className={`p-3 rounded-xl text-xs flex items-start gap-2 mt-2
+                  {feedbackMsg.text && !(selectedContact.status === 'sent' && feedbackMsg.type === 'success') && (
+                    <div className={`p-3 rounded-xl text-xs flex items-start gap-2
                       ${feedbackMsg.type === 'success' 
                         ? 'bg-success/10 text-success border border-success/20' 
                         : 'bg-error/10 text-error border border-error/20'}`}>
@@ -643,10 +647,14 @@ export default function EmailGeneratorPage() {
                     <button
                       onClick={generateEmailForSelected}
                       disabled={generatingSingle || bulkStatus.inProgress}
-                      className="px-4 py-2 border border-card-border hover:bg-white/5 text-purple-400 hover:text-purple-300 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-50"
+                      className="px-4 py-2 bg-violet-50 hover:bg-violet-100 border border-violet-300 text-violet-700 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50 hover:scale-[1.01]"
                     >
-                      <RotateCw className="w-3.5 h-3.5" />
-                      AI Regenerate
+                      {generatingSingle ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-violet-600" />
+                      ) : (
+                        <RotateCw className="w-3.5 h-3.5 text-violet-600" />
+                      )}
+                      {generatingSingle ? 'Generating...' : 'AI Regenerate'}
                     </button>
                   </div>
 

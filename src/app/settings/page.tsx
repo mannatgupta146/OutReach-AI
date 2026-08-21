@@ -12,7 +12,10 @@ import {
   Loader2, 
   FileText, 
   Save, 
-  Play 
+  Play,
+  Plus,
+  Trash2,
+  Link2
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -24,6 +27,7 @@ export default function SettingsPage() {
     resumeName: '',
     hasResume: false
   });
+  const [links, setLinks] = useState<{ label: string; url: string; preset?: boolean }[]>([]);
 
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   
@@ -56,6 +60,12 @@ export default function SettingsPage() {
           resumeName: data.resumeName || '',
           hasResume: data.hasResume || false
         });
+        const presetsList = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
+        const fetchedLinks = (data.links || []).map((l: any) => ({
+          ...l,
+          preset: presetsList.includes(l.label)
+        }));
+        setLinks(fetchedLinks);
       }
     } catch (err) {
       console.error('Failed to load settings:', err);
@@ -77,6 +87,7 @@ export default function SettingsPage() {
       formData.append('name', profile.name);
       formData.append('email', profile.email);
       formData.append('bio', profile.bio);
+      formData.append('links', JSON.stringify(links.map(({ label, url }) => ({ label, url }))));
       if (resumeFile) {
         formData.append('file', resumeFile);
       }
@@ -96,6 +107,12 @@ export default function SettingsPage() {
           resumeName: data.profile.resumeName,
           hasResume: data.profile.hasResume
         });
+        const presetsList = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
+        const fetchedLinks = (data.profile.links || []).map((l: any) => ({
+          ...l,
+          preset: presetsList.includes(l.label)
+        }));
+        setLinks(fetchedLinks);
         setResumeFile(null);
       } else {
         setProfileMessage({ text: data.error || 'Failed to update settings', type: 'error' });
@@ -208,6 +225,121 @@ export default function SettingsPage() {
                   placeholder="Tell the AI who you are. Outline your tech stack, years of experience, core achievements, and types of roles you are targeting. This determines the personality and depth of the generated cold emails."
                   required
                 />
+              </div>
+
+              {/* Profile Links — optional, any type */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wider flex items-center gap-1.5">
+                    <Link2 className="w-3.5 h-3.5" /> Profile Links
+                    <span className="text-[10px] normal-case text-stone-400 font-normal ml-1">(optional — added to email signature)</span>
+                  </label>
+                </div>
+
+                {/* Quick-add suggestion chips */}
+                <div className="flex flex-wrap gap-2 mb-3">
+                  {['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'].map(suggestion => {
+                    const alreadyAdded = links.some(l => l.label === suggestion);
+                    return (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => {
+                          if (alreadyAdded) {
+                            // Toggle off (remove)
+                            setLinks(links.filter(l => l.label !== suggestion));
+                          } else {
+                            // Toggle on (add)
+                            setLinks([...links, { label: suggestion, url: '', preset: true }]);
+                          }
+                        }}
+                        className={`px-3 py-1 rounded-full text-xs border font-medium transition-all flex items-center gap-1 cursor-pointer ${
+                          alreadyAdded
+                            ? 'border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100'
+                            : 'border-card-border bg-[#f5f2e5] hover:bg-stone-100 text-stone-600'
+                        }`}
+                      >
+                        {alreadyAdded ? '✓' : <Plus className="w-3 h-3" />}
+                        {suggestion}
+                      </button>
+                    );
+                  })}
+                  {/* Add Custom link */}
+                  <button
+                    type="button"
+                    onClick={() => setLinks([...links, { label: '', url: '', preset: false }])}
+                    className="px-3 py-1 rounded-full text-xs border border-dashed border-stone-300 bg-white hover:bg-stone-50 text-stone-500 font-medium transition-all cursor-pointer flex items-center gap-1"
+                  >
+                    <Plus className="w-3 h-3" /> Custom
+                  </button>
+                </div>
+
+                {/* Dynamic link entries — stable min-h prevents layout shift */}
+                <div className="min-h-20">
+                  {links.length > 0 ? (
+                    <div className="space-y-2">
+                      {links.map((link, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                          {/* Preset labels are read-only badge, custom are editable */}
+                          {link.preset ? (
+                            <>
+                              <span className="w-28 px-3 py-2 rounded-xl text-xs font-semibold bg-[#f5f2e5] border border-card-border text-stone-700 shrink-0 truncate select-none">
+                                {link.label}
+                              </span>
+                              <input
+                                type="url"
+                                value={link.url}
+                                onChange={e => {
+                                  const updated = [...links];
+                                  updated[i] = { ...updated[i], url: e.target.value };
+                                  setLinks(updated);
+                                }}
+                                placeholder={`https://${link.label.toLowerCase()}.com/username`}
+                                className="flex-1 glass-input px-3 py-2 rounded-xl text-xs"
+                              />
+                              {/* Extra spacing block where delete button was to maintain alignment */}
+                              <div className="w-8 h-8 shrink-0" />
+                            </>
+                          ) : (
+                            <>
+                              <input
+                                type="text"
+                                value={link.label}
+                                onChange={e => {
+                                  const updated = [...links];
+                                  updated[i] = { ...updated[i], label: e.target.value };
+                                  setLinks(updated);
+                                }}
+                                placeholder="Label (e.g. Blog)"
+                                className="w-28 glass-input px-3 py-2 rounded-xl text-xs shrink-0"
+                              />
+                              <input
+                                type="url"
+                                value={link.url}
+                                onChange={e => {
+                                  const updated = [...links];
+                                  updated[i] = { ...updated[i], url: e.target.value };
+                                  setLinks(updated);
+                                }}
+                                placeholder={`https://${link.label ? link.label.toLowerCase() + '.com' : 'example.com'}/username`}
+                                className="flex-1 glass-input px-3 py-2 rounded-xl text-xs"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setLinks(links.filter((_, idx) => idx !== i))}
+                                className="w-8 h-8 flex items-center justify-center rounded-xl text-red-400 hover:bg-red-50 hover:text-red-500 border border-transparent hover:border-red-200 transition-all shrink-0 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-stone-400 italic pt-1">Click a suggestion to add a preset link, or "Custom" to add any link. These appear in the email footer.</p>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -355,7 +487,7 @@ export default function SettingsPage() {
               </div>
               <div className="p-3 bg-[#f5f2e5] border border-card-border rounded-xl">
                 <p className="text-stone-500 mb-1 text-[11px] uppercase tracking-wider font-semibold">AI Assistant API Key</p>
-                <p className="text-stone-900 font-mono text-xs truncate">GEMINI_API_KEY / MISTRAL_API_KEY</p>
+                <p className="text-stone-900 font-mono text-xs truncate">MISTRAL_API_KEY</p>
               </div>
             </div>
             

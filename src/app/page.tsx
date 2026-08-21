@@ -13,7 +13,10 @@ import {
   Save, 
   Loader2,
   Mail,
-  Settings
+  Settings,
+  PenLine,
+  ScanText,
+  AtSign
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -51,6 +54,15 @@ export default function Dashboard() {
   // Selected files
   const [leadsFile, setLeadsFile] = useState<File | null>(null);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
+
+  // Lead entry modes: 'pdf' | 'paste' | 'manual'
+  const [entryMode, setEntryMode] = useState<'pdf' | 'paste' | 'manual'>('pdf');
+  const [pasteText, setPasteText] = useState('');
+  const [manualEmail, setManualEmail] = useState('');
+  const [manualJobDesc, setManualJobDesc] = useState('');
+  const [manualLoading, setManualLoading] = useState(false);
+  const [manualMessage, setManualMessage] = useState({ text: '', type: '' });
+  const [detectedEmails, setDetectedEmails] = useState<string[]>([]);
 
   // Fetch metrics and profile settings
   const fetchData = async () => {
@@ -132,6 +144,44 @@ export default function Dashboard() {
       setProfileMessage({ text: err.message || 'Error occurred while saving', type: 'error' });
     } finally {
       setSavingProfile(false);
+    }
+  };
+
+  // Handle Manual Text / Email Entry
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setManualLoading(true);
+    setManualMessage({ text: '', type: '' });
+    setDetectedEmails([]);
+
+    try {
+      const payload =
+        entryMode === 'paste'
+          ? { text: pasteText }
+          : { manualEmail: manualEmail.trim(), jobDescription: manualJobDesc };
+
+      const res = await fetch('/api/parse-text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setManualMessage({ text: data.message, type: data.count > 0 ? 'success' : 'error' });
+        if (data.detectedEmails) setDetectedEmails(data.detectedEmails);
+        if (data.count > 0) {
+          if (entryMode === 'paste') setPasteText('');
+          else { setManualEmail(''); setManualJobDesc(''); }
+          fetchData();
+        }
+      } else {
+        setManualMessage({ text: data.error || 'Failed to save contact', type: 'error' });
+      }
+    } catch (err: any) {
+      setManualMessage({ text: err.message || 'Error occurred', type: 'error' });
+    } finally {
+      setManualLoading(false);
     }
   };
 
@@ -242,86 +292,216 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Main interactive split columns */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
-        {/* Column Left: PDF Email Extractor */}
-        <div className="glass-panel rounded-2xl p-6 flex flex-col space-y-6">
+      {/* Top row: 2 columns — Recruiter Leads Input (PDF / Manual) + Active Profile Summary */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        {/* Column Left: Add Recruiter Leads Card */}
+        <div className="glass-panel rounded-2xl p-6 flex flex-col space-y-5 min-h-145">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-              <Upload className="w-4 h-4" />
+              <Users className="w-4 h-4" />
             </div>
-            <h2 className="text-lg font-semibold text-stone-900">Extract Recruiter Emails</h2>
+            <h2 className="text-lg font-semibold text-stone-900">Add Recruiter Leads</h2>
           </div>
 
           <p className="text-sm text-muted">
-            Upload a PDF containing job listings, recruiter email lists, or company contacts (e.g. 50-60 leads). 
-            Our system will automatically scan, parse, and structure them.
+            Add recruiters to your outreach queue by uploading a leads list PDF, pasting job description posts, or typing recruiter contacts directly.
           </p>
 
-          <form onSubmit={handlePdfUpload} className="space-y-4 flex-1 flex flex-col justify-between">
-            <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center cursor-pointer bg-black/20 relative group">
-              <input 
-                type="file" 
-                accept="application/pdf" 
-                onChange={(e) => setLeadsFile(e.target.files?.[0] || null)}
-                className="absolute inset-0 opacity-0 cursor-pointer"
-                disabled={parsingPdf}
-              />
-              <FileText className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
-              {leadsFile ? (
-                <div>
-                  <p className="text-sm font-medium text-white">{leadsFile.name}</p>
-                  <p className="text-xs text-muted mt-1">{(leadsFile.size / 1024).toFixed(1)} KB</p>
-                </div>
-              ) : (
-                <div>
-                  <p className="text-sm font-medium text-white">Drag & drop recruiter PDF here</p>
-                  <p className="text-xs text-muted mt-1">Supports PDF format up to 10MB</p>
-                </div>
-              )}
-            </div>
-
-            {uploadMessage.text && (
-              <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
-                ${uploadMessage.type === 'success' 
-                  ? 'bg-success/10 text-success border border-success/20' 
-                  : 'bg-error/10 text-error border border-error/20'}`}>
-                {uploadMessage.type === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                ) : (
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                )}
-                <span>{uploadMessage.text}</span>
-              </div>
-            )}
-
+          {/* Mode Tab Switcher */}
+          <div className="flex rounded-xl border border-card-border bg-[#f5f2e5] p-1 gap-1">
             <button
-              type="submit"
-              disabled={!leadsFile || parsingPdf}
-              className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
-                ${!leadsFile || parsingPdf
-                  ? 'bg-white/5 border-card-border text-muted cursor-not-allowed'
-                  : 'bg-primary border-primary hover:bg-primary/95 text-white cursor-pointer hover:scale-[1.01]'
-                }`}
+              type="button"
+              onClick={() => { setEntryMode('pdf'); setUploadMessage({ text: '', type: '' }); }}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+                entryMode === 'pdf'
+                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
             >
-              {parsingPdf ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Extracting Emails...
-                </>
-              ) : (
-                <>
-                  Extract Contacts
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
+              <Upload className="w-3.5 h-3.5" />
+              Upload PDF
             </button>
-          </form>
+            <button
+              type="button"
+              onClick={() => { setEntryMode('paste'); setManualMessage({ text: '', type: '' }); setDetectedEmails([]); }}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+                entryMode === 'paste'
+                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              <ScanText className="w-3.5 h-3.5" />
+              Paste Text
+            </button>
+            <button
+              type="button"
+              onClick={() => { setEntryMode('manual'); setManualMessage({ text: '', type: '' }); }}
+              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+                entryMode === 'manual'
+                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              <AtSign className="w-3.5 h-3.5" />
+              Add Manually
+            </button>
+          </div>
+
+          {/* Render Mode A: PDF File Uploader */}
+          {entryMode === 'pdf' && (
+            <form onSubmit={handlePdfUpload} className="space-y-4 flex-1 flex flex-col justify-between">
+              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center cursor-pointer bg-black/20 relative group">
+                <input 
+                  type="file" 
+                  accept="application/pdf" 
+                  onChange={(e) => setLeadsFile(e.target.files?.[0] || null)}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  disabled={parsingPdf}
+                />
+                <FileText className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
+                {leadsFile ? (
+                  <div>
+                    <p className="text-sm font-medium text-white">{leadsFile.name}</p>
+                    <p className="text-xs text-muted mt-1">{(leadsFile.size / 1024).toFixed(1)} KB</p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-sm font-medium text-white">Drag &amp; drop recruiter PDF here</p>
+                    <p className="text-xs text-muted mt-1">Supports PDF format up to 10MB</p>
+                  </div>
+                )}
+              </div>
+
+              {uploadMessage.text && (
+                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
+                  ${uploadMessage.type === 'success' 
+                    ? 'bg-success/10 text-success border border-success/20' 
+                    : 'bg-error/10 text-error border border-error/20'}`}>
+                  {uploadMessage.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span>{uploadMessage.text}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={!leadsFile || parsingPdf}
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
+                  ${!leadsFile || parsingPdf
+                    ? 'bg-white/5 border-card-border text-muted cursor-not-allowed'
+                    : 'bg-primary border-primary hover:bg-primary/95 text-white cursor-pointer hover:scale-[1.01]'
+                  }`}
+              >
+                {parsingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Extracting Emails...
+                  </>
+                ) : (
+                  <>
+                    Extract Contacts
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* Render Mode B: Paste Job Text / Mode C: Manual Form */}
+          {(entryMode === 'paste' || entryMode === 'manual') && (
+            <form onSubmit={handleManualSubmit} className="space-y-4 flex-1 flex flex-col justify-between">
+              {entryMode === 'paste' ? (
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider">
+                    Paste Job Opening / WhatsApp Recruiter Message
+                  </label>
+                  <textarea
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder={`e.g.\nLooking for skilled SDEs in Hyderabad.\n🎯 Java, AWS, System Design\n📧 recruiter@company.com`}
+                    rows={8}
+                    className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none font-mono leading-relaxed"
+                    required
+                  />
+                  {detectedEmails.length > 0 && (
+                    <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl">
+                      <p className="text-xs font-semibold text-blue-700 mb-1.5">📧 Detected emails:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {detectedEmails.map(e => (
+                          <span key={e} className="px-2 py-1 bg-white border border-blue-200 rounded-full text-xs font-mono text-blue-800">{e}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                      Recruiter Email <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={manualEmail}
+                      onChange={(e) => setManualEmail(e.target.value)}
+                      placeholder="e.g. recruiter@company.com"
+                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                      Job Description / Context for AI
+                    </label>
+                    <textarea
+                      value={manualJobDesc}
+                      onChange={(e) => setManualJobDesc(e.target.value)}
+                      placeholder="Skills, role, location... AI uses this to personalize outreach."
+                      rows={5}
+                      className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none leading-relaxed"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {manualMessage.text && (
+                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 ${
+                  manualMessage.type === 'success'
+                    ? 'bg-success/10 text-success border border-success/20'
+                    : 'bg-error/10 text-error border border-error/20'
+                }`}>
+                  {manualMessage.type === 'success'
+                    ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                    : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
+                  <span>{manualMessage.text}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${
+                  manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
+                    ? 'bg-white/5 border-card-border text-muted cursor-not-allowed'
+                    : 'bg-primary border-primary hover:bg-primary/95 text-white cursor-pointer hover:scale-[1.01]'
+                }`}
+              >
+                {manualLoading ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
+                ) : (
+                  <><Mail className="w-4 h-4" /> {entryMode === 'paste' ? 'Extract & Save Contacts' : 'Add Recruiter'}</>
+                )}
+              </button>
+            </form>
+          )}
         </div>
 
-        {/* Column Right: Active Profile Context (Read-Only Summary) */}
-        <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between">
+        {/* Column Right: Active Profile Summary */}
+        <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between min-h-145">
           <div className="space-y-6">
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
@@ -329,11 +509,9 @@ export default function Dashboard() {
               </div>
               <h2 className="text-lg font-semibold text-stone-900">Active Profile Summary</h2>
             </div>
-
             <p className="text-sm text-muted">
               These details serve as the default candidate identity and resume attachment for your automated cold email pitches.
             </p>
-
             <div className="space-y-3.5">
               <div className="flex justify-between border-b border-card-border pb-2.5">
                 <span className="text-xs text-muted font-medium uppercase tracking-wider">Candidate Name</span>
@@ -352,24 +530,22 @@ export default function Dashboard() {
               </div>
               <div className="space-y-1">
                 <span className="text-xs text-muted font-medium uppercase tracking-wider block">Biography Preview</span>
-                <p className="text-xs text-stone-600 leading-relaxed bg-[#f5f2e5] p-3 rounded-xl border border-card-border italic max-h-24 overflow-y-auto">
+                <p className="text-xs text-stone-600 leading-relaxed bg-[#f5f2e5] p-3 rounded-xl border border-card-border italic max-h-40 overflow-y-auto">
                   &ldquo;{profile.bio || 'Please configure your candidate hooks to personalize your cold outreach pitches.'}&rdquo;
                 </p>
               </div>
             </div>
           </div>
-
           <div className="pt-6">
             <Link 
               href="/settings"
               className="w-full py-3 bg-secondary hover:bg-[#f5f2e5] text-blue-600 font-semibold rounded-xl text-sm transition-all border border-card-border flex items-center justify-center gap-2 cursor-pointer"
             >
               <Settings className="w-4 h-4" />
-              Configure Profile & Resume
+              Configure Profile &amp; Resume
             </Link>
           </div>
         </div>
-
       </div>
 
       {/* Quick Action Navigation panel */}

@@ -23,74 +23,63 @@ export async function POST(req: NextRequest) {
     const candidateName = profile?.name || 'Job Seeker';
     const candidateEmail = profile?.email || '';
     const candidateBio = profile?.bio || 'A professional looking for new career opportunities.';
+    const candidateLinks: { label: string; url: string }[] = profile?.links || [];
 
     // Set contact status to generating
     contact.status = 'generating';
     await contact.save();
 
-    const prompt = `You are an expert AI recruiter assistant that helps job seekers write personalized cold emails to recruiters.
-Here is the candidate's profile:
+    const prompt = `You are an expert cold email copywriter helping job seekers send outreach emails to recruiters and hiring managers.
+
+CANDIDATE PROFILE:
 Name: ${candidateName}
 Email: ${candidateEmail}
-Professional Bio/Experience:
-${candidateBio}
+Bio / Experience:
+${candidateBio}${candidateLinks.length > 0 ? `
+Profile Links:
+${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n')}` : ''}
 
-Here is the context about the recruiter or lead found in a PDF document:
-${contact.rawContext || ''}
+RECRUITER / JOB CONTEXT:
+${contact.rawContext || 'No specific context provided.'}
 
-Please analyze the context and:
-1. Extract the recruiter's name (if mentioned, e.g., "John", "Sarah", or keep it professional like "Hiring Team" or "Hiring Manager" if not clear).
-2. Extract the company name (if mentioned or can be inferred, e.g. "Google", "Stripe", etc.).
-3. Extract the job role if mentioned (e.g. "React Developer", "Software Engineer").
-4. Write a personalized cold email that:
-   - Mentions the specific role and company if known.
-   - Shows connection to their work or the company.
-   - Gives a brief, compelling hook about the candidate's background that matches the company/role.
-   - Mentions that their resume is attached to the email.
-   - Ends with a clear call to action (e.g. asking for a brief chat or if they are open to receiving the resume).
-   - Keeps it short, professional, and readable (max 150-200 words). Do not sound like an AI; make it sound human, genuine, and punchy.
-   
-Return the output strictly in the following JSON format:
+YOUR TASKS:
+1. Extract the recruiter's name (use "Hiring Team" or "Hiring Manager" if not found).
+2. Extract the company name (leave blank if not found).
+3. Extract the job role mentioned (leave blank if not found).
+4. Write a compelling, concise cold outreach email (120-160 words max) with these strict rules:
+
+WRITING RULES (follow exactly):
+- DO NOT use em dashes (—) anywhere in the email. Use a period or rewrite the sentence instead.
+- DO NOT use a comma before "and" or "but" in any sentence.
+- DO NOT end the email with a question. End with a confident, forward-looking statement instead (e.g. "I've attached my resume and look forward to connecting." or "I'd love to bring this to your team.").
+- Write in first-person, natural, human voice. Not robotic or formal.
+- Mention the specific role and company if known.
+- Briefly connect the candidate's background to the role requirements.
+- State that the resume is attached.
+- Keep it punchy and skimmable. No filler phrases.
+- Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
+- Sign off with the candidate's real name: ${candidateName}
+- Make sure to format the signature and link block at the bottom purely as plain text (no HTML tags like <div>, <br>, <span>, or <a>):
+  
+  Best regards,
+  ${candidateName}
+  ${candidateLinks.filter(l => l.url).length > 0 ? `${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join(' | ')}` : ''}
+
+Return ONLY valid JSON in this exact format:
 {
   "name": "Recruiter Name (or Hiring Team)",
   "company": "Company Name",
   "role": "Job Role",
   "subject": "Subject line for the cold email",
-  "body": "Body of the email. Do not include placeholders like [Your Name] or [Resume Attached]. Write the actual text, using the candidate's name at the end."
+  "body": "Full email body text only. No subject line here. Start with greeting like 'Hi [Name],' and end with the candidate name."
 }`;
 
     let aiResult: { name?: string; company?: string; role?: string; subject?: string; body?: string } = {};
 
-    const geminiKey = process.env.GEMINI_API_KEY;
     const mistralKey = process.env.MISTRAL_API_KEY;
-    const mistralModel = process.env.MISTRAL_MODEL || 'mistral-large-latest';
+    const mistralModel = process.env.MISTRAL_MODEL || 'mistral-medium-latest';
 
-    if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-      // Use Gemini via API
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-          }
-        })
-      });
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Gemini API error: ${response.status} - ${errText}`);
-      }
-
-      const data = await response.json();
-      const textResponse = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!textResponse) {
-        throw new Error('Invalid response structure from Gemini API');
-      }
-      aiResult = JSON.parse(textResponse);
-    } else if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
+    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
       // Use Mistral API
       const url = 'https://api.mistral.ai/v1/chat/completions';
       const response = await fetch(url, {
@@ -118,7 +107,7 @@ Return the output strictly in the following JSON format:
       }
       aiResult = JSON.parse(textResponse);
     } else {
-      throw new Error('No valid AI API keys (Gemini or Mistral) configured in environment variables');
+      throw new Error('No valid Mistral API key configured in environment variables (MISTRAL_API_KEY)');
     }
 
     // Save generated details to contact

@@ -12,15 +12,15 @@ JobReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 
 ## 2. Styling & Visual System
 - **Tailwind CSS (v4.0)**: Modern CSS compiler with theme configurations embedded in CSS variables.
-  - **Why?**: Rapid component building, fluid responsiveness, and native support for dark mode gradients (`bg-linear-to-*` syntax) and transition utilities.
+  - **Why?**: Rapid component building, fluid responsiveness, and native support for custom spacing and transitions.
 - **Lucide React**: Vector icon suite.
-- **Custom Theme**: Sleek dark-mode glassmorphic aesthetics. Card containers use `backdrop-filter: blur(12px)` and translucent borders (`border-white/8`) over deep blue and violet radial gradient meshes.
+- **Custom Theme**: Premium beige and cream light-mode glassmorphic aesthetics. Card containers use semi-translucent backdrops, soft shadow elements, and distinct violet action accents.
 
 ---
 
 ## 3. Database & Storage Layer
 - **MongoDB**: Document-based storage.
-  - **Why?**: Perfect for storing semi-structured JSON objects like contacts (which have varying fields like name, company, email, extracted context) and generated AI drafts.
+  - **Why?**: Perfect for storing semi-structured JSON objects like contacts (which have varying fields like name, company, email, extracted context, dynamic links) and generated AI drafts.
 - **Mongoose ODM (v8.x)**: Schema-based modelling tool.
   - **Why?**: Provides connection pooling caching in Next.js development server sessions (preventing connection limits from exceeding due to Hot Module Replacement reloads).
 - **In-DB File Storage**: Candidate resumes are converted to base64 strings and stored directly in the `Profile` MongoDB collection.
@@ -32,11 +32,9 @@ JobReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 - **pdf-parse (v2.4.5)**: Mehmet Kozan's ESM-compliant wrapper around `pdfjs-dist`.
   - **Why?**: A pure TypeScript/JavaScript library that parses PDF files directly to text streams in Node.js server environments. Compatible with Next.js's ESM bundling rules.
 - **Nodemailer (v6.x)**: Standard SMTP client for Node.js.
-  - **Why?**: Allows secure connections to mail exchange servers (such as Gmail's `smtp.gmail.com`) using custom port configurations, SSL/TLS, and attachments.
-- **Gemini REST API**: Evaluated via standard `fetch` commands using `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent`.
-  - **Why?**: Acts as a lightweight, zero-dependency LLM solution, requiring no additional npm package overhead.
-- **Mistral REST API**: Evaluated via standard `fetch` calls to `https://api.mistral.ai/v1/chat/completions`.
-  - **Why?**: A robust alternative LLM with full JSON mode format compatibility, allowing zero-dependency API calls.
+  - **Why?**: Allows secure connections to mail exchange servers (such as Gmail's `smtp.gmail.com`) using custom port configurations, SSL/TLS, attachments, and simultaneous HTML + text rendering.
+- **Mistral REST API**: Evaluated via standard `fetch` calls to `https://api.mistral.ai/v1/chat/completions` using the `mistral-medium-latest` or `mistral-large-latest` models.
+  - **Why?**: Actively serves as the exclusive LLM engine for outreach draft generation, with zero external SDK package dependencies.
 
 ---
 

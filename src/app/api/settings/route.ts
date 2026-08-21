@@ -9,20 +9,14 @@ export async function GET() {
     let profile = await Profile.findOne({});
     
     if (!profile) {
-      // Create a default empty profile if none exists
-      profile = await Profile.create({
-        name: '',
-        email: '',
-        bio: '',
-      });
+      profile = await Profile.create({ name: '', email: '', bio: '', links: [] });
     }
 
-    // Return profile. We omit the raw base64 data to keep response size light, 
-    // but we send a boolean indicating whether the resume exists.
     return NextResponse.json({
       name: profile.name,
       email: profile.email,
       bio: profile.bio,
+      links: profile.links || [],
       resumeName: profile.resumeName,
       hasResume: !!profile.resumeBase64,
     });
@@ -40,17 +34,24 @@ export async function POST(req: NextRequest) {
     const name = formData.get('name') as string || '';
     const email = formData.get('email') as string || '';
     const bio = formData.get('bio') as string || '';
+    const linksRaw = formData.get('links') as string || '[]';
     const file = formData.get('file') as File | null;
 
-    let profile = await Profile.findOne({});
+    let links: { label: string; url: string }[] = [];
+    try {
+      links = JSON.parse(linksRaw);
+    } catch { links = []; }
 
-    if (!profile) {
-      profile = new Profile();
-    }
+    // Filter out empty links
+    links = links.filter(l => l.url && l.url.trim());
+
+    let profile = await Profile.findOne({});
+    if (!profile) profile = new Profile();
 
     profile.name = name;
     profile.email = email;
     profile.bio = bio;
+    profile.links = links;
 
     if (file && file.size > 0) {
       const bytes = await file.arrayBuffer();
@@ -68,6 +69,7 @@ export async function POST(req: NextRequest) {
         name: profile.name,
         email: profile.email,
         bio: profile.bio,
+        links: profile.links,
         resumeName: profile.resumeName,
         hasResume: !!profile.resumeBase64,
       }
