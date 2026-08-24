@@ -1,0 +1,131 @@
+import { NextRequest, NextResponse } from 'next/server';
+import connectDB from '@/lib/db';
+import Contact from '@/models/Contact';
+import { updateOutboundStatusMarkdown } from '@/lib/tracker';
+
+export async function POST(req: NextRequest) {
+  try {
+    await connectDB();
+
+    const formData = await req.formData();
+    const file = formData.get('file') as File;
+
+    if (!file) {
+      return NextResponse.json({ error: 'No image file uploaded' }, { status: 400 });
+    }
+
+    const mistralKey = process.env.MISTRAL_API_KEY;
+    if (!mistralKey) {
+      return NextResponse.json({ error: 'MISTRAL_API_KEY is not configured on the server.' }, { status: 500 });
+    }
+
+    // Convert file to base64
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+    const base64Image = buffer.toString('base64');
+    const mimeType = file.type || 'image/png';
+
+    // Call Mistral vision model (pixtral-12b-2409)
+    const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${mistralKey}`
+      },
+      body: JSON.stringify({
+        model: 'pixtral-12b-2409',
+        messages: [
+          {
+            role: 'user',
+            content: [
+              {
+                type: 'text',
+                text: 'Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, recruiter job title/role, and any surrounding job description details). Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string", "company": "string (optional)", "name": "string (optional)", "role": "string (optional)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.'
+              },
+              {
+                type: 'image_url',
+                image_url: {
+                  url: `data:${mimeType};base64,${base64Image}`
+                }
+              }
+            ]
+          }
+        ],
+        response_format: { type: 'json_object' }
+      })
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      throw new Error(`Mistral Vision API error: ${response.status} - ${errText}`);
+    }
+
+    const data = await response.json();
+    const textResponse = data.choices?.[0]?.message?.content;
+    if (!textResponse) {
+      throw new Error('Invalid response structure from Mistral Vision API');
+    }
+
+    const extracted = JSON.parse(textResponse);
+    const leads = extracted.leads || [];
+
+    if (leads.length === 0) {
+      return NextResponse.json({
+        message: 'No recruiter email addresses were detected in the image.',
+        count: 0,
+        contacts: []
+      });
+    }
+
+    const contactsCreatedOrUpdated = [];
+
+    for (const lead of leads) {
+      if (!lead.email || !lead.email.includes('@')) continue;
+
+      const email = lead.email.trim().toLowerCase();
+      const rawContext = lead.rawContext || '';
+      const name = lead.name || '';
+      const company = lead.company || '';
+      const role = lead.role || '';
+
+      let contact = await Contact.findOne({ email });
+
+      if (contact) {
+        // Update context & parsed fields
+        contact.rawContext = rawContext || contact.rawContext;
+        if (name) contact.name = name;
+        if (company) contact.company = company;
+        if (role) contact.role = role;
+        if (contact.status === 'failed') {
+          contact.status = 'extracted';
+        }
+        await contact.save();
+      } else {
+        // Create new contact
+        contact = await Contact.create({
+          email,
+          rawContext,
+          name,
+          company,
+          role,
+          status: 'extracted'
+        });
+      }
+
+      contactsCreatedOrUpdated.push(contact);
+    }
+
+    // Update status tracking markdown
+    await updateOutboundStatusMarkdown();
+
+    return NextResponse.json({
+      message: `Successfully extracted ${contactsCreatedOrUpdated.length} email addresses from the image.`,
+      count: contactsCreatedOrUpdated.length,
+      contacts: contactsCreatedOrUpdated
+    });
+
+  } catch (error: any) {
+    console.error('Error in Image parsing:', error);
+    return NextResponse.json({ error: error.message || 'Failed to parse image' }, { status: 500 });
+  }
+}

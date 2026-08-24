@@ -69,14 +69,14 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 The initial version of JobReach AI is completely built, compilation-tested, and fully documented:
 1. **Next.js Fullstack Bootstrap**: The application is structured inside the workspace root.
 2. **MongoDB Schemas**: Formulated cached connection singleton (`db.ts`) and schemas (`Contact.ts` and `Profile.ts`).
-3. **Outbound APIs**: Created backend routers for email parsing (`/api/extract-emails`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
+3. **Outbound APIs**: Created backend routers for image parsing (`/api/extract-image`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
 4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige glassmorphic screens:
-   - **Dashboard**: Central metrics, profile configs, and uploader dropzone.
+   - **Dashboard**: Central metrics, profile configs, and uploader dropzone tabs (supports PDF, Image, Paste, and Manual inputs).
    - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, clickable table header sorting, and raw context hover panel.
    - **Email Generator Workspace**: Sidebar recruiter list with search filter, status color coding (green/red/yellow/blue), optimized compact layout elements, and single-click or bulk dispatch mechanisms.
    - **Settings Hub**: Masked environment variables panel containing SMTP and `MISTRAL_API_KEY` status trackers, App Password tutorial guides, and profile links manager.
 5. **Global Background context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
-6. **Resolved Turbopack Bundler Incompatibilities**: Addressed import errors for the ESM parser wrapper and corrected missing React icons.
+6. **Resolved Turbopack Bundler Incompatibilities**: Corrected module bundling configurations.
 7. **Documentation Suite**: Added root guides (`README.md`, `CLAUDE.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`).
 
 ---

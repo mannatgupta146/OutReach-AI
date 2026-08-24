@@ -16,7 +16,8 @@ import {
   Settings,
   PenLine,
   ScanText,
-  AtSign
+  AtSign,
+  Image
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -48,15 +49,18 @@ export default function Dashboard() {
   const [loadingStats, setLoadingStats] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [parsingPdf, setParsingPdf] = useState(false);
+  const [parsingImage, setParsingImage] = useState(false);
   const [uploadMessage, setUploadMessage] = useState({ text: '', type: '' });
+  const [imageMessage, setImageMessage] = useState({ text: '', type: '' });
   const [profileMessage, setProfileMessage] = useState({ text: '', type: '' });
 
   // Selected files
   const [leadsFile, setLeadsFile] = useState<File | null>(null);
+  const [leadsImageFile, setLeadsImageFile] = useState<File | null>(null);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
 
-  // Lead entry modes: 'pdf' | 'paste' | 'manual'
-  const [entryMode, setEntryMode] = useState<'pdf' | 'paste' | 'manual'>('pdf');
+  // Lead entry modes: 'pdf' | 'image' | 'paste' | 'manual'
+  const [entryMode, setEntryMode] = useState<'pdf' | 'image' | 'paste' | 'manual'>('pdf');
   const [pasteText, setPasteText] = useState('');
   const [manualEmail, setManualEmail] = useState('');
   const [manualJobDesc, setManualJobDesc] = useState('');
@@ -221,6 +225,42 @@ export default function Dashboard() {
     }
   };
 
+  // Handle Recruiter Image Parse (OCR/Multimodal)
+  const handleImageUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leadsImageFile) return;
+
+    setParsingImage(true);
+    setImageMessage({ text: '', type: '' });
+
+    try {
+      const formData = new FormData();
+      formData.append('file', leadsImageFile);
+
+      const res = await fetch('/api/extract-image', {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setImageMessage({
+          text: `Success! Extracted and saved ${data.count} contacts from the image.`,
+          type: 'success'
+        });
+        setLeadsImageFile(null);
+        // Refresh metrics
+        fetchData();
+      } else {
+        setImageMessage({ text: data.error || 'Failed to extract emails from image', type: 'error' });
+      }
+    } catch (err: any) {
+      setImageMessage({ text: err.message || 'Error parsing Image', type: 'error' });
+    } finally {
+      setParsingImage(false);
+    }
+  };
+
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header section */}
@@ -305,7 +345,7 @@ export default function Dashboard() {
           </div>
 
           <p className="text-sm text-muted">
-            Add recruiters to your outreach queue by uploading a leads list PDF, pasting job description posts, or typing recruiter contacts directly.
+            Add recruiters to your outreach queue by uploading a leads list PDF, uploading a job description image, pasting text posts, or typing recruiter contacts directly.
           </p>
 
           {/* Mode Tab Switcher */}
@@ -313,40 +353,111 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => { setEntryMode('pdf'); setUploadMessage({ text: '', type: '' }); }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
                 entryMode === 'pdf'
                   ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                   : 'text-stone-500 hover:text-stone-700'
               }`}
             >
               <Upload className="w-3.5 h-3.5" />
-              Upload PDF
+              PDF
+            </button>
+            <button
+              type="button"
+              onClick={() => { setEntryMode('image'); setImageMessage({ text: '', type: '' }); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
+                entryMode === 'image'
+                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                  : 'text-stone-500 hover:text-stone-700'
+              }`}
+            >
+              <Image className="w-3.5 h-3.5" />
+              Image
             </button>
             <button
               type="button"
               onClick={() => { setEntryMode('paste'); setManualMessage({ text: '', type: '' }); setDetectedEmails([]); }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
                 entryMode === 'paste'
                   ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                   : 'text-stone-500 hover:text-stone-700'
               }`}
             >
               <ScanText className="w-3.5 h-3.5" />
-              Paste Text
+              Paste
             </button>
             <button
               type="button"
               onClick={() => { setEntryMode('manual'); setManualMessage({ text: '', type: '' }); }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-all ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
                 entryMode === 'manual'
                   ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                   : 'text-stone-500 hover:text-stone-700'
               }`}
             >
               <AtSign className="w-3.5 h-3.5" />
-              Add Manually
+              Manual
             </button>
           </div>
+
+          {/* Render Mode B: Image Uploader */}
+          {entryMode === 'image' && (
+            <form onSubmit={handleImageUpload} className="space-y-4 flex-1 flex flex-col justify-between">
+              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center cursor-pointer bg-black/20 relative group">
+                <input 
+                  type="file" 
+                  accept="image/*" 
+                  onChange={(e) => setLeadsImageFile(e.target.files?.[0] || null)}
+                  className="absolute inset-0 opacity-0 cursor-pointer"
+                  disabled={parsingImage}
+                />
+                <Image className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
+                {leadsImageFile ? (
+                  <div>
+                    <p className="text-sm font-medium text-white">{leadsImageFile.name}</p>
+                    <p className="text-xs text-muted mt-1">{(leadsImageFile.size / 1024).toFixed(1)} KB</p>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-sm font-medium text-white">Drag &amp; drop image here</p>
+                    <p className="text-xs text-muted mt-1">Supports PNG, JPG, JPEG, WEBP formats</p>
+                  </div>
+                )}
+              </div>
+
+              {imageMessage.text && (
+                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
+                  ${imageMessage.type === 'success' 
+                    ? 'bg-success/10 text-success border border-success/20' 
+                    : 'bg-error/10 text-error border border-error/20'}`}>
+                  {imageMessage.type === 'success' ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  )}
+                  <span>{imageMessage.text}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={parsingImage || !leadsImageFile}
+                className="w-full btn-primary py-3 rounded-xl font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {parsingImage ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Extracting Contacts with AI...
+                  </>
+                ) : (
+                  <>
+                    <ScanText className="w-4 h-4" />
+                    Extract Recruiter Contacts
+                  </>
+                )}
+              </button>
+            </form>
+          )}
 
           {/* Render Mode A: PDF File Uploader */}
           {entryMode === 'pdf' && (

@@ -21,11 +21,11 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 ### A. Dashboard & Onboarding
 - **Quick Profile Config**: Forms to capture candidate Name, Email, and a detailed Biography (acting as core context for the AI writer).
 - **Resume Upload**: File uploader for the candidate's Resume PDF, which is stored in the database and automatically attached to sent emails.
-- **Leads Uploader**: Drag-and-drop file uploader for the recruiter PDF containing job descriptions and recruiter contact lists.
+- **Leads Uploader**: Drag-and-drop file uploader supporting PDFs, job description images, pasted text, and manual entries.
 
 ### B. Recruiter Lead Extractor
-- **Regex & Class-Based Parser**: Automatically reads recruiter PDFs and parses all unique email addresses.
-- **Surrounding Context Capture**: Captures 250 characters of text surrounding the email to capture company names, job titles, and recruiter names.
+- **Regex & Multimodal Parsers**: Automatically processes recruiter PDFs, pasted text, manual inputs, and images (utilizing Mistral's `pixtral-12b-2409` vision model).
+- **Context & Entity Capture**: Extracts company names, recruiter names, target job roles, and surrounding context.
 - **DB Persistence**: Saves extracted email records to MongoDB.
 
 ### C. AI Cold Email Personalization

@@ -29,12 +29,12 @@ JobReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 ---
 
 ## 4. Helper Engines & Libraries
-- **pdf-parse (v2.4.5)**: Mehmet Kozan's ESM-compliant wrapper around `pdfjs-dist`.
-  - **Why?**: A pure TypeScript/JavaScript library that parses PDF files directly to text streams in Node.js server environments. Compatible with Next.js's ESM bundling rules.
+- **Mistral Vision API (Pixtral)**: Evaluated via standard `fetch` completions hitting the `pixtral-12b-2409` vision endpoint.
+  - **Why?**: Handles base64 image strings directly, enabling high-performance visual OCR and context extraction from recruiter screenshots.
 - **Nodemailer (v6.x)**: Standard SMTP client for Node.js.
   - **Why?**: Allows secure connections to mail exchange servers (such as Gmail's `smtp.gmail.com`) using custom port configurations, SSL/TLS, attachments, and simultaneous HTML + text rendering.
-- **Mistral REST API**: Evaluated via standard `fetch` calls to `https://api.mistral.ai/v1/chat/completions` using the `mistral-medium-latest` or `mistral-large-latest` models.
-  - **Why?**: Actively serves as the exclusive LLM engine for outreach draft generation, with zero external SDK package dependencies.
+- **Mistral Chat API**: Serves as the LLM engine for personalized cold email generation (`mistral-medium-latest` / `mistral-large-latest`).
+  - **Why?**: Zero external SDK package dependencies, keeping bundling and deployments fast.
 
 ---
 
