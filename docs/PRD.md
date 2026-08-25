@@ -21,7 +21,7 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 ### A. Dashboard & Onboarding
 - **Quick Profile Config**: Forms to capture candidate Name, Email, and a detailed Biography (acting as core context for the AI writer).
 - **Resume Upload**: File uploader for the candidate's Resume PDF, which is stored in the database and automatically attached to sent emails.
-- **Leads Uploader**: Drag-and-drop file uploader supporting PDFs, job description images, pasted text, and manual entries.
+- **Leads Uploader**: Unified drag-and-drop file uploader supporting both PDFs and job description images directly from a single container, alongside pasted text and manual entries.
 
 ### B. Recruiter Lead Extractor
 - **Regex & Multimodal Parsers**: Automatically processes recruiter PDFs, pasted text, manual inputs, and images (utilizing Mistral's `pixtral-12b-2409` vision model).

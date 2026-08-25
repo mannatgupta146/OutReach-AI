@@ -71,7 +71,7 @@ The initial version of JobReach AI is completely built, compilation-tested, and 
 2. **MongoDB Schemas**: Formulated cached connection singleton (`db.ts`) and schemas (`Contact.ts` and `Profile.ts`).
 3. **Outbound APIs**: Created backend routers for image parsing (`/api/extract-image`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
 4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige glassmorphic screens:
-   - **Dashboard**: Central metrics, profile configs, and uploader dropzone tabs (supports PDF, Image, Paste, and Manual inputs).
+   - **Dashboard**: Central metrics, profile configs, and a unified uploader dropzone (accepts both PDF and Image files dynamically), alongside Paste and Manual tabs.
    - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, clickable table header sorting, and raw context hover panel.
    - **Email Generator Workspace**: Sidebar recruiter list with search filter, status color coding (green/red/yellow/blue), optimized compact layout elements, and single-click or bulk dispatch mechanisms.
    - **Settings Hub**: Masked environment variables panel containing SMTP and `MISTRAL_API_KEY` status trackers, App Password tutorial guides, and profile links manager.

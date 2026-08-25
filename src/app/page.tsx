@@ -48,19 +48,16 @@ export default function Dashboard() {
   // Loading & uploading states
   const [loadingStats, setLoadingStats] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
-  const [parsingPdf, setParsingPdf] = useState(false);
-  const [parsingImage, setParsingImage] = useState(false);
+  const [parsingLeads, setParsingLeads] = useState(false);
   const [uploadMessage, setUploadMessage] = useState({ text: '', type: '' });
-  const [imageMessage, setImageMessage] = useState({ text: '', type: '' });
   const [profileMessage, setProfileMessage] = useState({ text: '', type: '' });
 
   // Selected files
   const [leadsFile, setLeadsFile] = useState<File | null>(null);
-  const [leadsImageFile, setLeadsImageFile] = useState<File | null>(null);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
 
-  // Lead entry modes: 'pdf' | 'image' | 'paste' | 'manual'
-  const [entryMode, setEntryMode] = useState<'pdf' | 'image' | 'paste' | 'manual'>('pdf');
+  // Lead entry modes: 'upload' | 'paste' | 'manual'
+  const [entryMode, setEntryMode] = useState<'upload' | 'paste' | 'manual'>('upload');
   const [pasteText, setPasteText] = useState('');
   const [manualEmail, setManualEmail] = useState('');
   const [manualJobDesc, setManualJobDesc] = useState('');
@@ -189,75 +186,42 @@ export default function Dashboard() {
     }
   };
 
-  // Handle Recruiter PDF Parse
-  const handlePdfUpload = async (e: React.FormEvent) => {
+  // Handle Recruiter File Leads Parse (PDF / Image OCR)
+  const handleFileLeadsUpload = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!leadsFile) return;
 
-    setParsingPdf(true);
+    setParsingLeads(true);
     setUploadMessage({ text: '', type: '' });
+
+    const isPdf = leadsFile.type === 'application/pdf';
+    const endpoint = isPdf ? '/api/extract-emails' : '/api/extract-image';
 
     try {
       const formData = new FormData();
       formData.append('file', leadsFile);
 
-      const res = await fetch('/api/extract-emails', {
+      const res = await fetch(endpoint, {
         method: 'POST',
         body: formData
       });
 
       const data = await res.json();
       if (res.ok) {
-        setUploadMessage({ 
-          text: `Success! Extracted and saved ${data.count} contacts from the PDF.`, 
-          type: 'success' 
+        setUploadMessage({
+          text: `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
+          type: 'success'
         });
         setLeadsFile(null);
         // Refresh metrics
         fetchData();
       } else {
-        setUploadMessage({ text: data.error || 'Failed to extract emails', type: 'error' });
+        setUploadMessage({ text: data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
       }
     } catch (err: any) {
-      setUploadMessage({ text: err.message || 'Error parsing PDF', type: 'error' });
+      setUploadMessage({ text: err.message || `Error parsing ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
     } finally {
-      setParsingPdf(false);
-    }
-  };
-
-  // Handle Recruiter Image Parse (OCR/Multimodal)
-  const handleImageUpload = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!leadsImageFile) return;
-
-    setParsingImage(true);
-    setImageMessage({ text: '', type: '' });
-
-    try {
-      const formData = new FormData();
-      formData.append('file', leadsImageFile);
-
-      const res = await fetch('/api/extract-image', {
-        method: 'POST',
-        body: formData
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setImageMessage({
-          text: `Success! Extracted and saved ${data.count} contacts from the image.`,
-          type: 'success'
-        });
-        setLeadsImageFile(null);
-        // Refresh metrics
-        fetchData();
-      } else {
-        setImageMessage({ text: data.error || 'Failed to extract emails from image', type: 'error' });
-      }
-    } catch (err: any) {
-      setImageMessage({ text: err.message || 'Error parsing Image', type: 'error' });
-    } finally {
-      setParsingImage(false);
+      setParsingLeads(false);
     }
   };
 
@@ -345,34 +309,22 @@ export default function Dashboard() {
           </div>
 
           <p className="text-sm text-muted">
-            Add recruiters to your outreach queue by uploading a leads list PDF, uploading a job description image, pasting text posts, or typing recruiter contacts directly.
+            Add recruiters to your outreach queue by uploading a leads list PDF or job description image, pasting text posts, or typing recruiter contacts directly.
           </p>
 
           {/* Mode Tab Switcher */}
           <div className="flex rounded-xl border border-card-border bg-[#f5f2e5] p-1 gap-1">
             <button
               type="button"
-              onClick={() => { setEntryMode('pdf'); setUploadMessage({ text: '', type: '' }); }}
+              onClick={() => { setEntryMode('upload'); setUploadMessage({ text: '', type: '' }); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-                entryMode === 'pdf'
+                entryMode === 'upload'
                   ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                   : 'text-stone-500 hover:text-stone-700'
               }`}
             >
               <Upload className="w-3.5 h-3.5" />
-              PDF
-            </button>
-            <button
-              type="button"
-              onClick={() => { setEntryMode('image'); setImageMessage({ text: '', type: '' }); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-                entryMode === 'image'
-                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
-                  : 'text-stone-500 hover:text-stone-700'
-              }`}
-            >
-              <Image className="w-3.5 h-3.5" />
-              Image
+              Upload Leads
             </button>
             <button
               type="button"
@@ -400,77 +352,18 @@ export default function Dashboard() {
             </button>
           </div>
 
-          {/* Render Mode B: Image Uploader */}
-          {entryMode === 'image' && (
-            <form onSubmit={handleImageUpload} className="space-y-4 flex-1 flex flex-col justify-between">
+          {/* Render Mode A: File Leads Uploader (PDF or Image) */}
+          {entryMode === 'upload' && (
+            <form onSubmit={handleFileLeadsUpload} className="space-y-4 flex-1 flex flex-col justify-between">
               <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center cursor-pointer bg-black/20 relative group">
                 <input 
                   type="file" 
-                  accept="image/*" 
-                  onChange={(e) => setLeadsImageFile(e.target.files?.[0] || null)}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
-                  disabled={parsingImage}
-                />
-                <Image className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
-                {leadsImageFile ? (
-                  <div>
-                    <p className="text-sm font-medium text-white">{leadsImageFile.name}</p>
-                    <p className="text-xs text-muted mt-1">{(leadsImageFile.size / 1024).toFixed(1)} KB</p>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-sm font-medium text-white">Drag &amp; drop image here</p>
-                    <p className="text-xs text-muted mt-1">Supports PNG, JPG, JPEG, WEBP formats</p>
-                  </div>
-                )}
-              </div>
-
-              {imageMessage.text && (
-                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
-                  ${imageMessage.type === 'success' 
-                    ? 'bg-success/10 text-success border border-success/20' 
-                    : 'bg-error/10 text-error border border-error/20'}`}>
-                  {imageMessage.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  )}
-                  <span>{imageMessage.text}</span>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={parsingImage || !leadsImageFile}
-                className="w-full btn-primary py-3 rounded-xl font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-              >
-                {parsingImage ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Extracting Contacts with AI...
-                  </>
-                ) : (
-                  <>
-                    <ScanText className="w-4 h-4" />
-                    Extract Recruiter Contacts
-                  </>
-                )}
-              </button>
-            </form>
-          )}
-
-          {/* Render Mode A: PDF File Uploader */}
-          {entryMode === 'pdf' && (
-            <form onSubmit={handlePdfUpload} className="space-y-4 flex-1 flex flex-col justify-between">
-              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center cursor-pointer bg-black/20 relative group">
-                <input 
-                  type="file" 
-                  accept="application/pdf" 
+                  accept="application/pdf, image/*" 
                   onChange={(e) => setLeadsFile(e.target.files?.[0] || null)}
                   className="absolute inset-0 opacity-0 cursor-pointer"
-                  disabled={parsingPdf}
+                  disabled={parsingLeads}
                 />
-                <FileText className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
+                <Upload className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
                 {leadsFile ? (
                   <div>
                     <p className="text-sm font-medium text-white">{leadsFile.name}</p>
@@ -478,8 +371,8 @@ export default function Dashboard() {
                   </div>
                 ) : (
                   <div>
-                    <p className="text-sm font-medium text-white">Drag &amp; drop recruiter PDF here</p>
-                    <p className="text-xs text-muted mt-1">Supports PDF format up to 10MB</p>
+                    <p className="text-sm font-medium text-white">Drag &amp; drop PDF or Image here</p>
+                    <p className="text-xs text-muted mt-1">Supports PDF format up to 10MB or standard images</p>
                   </div>
                 )}
               </div>
@@ -500,22 +393,18 @@ export default function Dashboard() {
 
               <button
                 type="submit"
-                disabled={!leadsFile || parsingPdf}
-                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
-                  ${!leadsFile || parsingPdf
-                    ? 'bg-white/5 border-card-border text-muted cursor-not-allowed'
-                    : 'bg-primary border-primary hover:bg-primary/95 text-white cursor-pointer hover:scale-[1.01]'
-                  }`}
+                disabled={parsingLeads || !leadsFile}
+                className="w-full btn-primary py-3 rounded-xl font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
               >
-                {parsingPdf ? (
+                {parsingLeads ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Extracting Emails...
+                    Extracting Contacts with AI...
                   </>
                 ) : (
                   <>
-                    Extract Contacts
-                    <ArrowRight className="w-4 h-4" />
+                    <ScanText className="w-4 h-4" />
+                    Extract Recruiter Contacts
                   </>
                 )}
               </button>
