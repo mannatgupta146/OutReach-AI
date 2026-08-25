@@ -47,7 +47,7 @@ export default function EmailGeneratorPage() {
   const [sendingSingle, setSendingSingle] = useState(false);
   const [savingSingle, setSavingSingle] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('pending');
 
   // Edit fields state
   const [emailFields, setEmailFields] = useState({
@@ -280,7 +280,12 @@ export default function EmailGeneratorPage() {
         c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.company?.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.status.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesStatus = statusFilter === 'all' || c.status === statusFilter;
+      const matchesStatus = 
+        statusFilter === 'all' 
+          ? true 
+          : statusFilter === 'pending' 
+            ? c.status !== 'sent' 
+            : c.status === statusFilter;
       return matchesSearch && matchesStatus;
     })
     .sort((a, b) => {
@@ -422,7 +427,7 @@ export default function EmailGeneratorPage() {
             
             {/* Status filter chips */}
             <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-              {['all', 'extracted', 'generated', 'sending', 'sent', 'failed'].map((status) => (
+              {['pending', 'all', 'generated', 'sending', 'sent', 'failed'].map((status) => (
                 <button
                   key={status}
                   onClick={() => setStatusFilter(status)}

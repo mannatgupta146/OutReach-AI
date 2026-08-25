@@ -34,7 +34,7 @@ export default function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('pending');
   const [sortField, setSortField] = useState<'company' | 'recruiter' | 'date'>('company');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
@@ -201,7 +201,12 @@ export default function ContactsPage() {
       (contact.role || '').toLowerCase().includes(query) ||
       (contact.name || '').toLowerCase().includes(query);
 
-    const matchesStatus = statusFilter === 'all' || contact.status === statusFilter;
+    const matchesStatus =
+      statusFilter === 'all'
+        ? true
+        : statusFilter === 'pending'
+          ? contact.status !== 'sent'
+          : contact.status === statusFilter;
 
     return matchesSearch && matchesStatus;
   }).sort((a, b) => {
@@ -273,7 +278,7 @@ export default function ContactsPage() {
         {/* Filter buttons */}
         <div className="flex items-center gap-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0 no-scrollbar">
           <Filter className="w-4 h-4 text-muted shrink-0" />
-          {['all', 'extracted', 'generated', 'sending', 'sent', 'failed'].map((status) => (
+          {['pending', 'all', 'generated', 'sending', 'sent', 'failed'].map((status) => (
             <button
               key={status}
               onClick={() => setStatusFilter(status)}

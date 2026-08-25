@@ -585,7 +585,7 @@ export default function Dashboard() {
             href="/email-generator" 
             className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center gap-2 cursor-pointer"
           >
-            Review & Send Emails
+            Review & Send Emails {stats.extracted > 0 && `(${stats.extracted} Extracted)`}
             <Mail className="w-4 h-4" />
           </Link>
         </div>
