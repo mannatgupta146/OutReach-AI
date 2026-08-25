@@ -17,7 +17,8 @@ import {
   PenLine,
   ScanText,
   AtSign,
-  Image
+  Image,
+  X
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -355,19 +356,33 @@ export default function Dashboard() {
           {/* Render Mode A: File Leads Uploader (PDF or Image) */}
           {entryMode === 'upload' && (
             <form onSubmit={handleFileLeadsUpload} className="space-y-4 flex-1 flex flex-col justify-between">
-              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center cursor-pointer bg-black/20 relative group">
-                <input 
-                  type="file" 
-                  accept="application/pdf, image/*" 
-                  onChange={(e) => setLeadsFile(e.target.files?.[0] || null)}
-                  className="absolute inset-0 opacity-0 cursor-pointer"
-                  disabled={parsingLeads}
-                />
+              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center bg-black/20 relative group">
+                {!leadsFile && (
+                  <input 
+                    type="file" 
+                    accept="application/pdf, image/*" 
+                    onChange={(e) => setLeadsFile(e.target.files?.[0] || null)}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                    disabled={parsingLeads}
+                  />
+                )}
                 <Upload className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
                 {leadsFile ? (
-                  <div>
+                  <div className="relative z-10 flex flex-col items-center">
                     <p className="text-sm font-medium text-white">{leadsFile.name}</p>
                     <p className="text-xs text-muted mt-1">{(leadsFile.size / 1024).toFixed(1)} KB</p>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setLeadsFile(null);
+                      }}
+                      className="mt-3 px-3 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <X className="w-3 h-3" />
+                      Remove File
+                    </button>
                   </div>
                 ) : (
                   <div>
@@ -394,7 +409,11 @@ export default function Dashboard() {
               <button
                 type="submit"
                 disabled={parsingLeads || !leadsFile}
-                className="w-full btn-primary py-3 rounded-xl font-bold transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
+                  ${parsingLeads || !leadsFile
+                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                  }`}
               >
                 {parsingLeads ? (
                   <>
@@ -486,8 +505,8 @@ export default function Dashboard() {
                 disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
                 className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${
                   manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
-                    ? 'bg-white/5 border-card-border text-muted cursor-not-allowed'
-                    : 'bg-primary border-primary hover:bg-primary/95 text-white cursor-pointer hover:scale-[1.01]'
+                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
                 }`}
               >
                 {manualLoading ? (
