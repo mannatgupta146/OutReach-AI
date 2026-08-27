@@ -72,26 +72,16 @@ export default function EmailGeneratorPage() {
         const list: Contact[] = data.contacts || [];
         setContacts(list);
         
-        // Auto-select first contact if none selected
-        if (list.length > 0) {
-          if (selectId) {
-            const updated = list.find(c => c._id === selectId);
-            if (updated) {
-              setSelectedContact(updated);
-              setEmailFields({
-                subject: updated.subject || '',
-                body: updated.body || ''
-              });
-            }
-          } else if (!selectedContact) {
-            setSelectedContact(list[0]);
+        // Auto-select updated contact if selectId is passed
+        if (list.length > 0 && selectId) {
+          const updated = list.find(c => c._id === selectId);
+          if (updated) {
+            setSelectedContact(updated);
             setEmailFields({
-              subject: list[0].subject || '',
-              body: list[0].body || ''
+              subject: updated.subject || '',
+              body: updated.body || ''
             });
           }
-        } else {
-          setSelectedContact(null);
         }
       }
 
@@ -299,6 +289,25 @@ export default function EmailGeneratorPage() {
         return dateB - dateA; // Newest first
       }
     });
+
+  // Sync selected contact with filtered list on search, filter, or contact list updates
+  useEffect(() => {
+    if (loadingList) return;
+    
+    const matchesSelected = filteredContacts.some(c => c._id === selectedContact?._id);
+    if (!matchesSelected) {
+      if (filteredContacts.length > 0) {
+        setSelectedContact(filteredContacts[0]);
+        setEmailFields({
+          subject: filteredContacts[0].subject || '',
+          body: filteredContacts[0].body || ''
+        });
+      } else {
+        setSelectedContact(null);
+        setEmailFields({ subject: '', body: '' });
+      }
+    }
+  }, [statusFilter, searchQuery, contacts, loadingList, selectedContact?._id]);
 
   return (
     <div className="space-y-6 animate-fade-in h-[calc(100vh-80px)] flex flex-col">
