@@ -2,13 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { 
-  LayoutDashboard, 
-  Users, 
-  Mail, 
-  Settings, 
-  User, 
-  Send 
+import {
+  LayoutDashboard,
+  Users,
+  Mail,
+  Settings,
+  User,
+  Send
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -38,8 +38,7 @@ export default function SidebarNav() {
 
   const navItems = [
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-    { name: 'Contacts & Leads', href: '/contacts', icon: Users },
-    { name: 'Email Generator', href: '/email-generator', icon: Mail },
+    { name: 'Email & Leads', href: '/contacts', icon: Mail },
     { name: 'Settings', href: '/settings', icon: Settings },
   ];
 
@@ -60,14 +59,14 @@ export default function SidebarNav() {
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
-          
+
           return (
             <Link
               key={item.href}
               href={item.href}
               className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm font-medium whitespace-nowrap md:whitespace-normal w-full
-                ${isActive 
-                  ? 'bg-white text-stone-900 border-l-2 border-stone-900 shadow-xs' 
+                ${isActive
+                  ? 'bg-white text-stone-900 border-l-2 border-stone-900 shadow-xs'
                   : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 border-l-2 border-transparent'
                 }`}
             >
@@ -83,7 +82,7 @@ export default function SidebarNav() {
         <div className="w-10 h-10 rounded-full bg-[#e6e2d3] border border-card-border flex items-center justify-center relative">
           <User className="w-5 h-5 text-stone-600" />
           <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-background 
-            ${hasResume ? 'bg-success animate-pulse' : 'bg-error'}`} 
+            ${hasResume ? 'bg-success animate-pulse' : 'bg-error'}`}
             title={hasResume ? 'Resume uploaded' : 'Resume missing'}
           />
         </div>

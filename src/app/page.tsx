@@ -1,16 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { 
-  Upload, 
-  FileText, 
-  Users, 
-  Send, 
-  AlertCircle, 
-  CheckCircle2, 
-  ArrowRight, 
-  User, 
-  Save, 
+import {
+  Upload,
+  FileText,
+  Users,
+  Send,
+  AlertCircle,
+  CheckCircle2,
+  ArrowRight,
+  User,
+  Save,
   Loader2,
   Mail,
   Settings,
@@ -75,7 +75,7 @@ export default function Dashboard() {
       if (contactsRes.ok) {
         const contactsData = await contactsRes.json();
         const list: Contact[] = contactsData.contacts || [];
-        
+
         const total = list.length;
         const sent = list.filter(c => c.status === 'sent').length;
         const failed = list.filter(c => c.status === 'failed').length;
@@ -318,11 +318,10 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => { setEntryMode('upload'); setUploadMessage({ text: '', type: '' }); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-                entryMode === 'upload'
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'upload'
                   ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                   : 'text-stone-500 hover:text-stone-700'
-              }`}
+                }`}
             >
               <Upload className="w-3.5 h-3.5" />
               Upload Leads
@@ -330,11 +329,10 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => { setEntryMode('paste'); setManualMessage({ text: '', type: '' }); setDetectedEmails([]); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-                entryMode === 'paste'
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'paste'
                   ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                   : 'text-stone-500 hover:text-stone-700'
-              }`}
+                }`}
             >
               <ScanText className="w-3.5 h-3.5" />
               Paste
@@ -342,11 +340,10 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => { setEntryMode('manual'); setManualMessage({ text: '', type: '' }); }}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-                entryMode === 'manual'
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'manual'
                   ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                   : 'text-stone-500 hover:text-stone-700'
-              }`}
+                }`}
             >
               <AtSign className="w-3.5 h-3.5" />
               Manual
@@ -358,9 +355,9 @@ export default function Dashboard() {
             <form onSubmit={handleFileLeadsUpload} className="space-y-4 flex-1 flex flex-col justify-between">
               <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center bg-black/20 relative group">
                 {!leadsFile && (
-                  <input 
-                    type="file" 
-                    accept="application/pdf, image/*" 
+                  <input
+                    type="file"
+                    accept="application/pdf, image/*"
                     onChange={(e) => setLeadsFile(e.target.files?.[0] || null)}
                     className="absolute inset-0 opacity-0 cursor-pointer"
                     disabled={parsingLeads}
@@ -394,8 +391,8 @@ export default function Dashboard() {
 
               {uploadMessage.text && (
                 <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
-                  ${uploadMessage.type === 'success' 
-                    ? 'bg-success/10 text-success border border-success/20' 
+                  ${uploadMessage.type === 'success'
+                    ? 'bg-success/10 text-success border border-success/20'
                     : 'bg-error/10 text-error border border-error/20'}`}>
                   {uploadMessage.type === 'success' ? (
                     <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
@@ -488,11 +485,10 @@ export default function Dashboard() {
               )}
 
               {manualMessage.text && (
-                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 ${
-                  manualMessage.type === 'success'
+                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 ${manualMessage.type === 'success'
                     ? 'bg-success/10 text-success border border-success/20'
                     : 'bg-error/10 text-error border border-error/20'
-                }`}>
+                  }`}>
                   {manualMessage.type === 'success'
                     ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                     : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
@@ -503,11 +499,10 @@ export default function Dashboard() {
               <button
                 type="submit"
                 disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
-                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${
-                  manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
                     ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
                     : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
-                }`}
+                  }`}
               >
                 {manualLoading ? (
                   <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
@@ -556,7 +551,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="pt-6">
-            <Link 
+            <Link
               href="/settings"
               className="w-full py-3 bg-secondary hover:bg-[#f5f2e5] text-blue-600 font-semibold rounded-xl text-sm transition-all border border-card-border flex items-center justify-center gap-2 cursor-pointer"
             >
@@ -574,15 +569,15 @@ export default function Dashboard() {
           <p className="text-xs text-muted mt-1">Proceed to review contacts, generate AI drafts, and configure SMTP settings.</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Link 
-            href="/contacts" 
+          <Link
+            href="/contacts"
             className="px-4 py-2.5 rounded-xl border border-card-border text-sm font-medium text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
           >
             Manage Contacts ({stats.total})
             <ArrowRight className="w-4 h-4" />
           </Link>
-          <Link 
-            href="/email-generator" 
+          <Link
+            href="/contacts"
             className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center gap-2 cursor-pointer"
           >
             Review & Send Emails {stats.extracted > 0 && `(${stats.extracted} Extracted)`}
