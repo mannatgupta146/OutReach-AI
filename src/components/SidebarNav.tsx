@@ -8,7 +8,8 @@ import {
   Mail,
   Settings,
   User,
-  Send
+  Send,
+  HelpCircle
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -40,6 +41,7 @@ export default function SidebarNav() {
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
     { name: 'Email & Leads', href: '/contacts', icon: Mail },
     { name: 'Settings', href: '/settings', icon: Settings },
+    { name: 'Help & Setup Guide', href: '/help', icon: HelpCircle },
   ];
 
   return (
