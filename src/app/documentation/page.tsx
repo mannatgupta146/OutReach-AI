@@ -187,7 +187,7 @@ function DocsContent() {
             {activeSection === 'getting-started' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div id="overview" className="scroll-mt-20 space-y-3">
-                  <h3 className="text-base font-bold text-stone-900">Overview</h3>
+                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Info className="w-5 h-5 text-stone-600" /> Overview</h3>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
                     JobReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, JobReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
                   </p>
@@ -236,7 +236,7 @@ function DocsContent() {
             {activeSection === 'smtp-setup' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div id="step-by-step" className="space-y-6 scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900">Step-by-Step Setup</h3>
+                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Play className="w-5 h-5 text-stone-600" /> Step-by-Step Setup</h3>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
                     To send emails on your behalf, JobReach AI uses Nodemailer connected to a standard SMTP transfer layer. Because Google enforces strict authentication filters on Gmail, traditional account passwords will be rejected. You must set up a dedicated <strong className="text-stone-900 font-bold">App Password</strong>.
                   </p>
@@ -317,7 +317,7 @@ function DocsContent() {
             {activeSection === 'ai-personalization' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div id="ai-bio" className="space-y-6 scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900">AI Biography</h3>
+                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Cpu className="w-5 h-5 text-stone-600" /> AI Biography</h3>
                   <div className="space-y-4">
                     <p className="text-base leading-relaxed font-normal text-stone-600">
                       The cold email generator uses Mistral models to anchor outreach writing. The model matches recruiter context (Job description inputs, company profile) with your credentials. To ensure high-response conversion, structure your biography details.
@@ -384,7 +384,7 @@ function DocsContent() {
                   
                   <div id="err-535" className="p-4 rounded-xl border border-card-border bg-stone-50/40 space-y-2 scroll-mt-20">
                     <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" />
+                      <AlertCircle className="w-4 h-4 text-red-500" />
                       Error 535: Auth
                     </div>
                     <p className="text-sm text-stone-600 leading-relaxed pl-6 font-normal">
@@ -394,7 +394,7 @@ function DocsContent() {
 
                   <div id="err-timeout" className="p-4 rounded-xl border border-card-border bg-stone-50/40 space-y-2 scroll-mt-20">
                     <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      <AlertCircle className="w-4 h-4 text-amber-500" />
                       Error: Timeout
                     </div>
                     <p className="text-sm text-stone-600 leading-relaxed pl-6 font-normal">
@@ -404,7 +404,7 @@ function DocsContent() {
 
                   <div id="err-db" className="p-4 rounded-xl border border-card-border bg-stone-50/40 space-y-2 scroll-mt-20">
                     <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      <AlertCircle className="w-4 h-4 text-amber-500" />
                       Error: Database
                     </div>
                     <p className="text-sm text-stone-600 leading-relaxed pl-6 font-normal">

@@ -26,9 +26,9 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Dynamic Links System**: Profile links are stored in an array of `{label, url}` blocks rather than fixed fields, supporting quick toggles for preset chips and custom additions. Presets have locked labels to prevent renaming errors.
 - **HTML Delivery Conversion**: Mails are delivered as dual text/HTML messages. URLs in the body text are automatically linkified (`<a>` tags) during transporter compilation.
 
-### E. Migration from `/help` to `/docs` & Sub-Navigation Connectors
-- **Decision**: Deprecated the `/help` route and rebuilt it as `/docs` featuring structured vector sidebar child indicators.
-- **Rationale**: Re-categorizing as `/docs` aligns standard engineering schemas. The sidebar nav leverages vector-drawn tree lines (`border-l`, absolute segment positioning) to visually connect nested sections under "Documentation" without using raw text keyboard indicators (`|_`).
+### E. Migration from `/help` to `/documentation` & Sub-Navigation Connectors
+- **Decision**: Deprecated the `/help` route and rebuilt it as `/documentation` featuring structured vector sidebar child indicators.
+- **Rationale**: Re-categorizing as `/documentation` aligns standard engineering schemas. The sidebar nav leverages vector-drawn tree lines (`border-l`, absolute segment positioning) to visually connect nested sections under "Documentation" without using raw text keyboard indicators (`|_`).
 
 ### F. On-Page Table of Contents (TOC) & Programmatic Scroll
 - **Decision**: Configured a dynamic Table of Contents ("On This Page") linked to specific heading scroll anchors.

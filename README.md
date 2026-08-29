@@ -41,7 +41,7 @@ Open **`http://localhost:3000`** in your browser.
 
 ## 📖 Project Documentation
 
-JobReach AI includes an interactive, route-synced **Documentation Hub** (`/docs`) directly in the application layout. The workspace features dynamic page-level titles based on the active tab, a smooth-scrolling on-page Table of Contents, and an integrated SMTP diagnostic tester.
+JobReach AI includes an interactive, route-synced **Documentation Hub** (`/documentation`) directly in the application layout. The workspace features dynamic page-level titles based on the active tab, a smooth-scrolling on-page Table of Contents, and an integrated SMTP diagnostic tester.
 
 Additionally, detailed engineering files are maintained inside the [`docs/`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs) folder:
 

@@ -37,14 +37,24 @@ export default function SidebarNav() {
         console.error('Failed to fetch profile in navbar:', err);
       }
     };
+
     fetchProfile();
-  }, [pathname]); // Refresh when navigating to pick up profile updates
+
+    const handleProfileUpdate = () => {
+      fetchProfile();
+    };
+
+    window.addEventListener('profileUpdated', handleProfileUpdate);
+    return () => {
+      window.removeEventListener('profileUpdated', handleProfileUpdate);
+    };
+  }, []); // Run once on mount and update on custom event
 
   const navItems = [
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
     { name: 'Email & Leads', href: '/contacts', icon: Mail },
     { name: 'Settings', href: '/settings', icon: Settings },
-    { name: 'Documentation', href: '/docs', icon: BookOpen },
+    { name: 'Documentation', href: '/documentation', icon: BookOpen },
   ];
 
   return (
@@ -80,12 +90,12 @@ export default function SidebarNav() {
               </Link>
 
               {/* Nested Docs Navigation items */}
-              {item.href === '/docs' && isActive && (
+              {item.href === '/documentation' && isActive && (
                 <div className="ml-7 mt-1 space-y-0 hidden md:flex md:flex-col pb-1">
-                  
+
                   {/* Item 1: Getting Started */}
                   <Link
-                    href="/docs?section=getting-started"
+                    href="/documentation?section=getting-started"
                     className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">
@@ -99,7 +109,7 @@ export default function SidebarNav() {
 
                   {/* Item 2: SMTP Configuration */}
                   <Link
-                    href="/docs?section=smtp-setup"
+                    href="/documentation?section=smtp-setup"
                     className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">
@@ -113,7 +123,7 @@ export default function SidebarNav() {
 
                   {/* Item 3: AI Personalization */}
                   <Link
-                    href="/docs?section=ai-personalization"
+                    href="/documentation?section=ai-personalization"
                     className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">
@@ -127,7 +137,7 @@ export default function SidebarNav() {
 
                   {/* Item 4: Troubleshooting */}
                   <Link
-                    href="/docs?section=troubleshooting"
+                    href="/documentation?section=troubleshooting"
                     className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">

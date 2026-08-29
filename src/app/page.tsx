@@ -131,6 +131,7 @@ export default function Dashboard() {
       const data = await res.json();
       if (res.ok) {
         setProfileMessage({ text: 'Profile and resume saved successfully!', type: 'success' });
+        window.dispatchEvent(new Event('profileUpdated'));
         setProfile({
           name: data.profile.name,
           email: data.profile.email,
