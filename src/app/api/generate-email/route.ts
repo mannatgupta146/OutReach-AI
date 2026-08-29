@@ -40,13 +40,13 @@ Profile Links:
 ${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n')}` : ''}
 
 RECRUITER / JOB CONTEXT:
-Target Email: ${contact.email}
+Target Email(s): ${contact.email}
 Context Block:
 ${contact.rawContext || 'No specific context provided.'}
 
 YOUR TASKS:
-1. Extract the recruiter's name, company name, and their job title strictly associated with the target email ("${contact.email}") from the context block.
-2. If the name is missing, use "Hiring Team" or "Hiring Manager".
+1. Extract the recruiter's name, company name, and their job title strictly associated with the target email(s) ("${contact.email}") from the context block. If multiple emails are listed, try to address them collectively (e.g., "Hi Monika and Shruti," or "Dear Monika and Shruti,") if their names are found in the context.
+2. If the names are missing, use "Hiring Team" or "Hiring Manager".
 3. Write a compelling, concise cold outreach email (120-160 words max) with these strict rules:
 
 WRITING RULES (follow exactly):

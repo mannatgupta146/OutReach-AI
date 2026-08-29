@@ -42,47 +42,46 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const contactsCreatedOrUpdated = [];
-
-    for (const email of uniqueEmails) {
-      // Find the line containing the email
-      const lines = text.split(/\r?\n/);
-      const lineIndex = lines.findIndex(line => line.includes(email));
-      let rawContext = '';
+    const email = uniqueEmails.join(', ');
+    const lines = text.split(/\r?\n/);
+    const contexts = [];
+    for (const e of uniqueEmails) {
+      const lineIndex = lines.findIndex((line: string) => line.includes(e));
       if (lineIndex !== -1) {
-        // Grab the line with the email, and 1 line before/after for safety if broken across lines
         const start = Math.max(0, lineIndex - 1);
         const end = Math.min(lines.length - 1, lineIndex + 1);
-        rawContext = lines.slice(start, end + 1).join('\n').trim();
+        contexts.push(lines.slice(start, end + 1).join('\n').trim());
       } else {
-        // Fallback to substring if something weird happens with linebreaks
-        const emailIndex = text.indexOf(email);
-        const start = Math.max(0, emailIndex - 250);
-        const end = Math.min(text.length, emailIndex + email.length + 250);
-        rawContext = text.substring(start, end).trim();
-      }
-
-      // Find if email already exists
-      let contact = await Contact.findOne({ email });
-
-      if (contact) {
-        // If it exists, update its context but retain other fields unless status was failed
-        contact.rawContext = rawContext;
-        if (contact.status === 'failed') {
-          contact.status = 'extracted';
+        const emailIndex = text.indexOf(e);
+        if (emailIndex !== -1) {
+          const start = Math.max(0, emailIndex - 250);
+          const end = Math.min(text.length, emailIndex + e.length + 250);
+          contexts.push(text.substring(start, end).trim());
         }
-        await contact.save();
-      } else {
-        // Create new contact
-        contact = await Contact.create({
-          email,
-          rawContext,
-          status: 'extracted'
-        });
       }
-
-      contactsCreatedOrUpdated.push(contact);
     }
+    let rawContext = Array.from(new Set(contexts)).join('\n\n---\n\n');
+    if (!rawContext) {
+      rawContext = text.trim();
+    }
+
+    let contact = await Contact.findOne({ email });
+
+    if (contact) {
+      contact.rawContext = rawContext;
+      if (contact.status === 'failed') {
+        contact.status = 'extracted';
+      }
+      await contact.save();
+    } else {
+      contact = await Contact.create({
+        email,
+        rawContext,
+        status: 'extracted'
+      });
+    }
+
+    const contactsCreatedOrUpdated = [contact];
 
     // Update markdown status tracker
     await updateOutboundStatusMarkdown();

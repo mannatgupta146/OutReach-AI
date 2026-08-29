@@ -438,7 +438,7 @@ export default function Dashboard() {
                   <textarea
                     value={pasteText}
                     onChange={(e) => setPasteText(e.target.value)}
-                    placeholder={`e.g.\nLooking for skilled SDEs in Hyderabad.\n🎯 Java, AWS, System Design\n📧 recruiter@company.com`}
+                    placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."
                     rows={8}
                     className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none font-mono leading-relaxed"
                     required
@@ -464,7 +464,7 @@ export default function Dashboard() {
                       type="email"
                       value={manualEmail}
                       onChange={(e) => setManualEmail(e.target.value)}
-                      placeholder="e.g. recruiter@company.com"
+                      placeholder="recruiter@company.com"
                       className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
                       required
                     />

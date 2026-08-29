@@ -12,12 +12,20 @@ export async function POST(req: NextRequest) {
 
     // ── Route A: single manual email entry ──────────────────────────────────
     if (manualEmail) {
+      const emailsList = manualEmail.split(/[,;]/).map((e: string) => e.trim().toLowerCase()).filter(Boolean);
       const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-      if (!emailRegex.test(manualEmail.trim())) {
-        return NextResponse.json({ error: 'Invalid email address format.' }, { status: 400 });
+      
+      for (const email of emailsList) {
+        if (!emailRegex.test(email)) {
+          return NextResponse.json({ error: `Invalid email address format: "${email}"` }, { status: 400 });
+        }
       }
 
-      const email = manualEmail.trim().toLowerCase();
+      if (emailsList.length === 0) {
+        return NextResponse.json({ error: 'Please enter at least one email address.' }, { status: 400 });
+      }
+
+      const email = emailsList.join(', ');
       const rawContext = jobDescription?.trim() || '';
 
       let contact = await Contact.findOne({ email });
@@ -32,7 +40,7 @@ export async function POST(req: NextRequest) {
       await updateOutboundStatusMarkdown();
 
       return NextResponse.json({
-        message: `Recruiter email ${email} saved successfully.`,
+        message: `Recruiter email(s) "${email}" saved successfully.`,
         count: 1,
         contacts: [contact],
       });
@@ -58,29 +66,25 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const contactsCreatedOrUpdated = [];
+    const email = uniqueEmails.join(', ');
+    const rawContext = text.trim();
 
-    for (const email of uniqueEmails) {
-      // Use the full pasted text as raw context (AI will extract role/company from it)
-      const rawContext = text.trim();
-
-      let contact = await Contact.findOne({ email });
-      if (contact) {
-        contact.rawContext = rawContext;
-        if (contact.status === 'failed') contact.status = 'extracted';
-        await contact.save();
-      } else {
-        contact = await Contact.create({ email, rawContext, status: 'extracted' });
-      }
-
-      contactsCreatedOrUpdated.push(contact);
+    let contact = await Contact.findOne({ email });
+    if (contact) {
+      contact.rawContext = rawContext;
+      if (contact.status === 'failed') contact.status = 'extracted';
+      await contact.save();
+    } else {
+      contact = await Contact.create({ email, rawContext, status: 'extracted' });
     }
+
+    const contactsCreatedOrUpdated = [contact];
 
     await updateOutboundStatusMarkdown();
 
     return NextResponse.json({
-      message: `Found and saved ${uniqueEmails.length} email address${uniqueEmails.length > 1 ? 'es' : ''} from the pasted text.`,
-      count: uniqueEmails.length,
+      message: `Found and saved ${uniqueEmails.length} email address${uniqueEmails.length > 1 ? 'es' : ''} from the pasted text under a single contact record.`,
+      count: 1,
       contacts: contactsCreatedOrUpdated,
       detectedEmails: uniqueEmails,
     });

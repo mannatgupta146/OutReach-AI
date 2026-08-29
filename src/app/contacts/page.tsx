@@ -24,6 +24,7 @@ import {
   Square
 } from 'lucide-react';
 import { useBulkAction } from '@/context/BulkActionContext';
+import { gsap } from 'gsap';
 
 interface Contact {
   _id: string;
@@ -43,6 +44,11 @@ interface Contact {
 export default function ContactsWorkspacePage() {
   const { bulkStatus, bulkGenerateEmails, bulkSendEmails, stopBulkAction } = useBulkAction();
 
+  // Ref states for GSAP
+  const leftPanelRef = useRef<HTMLDivElement>(null);
+  const rightPanelRef = useRef<HTMLDivElement>(null);
+  const isComposerOpenRef = useRef(false);
+
   // Shared Data States
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,6 +62,67 @@ export default function ContactsWorkspacePage() {
 
   // Active Selected Contact for split-screen email editor
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+
+  // GSAP split-screen animation
+  useEffect(() => {
+    if (selectedContact) {
+      if (leftPanelRef.current) {
+        gsap.to(leftPanelRef.current, {
+          width: window.innerWidth >= 1024 ? "45%" : "100%",
+          duration: 0.55,
+          ease: "power4.out",
+        });
+      }
+      if (rightPanelRef.current) {
+        gsap.killTweensOf(rightPanelRef.current);
+        if (!isComposerOpenRef.current) {
+          isComposerOpenRef.current = true;
+          gsap.fromTo(
+            rightPanelRef.current,
+            { display: "flex", width: "0%", opacity: 0, x: 40 },
+            {
+              width: window.innerWidth >= 1024 ? "55%" : "100%",
+              opacity: 1,
+              x: 0,
+              duration: 0.55,
+              ease: "power4.out",
+            }
+          );
+        } else {
+          gsap.fromTo(
+            rightPanelRef.current,
+            { x: 15, opacity: 0.7 },
+            { x: 0, opacity: 1, duration: 0.35, ease: "power3.out" }
+          );
+        }
+      }
+    }
+  }, [selectedContact?._id]);
+
+  const closeComposer = () => {
+    if (rightPanelRef.current && leftPanelRef.current) {
+      isComposerOpenRef.current = false;
+      gsap.killTweensOf([rightPanelRef.current, leftPanelRef.current]);
+      gsap.to(rightPanelRef.current, {
+        width: "0%",
+        opacity: 0,
+        x: 40,
+        duration: 0.45,
+        ease: "power3.inOut",
+        onComplete: () => {
+          gsap.set(rightPanelRef.current, { display: "none" });
+          setSelectedContact(null);
+        }
+      });
+      gsap.to(leftPanelRef.current, {
+        width: "100%",
+        duration: 0.45,
+        ease: "power3.inOut"
+      });
+    } else {
+      setSelectedContact(null);
+    }
+  };
 
   // Single Contact Editor States
   const [generatingSingle, setGeneratingSingle] = useState(false);
@@ -438,9 +505,7 @@ export default function ContactsWorkspacePage() {
     const matchesStatus =
       statusFilter === 'all'
         ? true
-        : statusFilter === 'pending'
-          ? contact.status !== 'sent'
-          : contact.status === statusFilter;
+        : contact.status === statusFilter;
 
     return matchesSearch && matchesStatus;
   }).sort((a, b) => {
@@ -562,7 +627,7 @@ export default function ContactsWorkspacePage() {
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-6">
 
         {/* LEFT: Leads Table (Takes 52% or 100% depending on if editor is open) */}
-        <div className={`flex flex-col min-h-0 transition-all duration-300 ${selectedContact ? 'w-full lg:w-[52%]' : 'w-full'}`}>
+        <div ref={leftPanelRef} className={`flex flex-col min-h-0 w-full ${selectedContact ? 'lg:w-[45%]' : 'lg:w-full'}`}>
 
           {/* Table Actions Toolbar */}
           <div className="glass-panel rounded-2xl px-6 py-4 flex flex-row items-center justify-between gap-4 shrink-0 mb-4">
@@ -608,7 +673,7 @@ export default function ContactsWorkspacePage() {
             <div className="border-b border-card-border px-6 py-3 flex items-center gap-2 shrink-0 bg-transparent">
               <Filter className="w-3.5 h-3.5 text-stone-400 mr-2 shrink-0" />
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {['all', 'pending', 'generated', 'sending', 'sent', 'failed'].map((status) => (
+                {['all', 'extracted', 'generated', 'sending', 'sent', 'failed'].map((status) => (
                   <button
                     key={status}
                     onClick={() => setStatusFilter(status)}
@@ -658,15 +723,15 @@ export default function ContactsWorkspacePage() {
                         >
                           Recruiter {sortField === 'recruiter' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
                         </th>
-                        {!selectedContact && <th className="p-3">Role</th>}
-                        {!selectedContact && <th className="p-3">Email</th>}
+                        <th className="p-3">Role</th>
+                        <th className="p-3">Email</th>
                         <th
                           className="p-3 cursor-pointer hover:text-white transition-colors select-none"
                           onClick={() => { if (sortField === 'date') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('date'); setSortDir('desc'); } }}
                         >
                           Status {sortField === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
                         </th>
-                        {!selectedContact && <th className="p-3 text-right pr-4">Actions</th>}
+                        <th className="p-3 text-right pr-4">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-card-border/40 text-sm">
@@ -679,61 +744,55 @@ export default function ContactsWorkspacePage() {
                         >
                           {/* Company */}
                           <td className="p-3 pl-4 font-semibold text-white wrap-break-word max-w-40">
-                            {contact.company || 'Not Extracted'}
+                            {contact.company || '-'}
                           </td>
 
                           {/* Recruiter */}
                           <td className="p-3 text-slate-300 wrap-break-word max-w-32">
-                            {contact.name || 'Hiring Manager'}
+                            {contact.name || '-'}
                           </td>
 
-                          {/* Role (Only shown in full width view) */}
-                          {!selectedContact && (
-                            <td className="p-3 text-white font-medium wrap-break-word max-w-64">
-                              {contact.role || 'Not Inferred'}
-                            </td>
-                          )}
+                          {/* Role */}
+                          <td className="p-3 text-white font-medium wrap-break-word max-w-64">
+                            {contact.role || '-'}
+                          </td>
 
-                          {/* Email (Only shown in full width view) */}
-                          {!selectedContact && (
-                            <td className="p-3 font-mono text-sm text-muted max-w-48 truncate break-all" title={contact.email}>
-                              {contact.email}
-                            </td>
-                          )}
+                          {/* Email */}
+                          <td className="p-3 font-mono text-sm text-muted max-w-48 truncate break-all" title={contact.email}>
+                            {contact.email}
+                          </td>
 
                           {/* Status Badge */}
                           <td className="p-3" title={contact.sentAt ? `Sent on ${formatSentAt(contact.sentAt)}` : undefined}>
                             {getStatusBadge(contact.status)}
                           </td>
 
-                          {/* Actions (Only shown in full width view) */}
-                          {!selectedContact && (
-                            <td className="p-3 text-right pr-4 space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                              {contact.rawContext && (
-                                <button
-                                  onClick={() => setViewingContext(contact.rawContext || null)}
-                                  title="View PDF Context"
-                                  className="p-1.5 rounded border border-card-border hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                </button>
-                              )}
+                          {/* Actions */}
+                          <td className="p-3 text-right pr-4 space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            {contact.rawContext && (
                               <button
-                                onClick={(e) => openEdit(contact, e)}
-                                title="Edit Details"
-                                className="p-1.5 rounded border border-card-border hover:bg-white/5 text-muted hover:text-primary transition-colors cursor-pointer"
+                                onClick={() => setViewingContext(contact.rawContext || null)}
+                                title="View PDF Context"
+                                className="p-1.5 rounded border border-card-border hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Eye className="w-3.5 h-3.5" />
                               </button>
-                              <button
-                                onClick={(e) => handleDelete(contact._id, e)}
-                                title="Delete Lead"
-                                className="p-1.5 rounded border border-error/25 hover:bg-error/5 text-muted hover:text-error transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </td>
-                          )}
+                            )}
+                            <button
+                              onClick={(e) => openEdit(contact, e)}
+                              title="Edit Details"
+                              className="p-1.5 rounded border border-card-border hover:bg-white/5 text-muted hover:text-primary transition-colors cursor-pointer"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={(e) => handleDelete(contact._id, e)}
+                              title="Delete Lead"
+                              className="p-1.5 rounded border border-error/25 hover:bg-error/5 text-muted hover:text-error transition-colors cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -745,8 +804,13 @@ export default function ContactsWorkspacePage() {
         </div>
 
         {/* RIGHT: Email Draft Editor Split Panel */}
-        {selectedContact && (
-          <div className="flex-1 w-full lg:w-[48%] bg-card/25 border border-card-border rounded-2xl flex flex-col min-h-0 overflow-hidden animate-scale-in">
+        <div 
+          ref={rightPanelRef} 
+          style={{ display: selectedContact ? 'flex' : 'none', width: selectedContact ? '55%' : '0%', opacity: selectedContact ? 1 : 0 }} 
+          className="flex-col min-h-0 overflow-hidden bg-card/25 border border-card-border rounded-2xl"
+        >
+          {selectedContact && (
+            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
             {/* Split Panel Header */}
             <div className="p-4 border-b border-card-border flex items-center justify-between shrink-0 bg-black/10">
               <div className="min-w-0 flex-1">
@@ -765,7 +829,7 @@ export default function ContactsWorkspacePage() {
                     {selectedContact.status}
                   </span>
                 </div>
-                <p className="text-xs text-stone-400 truncate mt-1 font-mono">
+                <p className="text-xs text-stone-400 mt-1 font-mono break-words">
                   {selectedContact.email}
                 </p>
                 {resumeName && (
@@ -803,7 +867,7 @@ export default function ContactsWorkspacePage() {
                 </button>
                 <div className="w-px h-4 bg-card-border mx-0.5" />
                 <button
-                  onClick={() => setSelectedContact(null)}
+                  onClick={closeComposer}
                   title="Close Composer"
                   className="p-1.5 rounded-lg hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
                 >
@@ -931,8 +995,9 @@ export default function ContactsWorkspacePage() {
                 </button>
               </div>
             )}
-          </div>
-        )}
+            </div>
+          )}
+        </div>
 
       </div>
 
@@ -1014,7 +1079,7 @@ export default function ContactsWorkspacePage() {
                     type="text"
                     value={formData.company}
                     onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                    placeholder="e.g. Acme Corp"
+                    placeholder="Company name"
                     className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
                   />
                 </div>
@@ -1027,7 +1092,7 @@ export default function ContactsWorkspacePage() {
                     type="text"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="e.g. Sarah Jenkins"
+                    placeholder="Recruiter name"
                     className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
                   />
                 </div>
@@ -1040,7 +1105,7 @@ export default function ContactsWorkspacePage() {
                     type="text"
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    placeholder="e.g. Software Engineer"
+                    placeholder="Recruiter's job title"
                     className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
                   />
                 </div>
