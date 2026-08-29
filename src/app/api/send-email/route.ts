@@ -41,8 +41,8 @@ export async function POST(req: NextRequest) {
     const secure = process.env.SMTP_SECURE === 'true';
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS?.replace(/\s+/g, '');
-    const senderName = process.env.SENDER_NAME || profile?.name || 'Job Seeker';
-    const senderEmail = process.env.SENDER_EMAIL || profile?.email || user;
+    const senderName = profile?.name || 'Job Seeker';
+    const senderEmail = profile?.email || user;
 
     if (!host || !user || !pass) {
       throw new Error('SMTP credentials are not fully configured in environment variables (.env.local)');

@@ -829,7 +829,7 @@ export default function ContactsWorkspacePage() {
                     {selectedContact.status}
                   </span>
                 </div>
-                <p className="text-xs text-stone-400 mt-1 font-mono break-words">
+                <p className="text-xs text-stone-400 mt-1 font-mono wrap-break-word">
                   {selectedContact.email}
                 </p>
                 {resumeName && (
