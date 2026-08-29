@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
   LayoutDashboard,
   Users,
@@ -9,7 +9,7 @@ import {
   Settings,
   User,
   Send,
-  HelpCircle
+  BookOpen
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -17,6 +17,9 @@ export default function SidebarNav() {
   const pathname = usePathname();
   const [profileName, setProfileName] = useState<string>('Candidate');
   const [hasResume, setHasResume] = useState<boolean>(false);
+
+  const searchParams = useSearchParams();
+  const activeSection = searchParams.get('section') || 'getting-started';
 
   useEffect(() => {
     // Fetch profile info to update navbar bottom section
@@ -41,7 +44,7 @@ export default function SidebarNav() {
     { name: 'Dashboard', href: '/', icon: LayoutDashboard },
     { name: 'Email & Leads', href: '/contacts', icon: Mail },
     { name: 'Settings', href: '/settings', icon: Settings },
-    { name: 'Help & Setup Guide', href: '/help', icon: HelpCircle },
+    { name: 'Documentation', href: '/docs', icon: BookOpen },
   ];
 
   return (
@@ -63,18 +66,82 @@ export default function SidebarNav() {
           const isActive = pathname === item.href;
 
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm font-medium whitespace-nowrap md:whitespace-normal w-full
-                ${isActive
-                  ? 'bg-white text-stone-900 border-l-2 border-stone-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 border-l-2 border-transparent'
-                }`}
-            >
-              <Icon className={`w-4 h-4 ${isActive ? 'text-stone-900' : 'text-stone-500'}`} />
-              {item.name}
-            </Link>
+            <div key={item.href} className="w-full">
+              <Link
+                href={item.href}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm font-medium whitespace-nowrap md:whitespace-normal w-full
+                  ${isActive
+                    ? 'bg-white text-stone-900 border-l-2 border-stone-900 shadow-xs'
+                    : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 border-l-2 border-transparent'
+                  }`}
+              >
+                <Icon className={`w-4 h-4 ${isActive ? 'text-stone-900' : 'text-stone-500'}`} />
+                {item.name}
+              </Link>
+
+              {/* Nested Docs Navigation items */}
+              {item.href === '/docs' && isActive && (
+                <div className="ml-7 mt-1 space-y-0 hidden md:flex md:flex-col pb-1">
+                  
+                  {/* Item 1: Getting Started */}
+                  <Link
+                    href="/docs?section=getting-started"
+                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                  >
+                    <div className="w-4 h-6 relative shrink-0 select-none">
+                      <div className="absolute left-1.75 top-0 bottom-0 w-px bg-stone-300" />
+                      <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
+                    </div>
+                    <span className={`transition-all ${activeSection === 'getting-started' ? 'text-stone-900 font-extrabold' : 'text-stone-500'}`}>
+                      Getting Started
+                    </span>
+                  </Link>
+
+                  {/* Item 2: SMTP Configuration */}
+                  <Link
+                    href="/docs?section=smtp-setup"
+                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                  >
+                    <div className="w-4 h-6 relative shrink-0 select-none">
+                      <div className="absolute left-1.75 top-0 bottom-0 w-px bg-stone-300" />
+                      <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
+                    </div>
+                    <span className={`transition-all ${activeSection === 'smtp-setup' ? 'text-stone-900 font-extrabold' : 'text-stone-500'}`}>
+                      SMTP Configuration
+                    </span>
+                  </Link>
+
+                  {/* Item 3: AI Personalization */}
+                  <Link
+                    href="/docs?section=ai-personalization"
+                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                  >
+                    <div className="w-4 h-6 relative shrink-0 select-none">
+                      <div className="absolute left-1.75 top-0 bottom-0 w-px bg-stone-300" />
+                      <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
+                    </div>
+                    <span className={`transition-all ${activeSection === 'ai-personalization' ? 'text-stone-900 font-extrabold' : 'text-stone-500'}`}>
+                      AI Personalization
+                    </span>
+                  </Link>
+
+                  {/* Item 4: Troubleshooting */}
+                  <Link
+                    href="/docs?section=troubleshooting"
+                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                  >
+                    <div className="w-4 h-6 relative shrink-0 select-none">
+                      <div className="absolute left-1.75 top-0 h-3 w-px bg-stone-300" />
+                      <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
+                    </div>
+                    <span className={`transition-all ${activeSection === 'troubleshooting' ? 'text-stone-900 font-extrabold' : 'text-stone-500'}`}>
+                      Troubleshooting
+                    </span>
+                  </Link>
+
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>

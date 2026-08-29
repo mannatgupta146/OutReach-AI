@@ -41,10 +41,12 @@ Open **`http://localhost:3000`** in your browser.
 
 ## 📖 Project Documentation
 
-We have added detailed markdown documentation inside the [`docs/`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs) folder to help guide your setup, development, and understanding of the system architecture:
+JobReach AI includes an interactive, route-synced **Documentation Hub** (`/docs`) directly in the application layout. The workspace features dynamic page-level titles based on the active tab, a smooth-scrolling on-page Table of Contents, and an integrated SMTP diagnostic tester.
+
+Additionally, detailed engineering files are maintained inside the [`docs/`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs) folder:
 
 1. **[`PRD.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/PRD.md) (Product Requirements Document)**: Outlines the product vision, core problem solved, user personas, and future development roadmaps.
-2. **[`TechStack.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/TechStack.md) (Technology Stack Specs)**: Detailed descriptions of the frontend styling (Tailwind CSS v4, Lucide), backend (Next.js serverless routing), database models (Mongoose), and parsing engines used.
+2. **[`TechStack.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/TechStack.md) (Technology Stack Specs)**: Detailed descriptions of the frontend styling (Tailwind CSS, Lucide Icons), backend (Next.js serverless routing), database models (Mongoose), and parsing engines used.
 3. **[`Architecture.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Architecture.md) (System Architecture & Data Flows)**: Features a Mermaid flow diagram detailing the upload, extraction, AI draft generation, and Nodemailer email dispatch sequences.
 4. **[`Context.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Context.md) (Business & Outbound Best Practices)**: Contains guidelines on cold email lengths, personalization styles, data security/privacy configurations, and Gmail anti-spam sending strategies.
-5. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Memory.md) (Developer logs & Decisions)**: Records decisions (such as using SMTP App Passwords instead of OAuth 2.0 to reduce user friction) and notes on bugs resolved.
+5. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Memory.md) (Developer logs & Decisions)**: Records architectural decisions (such as using SMTP App Passwords instead of OAuth 2.0 to reduce user friction) and notes on bugs resolved.

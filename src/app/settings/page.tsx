@@ -134,18 +134,11 @@ export default function SettingsPage() {
       <form onSubmit={handleProfileSave} className="space-y-6">
         
         {/* Page Header */}
-        <div className="glass-panel rounded-2xl p-6">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#f5f2e5] border border-[#e6e2d3] flex items-center justify-center text-stone-900">
-                <User className="w-4 h-4" />
-              </div>
-              <h1 className="text-xl font-bold text-stone-900">Candidate Settings</h1>
-            </div>
-            <p className="text-sm text-stone-500 font-normal">
-              Manage your credentials, bio context details, and attach candidate resume PDF hooks.
-            </p>
-          </div>
+        <div className="space-y-1.5 pb-4 border-b border-card-border/50">
+          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">Candidate Settings</h1>
+          <p className="text-sm text-stone-500 mt-1.5">
+            Manage your credentials, bio context details, and attach candidate resume PDF hooks.
+          </p>
         </div>
 
         {/* Save feedback messages */}

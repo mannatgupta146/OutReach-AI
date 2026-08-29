@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { Suspense } from 'react';
 import Link from 'next/link';
 import SidebarNav from '@/components/SidebarNav';
 
@@ -31,7 +32,9 @@ export default function RootLayout({
       <body className="h-screen w-screen bg-background text-foreground flex flex-col md:flex-row overflow-hidden">
         <BulkActionProvider>
           {/* Sidebar Container */}
-          <SidebarNav />
+          <Suspense fallback={<aside className="w-full md:w-64 bg-[#f3eedd] border-b md:border-b-0 md:border-r border-card-border flex flex-col h-auto md:h-screen shrink-0" />}>
+            <SidebarNav />
+          </Suspense>
 
           {/* Main Content Area */}
           <main className="flex-1 flex flex-col h-screen overflow-hidden">
@@ -40,7 +43,7 @@ export default function RootLayout({
                 JobReach AI
               </span>
             </header>
-            <div className="flex-1 overflow-y-auto p-6 md:p-10 max-w-7xl w-full mx-auto">
+            <div className="flex-1 overflow-y-auto p-6 md:p-10 max-w-6xl w-full mx-auto">
               {children}
             </div>
           </main>

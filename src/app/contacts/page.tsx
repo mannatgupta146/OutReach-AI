@@ -527,12 +527,12 @@ export default function ContactsWorkspacePage() {
   return (
     <div className="space-y-6 animate-fade-in h-[calc(100vh-80px)] flex flex-col">
       {/* Title Header with Bulk Operations */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 shrink-0 bg-white/5 p-4 rounded-2xl border border-card-border/40 backdrop-blur-md">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 shrink-0 pb-4 border-b border-card-border/50">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
             Outreach Workspace &amp; Leads
           </h1>
-          <p className="text-xs text-stone-500 mt-1">
+          <p className="text-sm text-stone-500 mt-1.5">
             Review personalized email pitches, edit recruiter leads details, and run bulk outreach operations.
           </p>
         </div>

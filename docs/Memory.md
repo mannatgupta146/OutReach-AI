@@ -26,6 +26,18 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Dynamic Links System**: Profile links are stored in an array of `{label, url}` blocks rather than fixed fields, supporting quick toggles for preset chips and custom additions. Presets have locked labels to prevent renaming errors.
 - **HTML Delivery Conversion**: Mails are delivered as dual text/HTML messages. URLs in the body text are automatically linkified (`<a>` tags) during transporter compilation.
 
+### E. Migration from `/help` to `/docs` & Sub-Navigation Connectors
+- **Decision**: Deprecated the `/help` route and rebuilt it as `/docs` featuring structured vector sidebar child indicators.
+- **Rationale**: Re-categorizing as `/docs` aligns standard engineering schemas. The sidebar nav leverages vector-drawn tree lines (`border-l`, absolute segment positioning) to visually connect nested sections under "Documentation" without using raw text keyboard indicators (`|_`).
+
+### F. On-Page Table of Contents (TOC) & Programmatic Scroll
+- **Decision**: Configured a dynamic Table of Contents ("On This Page") linked to specific heading scroll anchors.
+- **Rationale**: The TOC panel programmatically handles smooth scrolls (`scrollIntoView`) targeting nested section IDs. The list entries map exactly one-for-one with actual in-document subheadings and adjust route headers dynamically based on the current page section query parameters.
+
+### G. Standardized Unified Header Architecture
+- **Decision**: Replaced all custom page-level headers (cards, background blocks, and icon boxes) with a single unified, un-carded header component style.
+- **Rationale**: Dashboard, Settings, Contacts, and Docs now share the exact same clean typography (`text-2xl font-extrabold text-stone-900`) and layout divider (`pb-4 border-b border-card-border/50`) directly on the page background canvas to optimize layout width consistency.
+
 ---
 
 ## 2. Bug History & Resolutions

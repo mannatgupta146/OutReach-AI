@@ -229,11 +229,11 @@ export default function Dashboard() {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header section */}
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">
+      <div className="space-y-1.5 pb-4 border-b border-card-border/50">
+        <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
           Dashboard
         </h1>
-        <p className="text-sm text-muted mt-2">
+        <p className="text-sm text-stone-500 mt-1.5">
           Automate your job application process. Upload email lists, generate cold emails with AI, and track status.
         </p>
       </div>
