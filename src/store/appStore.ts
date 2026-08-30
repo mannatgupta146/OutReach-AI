@@ -1,0 +1,110 @@
+import { create } from 'zustand';
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+export interface Profile {
+  name: string;
+  email: string;
+  bio: string;
+  resumeName: string;
+  hasResume: boolean;
+  links?: { label: string; url: string; preset?: boolean }[];
+}
+
+export interface Contact {
+  _id: string;
+  name?: string;
+  email: string;
+  company?: string;
+  role?: string;
+  rawContext?: string;
+  status: 'extracted' | 'generating' | 'generated' | 'sending' | 'sent' | 'failed';
+  subject?: string;
+  body?: string;
+  sentAt?: string;
+  error?: string;
+  createdAt: string;
+}
+
+// ─── Store State ─────────────────────────────────────────────────────────────
+
+interface AppState {
+  // Profile / Settings
+  profile: Profile | null;
+  profileLoaded: boolean;
+
+  // Contacts / Leads
+  contacts: Contact[];
+  contactsLoaded: boolean;
+
+  // Setters (for after mutations)
+  setProfile: (profile: Profile) => void;
+  setContacts: (contacts: Contact[]) => void;
+  invalidateContacts: () => void;
+  invalidateProfile: () => void;
+
+  // Async loaders – idempotent (skip fetch if cache is warm)
+  loadProfile: () => Promise<void>;
+  loadContacts: () => Promise<void>;
+}
+
+// ─── Preset labels helper ─────────────────────────────────────────────────────
+const PRESETS = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
+
+// ─── Store ───────────────────────────────────────────────────────────────────
+
+export const useAppStore = create<AppState>((set, get) => ({
+  // ── Initial state ──────────────────────────────────────────────────────────
+  profile: null,
+  profileLoaded: false,
+  contacts: [],
+  contactsLoaded: false,
+
+  // ── Setters ────────────────────────────────────────────────────────────────
+  setProfile: (profile) => set({ profile, profileLoaded: true }),
+  setContacts: (contacts) => set({ contacts, contactsLoaded: true }),
+
+  // Force next access to re-fetch (call after write mutations)
+  invalidateContacts: () => set({ contactsLoaded: false }),
+  invalidateProfile: () => set({ profileLoaded: false }),
+
+  // ── Loaders ────────────────────────────────────────────────────────────────
+  loadProfile: async () => {
+    if (get().profileLoaded) return; // Cache hit – skip DB call
+    try {
+      const res = await fetch('/api/settings');
+      if (res.ok) {
+        const data = await res.json();
+        set({
+          profile: {
+            name: data.name || '',
+            email: data.email || '',
+            bio: data.bio || '',
+            resumeName: data.resumeName || '',
+            hasResume: data.hasResume || false,
+            links: (data.links || []).map((l: any) => ({
+              ...l,
+              preset: PRESETS.includes(l.label),
+            })),
+          },
+          profileLoaded: true,
+        });
+      }
+    } catch (err) {
+      console.error('[Store] Failed to load profile:', err);
+    }
+  },
+
+  loadContacts: async () => {
+    if (get().contactsLoaded) return; // Cache hit – skip DB call
+    try {
+      const res = await fetch('/api/contacts');
+      if (res.ok) {
+        const data = await res.json();
+        set({ contacts: data.contacts || [], contactsLoaded: true });
+      }
+    } catch (err) {
+      console.error('[Store] Failed to load contacts:', err);
+    }
+  },
+}));

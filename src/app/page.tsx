@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Upload,
   FileText,
@@ -21,23 +21,22 @@ import {
   X
 } from 'lucide-react';
 import Link from 'next/link';
+import { useAppStore } from '@/store/appStore';
 
-interface Contact {
-  _id: string;
-  status: string;
-}
 
 export default function Dashboard() {
-  // Stats state
-  const [stats, setStats] = useState({
-    total: 0,
-    generated: 0,
-    sent: 0,
-    failed: 0,
-    extracted: 0
-  });
+  const { contacts, contactsLoaded, profile: storeProfile, loadProfile, loadContacts, setProfile: setStoreProfile, invalidateContacts } = useAppStore();
 
-  // Profile Form state
+  // Derive stats from cached contacts
+  const stats = {
+    total: contacts.length,
+    sent: contacts.filter(c => c.status === 'sent').length,
+    failed: contacts.filter(c => c.status === 'failed').length,
+    generated: contacts.filter(c => c.status === 'generated' || c.status === 'sent').length,
+    extracted: contacts.filter(c => c.status === 'extracted').length,
+  };
+
+  // Profile Form state (local copy for editing)
   const [profile, setProfile] = useState({
     name: '',
     email: '',
@@ -47,7 +46,7 @@ export default function Dashboard() {
   });
 
   // Loading & uploading states
-  const [loadingStats, setLoadingStats] = useState(true);
+  const [loadingStats, setLoadingStats] = useState(!contactsLoaded);
   const [savingProfile, setSavingProfile] = useState(false);
   const [parsingLeads, setParsingLeads] = useState(false);
   const [uploadMessage, setUploadMessage] = useState({ text: '', type: '' });
@@ -66,47 +65,28 @@ export default function Dashboard() {
   const [manualMessage, setManualMessage] = useState({ text: '', type: '' });
   const [detectedEmails, setDetectedEmails] = useState<string[]>([]);
 
-  // Fetch metrics and profile settings
-  const fetchData = async () => {
-    try {
-      setLoadingStats(true);
-      // Fetch contacts for stats
-      const contactsRes = await fetch('/api/contacts');
-      if (contactsRes.ok) {
-        const contactsData = await contactsRes.json();
-        const list: Contact[] = contactsData.contacts || [];
-
-        const total = list.length;
-        const sent = list.filter(c => c.status === 'sent').length;
-        const failed = list.filter(c => c.status === 'failed').length;
-        const generated = list.filter(c => c.status === 'generated').length;
-        const extracted = list.filter(c => c.status === 'extracted').length;
-
-        setStats({ total, generated: generated + sent, sent, failed, extracted });
-      }
-
-      // Fetch profile settings
-      const profileRes = await fetch('/api/settings');
-      if (profileRes.ok) {
-        const profileData = await profileRes.json();
-        setProfile({
-          name: profileData.name || '',
-          email: profileData.email || '',
-          bio: profileData.bio || '',
-          resumeName: profileData.resumeName || '',
-          hasResume: profileData.hasResume || false
-        });
-      }
-    } catch (err) {
-      console.error('Failed to load dashboard data:', err);
-    } finally {
-      setLoadingStats(false);
-    }
-  };
-
+  // Load data via store (no-op if already cached)
   useEffect(() => {
-    fetchData();
+    const init = async () => {
+      setLoadingStats(true);
+      await Promise.all([loadContacts(), loadProfile()]);
+      setLoadingStats(false);
+    };
+    init();
   }, []);
+
+  // Sync local profile form from store when store loads
+  useEffect(() => {
+    if (storeProfile) {
+      setProfile({
+        name: storeProfile.name,
+        email: storeProfile.email,
+        bio: storeProfile.bio,
+        resumeName: storeProfile.resumeName,
+        hasResume: storeProfile.hasResume,
+      });
+    }
+  }, [storeProfile]);
 
   // Handle Profile Update (Bio, Name, Email, Resume PDF)
   const handleProfileSave = async (e: React.FormEvent) => {
@@ -132,13 +112,16 @@ export default function Dashboard() {
       if (res.ok) {
         setProfileMessage({ text: 'Profile and resume saved successfully!', type: 'success' });
         window.dispatchEvent(new Event('profileUpdated'));
-        setProfile({
+        const updated = {
           name: data.profile.name,
           email: data.profile.email,
           bio: data.profile.bio,
           resumeName: data.profile.resumeName,
-          hasResume: data.profile.hasResume
-        });
+          hasResume: data.profile.hasResume,
+          links: storeProfile?.links,
+        };
+        setProfile(updated);
+        setStoreProfile(updated); // Update global cache
         setResumeFile(null);
       } else {
         setProfileMessage({ text: data.error || 'Failed to update profile', type: 'error' });
@@ -176,7 +159,7 @@ export default function Dashboard() {
         if (data.count > 0) {
           if (entryMode === 'paste') setPasteText('');
           else { setManualEmail(''); setManualJobDesc(''); }
-          fetchData();
+          invalidateContacts(); // Invalidate store so stats refresh next visit
         }
       } else {
         setManualMessage({ text: data.error || 'Failed to save contact', type: 'error' });
@@ -216,7 +199,7 @@ export default function Dashboard() {
         });
         setLeadsFile(null);
         // Refresh metrics
-        fetchData();
+        invalidateContacts(); // Invalidate store so stats refresh next visit
       } else {
         setUploadMessage({ text: data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
       }

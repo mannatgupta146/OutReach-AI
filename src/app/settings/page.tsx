@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useAppStore } from '@/store/appStore';
 import {
   User,
   CheckCircle2,
@@ -17,6 +18,8 @@ import {
 } from 'lucide-react';
 
 export default function SettingsPage() {
+  const { profile: storeProfile, loadProfile, setProfile: setStoreProfile } = useAppStore();
+
   // Wizard Steps State: 'profile' (Step 1), 'bio' (Step 2), 'links' (Step 3)
   const [activeTab, setActiveTab] = useState<'profile' | 'bio' | 'links'>('profile');
 
@@ -33,30 +36,30 @@ export default function SettingsPage() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState({ text: '', type: '' });
 
-  // Fetch settings
-  const fetchSettings = async () => {
-    try {
-      const res = await fetch('/api/settings');
-      if (res.ok) {
-        const data = await res.json();
-        setProfile({
-          name: data.name || '',
-          email: data.email || '',
-          bio: data.bio || '',
-          resumeName: data.resumeName || '',
-          hasResume: data.hasResume || false
-        });
-        const presetsList = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
-        const fetchedLinks = (data.links || []).map((l: any) => ({
+  // Load from store (no DB call if already cached)
+  useEffect(() => {
+    loadProfile();
+  }, []);
+
+  // Sync local form from store when store data is ready
+  useEffect(() => {
+    if (storeProfile) {
+      setProfile({
+        name: storeProfile.name,
+        email: storeProfile.email,
+        bio: storeProfile.bio,
+        resumeName: storeProfile.resumeName,
+        hasResume: storeProfile.hasResume,
+      });
+      const presetsList = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
+      setLinks(
+        (storeProfile.links || []).map(l => ({
           ...l,
-          preset: presetsList.includes(l.label)
-        }));
-        setLinks(fetchedLinks);
-      }
-    } catch (err) {
-      console.error('Failed to load settings:', err);
+          preset: presetsList.includes(l.label),
+        }))
+      );
     }
-  };
+  }, [storeProfile]);
 
   const handleTabChange = (nextTab: 'profile' | 'bio' | 'links') => {
     // Validate Name and Email when moving away from Step 1 (Profile)
@@ -77,9 +80,6 @@ export default function SettingsPage() {
     setActiveTab(nextTab);
   };
 
-  useEffect(() => {
-    fetchSettings();
-  }, []);
 
   // Save profile changes
   const handleProfileSave = async (e: React.FormEvent) => {
@@ -106,19 +106,22 @@ export default function SettingsPage() {
       if (res.ok) {
         setProfileMessage({ text: 'Profile settings updated successfully!', type: 'success' });
         window.dispatchEvent(new Event('profileUpdated'));
-        setProfile({
+        const presetsList = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
+        const updatedLinks = (data.profile.links || []).map((l: any) => ({
+          ...l,
+          preset: presetsList.includes(l.label)
+        }));
+        const updated = {
           name: data.profile.name,
           email: data.profile.email,
           bio: data.profile.bio,
           resumeName: data.profile.resumeName,
-          hasResume: data.profile.hasResume
-        });
-        const presetsList = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
-        const fetchedLinks = (data.profile.links || []).map((l: any) => ({
-          ...l,
-          preset: presetsList.includes(l.label)
-        }));
-        setLinks(fetchedLinks);
+          hasResume: data.profile.hasResume,
+          links: updatedLinks,
+        };
+        setProfile(updated);
+        setLinks(updatedLinks);
+        setStoreProfile(updated); // Sync global cache
         setResumeFile(null);
       } else {
         setProfileMessage({ text: data.error || 'Failed to update settings', type: 'error' });

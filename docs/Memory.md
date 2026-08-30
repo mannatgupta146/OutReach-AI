@@ -14,29 +14,37 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Resumes uploaded via settings are encoded into base64 and stored directly inside the `Profile` MongoDB document, rather than saving them to the local disk (e.g. `/public/uploads/resume.pdf`).
 - **Rationale**: Local disk writing can trigger permission errors (e.g., macOS `EPERM` operation blocks) and files are lost when deploying to containerized or serverless hosting environments (like Vercel, which has a read-only filesystem). Saving the file directly in MongoDB ensures portability.
 
-### C. Sequential Rate-Throttled Batch Sending
 ### C. Global Background Action Context & Navigation Persistence
 - **Decision**: Bulk sending and draft generation operations were lifted from local page components into a global `BulkActionContext`.
 - **Rationale**: When using local page states, switching tabs or screens causes the component to unmount, immediately terminating any active bulk operations. A global React Context Provider wraps the entire layout, keeping bulk loops running seamlessly in the background and resyncing progress bars upon tab return. Added a manual "Stop Processing" button to cleanly interrupt background tasks.
 
 ### D. Sequential Rate-Throttled Batch Sending & Double-Send API Safeguards
-- **Decision**: Bulk sending of emails is designed as a sequential loop on the client side with a **2-second throttle delay** between requests, rather than bulk-dispatching all requests in parallel (`Promise.all`).
+- **Decision**: Bulk sending of emails is designed as a sequential loop on the client side with a configurable throttle delay (default **5 seconds**) between requests, rather than bulk-dispatching all requests in parallel (`Promise.all`).
 - **Safety Guards**: Implemented a backend guard in `/api/send-email/route.ts` that immediately blocks outgoing mail if the lead's status is already `sending`. Added a manual browser confirmation dialog to prevent accidental double-clicks from resending already-sent emails.
 - **AI Engines**: Switched exclusively to Mistral AI endpoint completions (`mistral-medium-latest`) to bypass Gemini API limits. Banned AI from outputting raw HTML tags directly in raw text completions.
 - **Dynamic Links System**: Profile links are stored in an array of `{label, url}` blocks rather than fixed fields, supporting quick toggles for preset chips and custom additions. Presets have locked labels to prevent renaming errors.
 - **HTML Delivery Conversion**: Mails are delivered as dual text/HTML messages. URLs in the body text are automatically linkified (`<a>` tags) during transporter compilation.
 
-### E. Migration from `/help` to `/documentation` & Sub-Navigation Connectors
-- **Decision**: Deprecated the `/help` route and rebuilt it as `/documentation` featuring structured vector sidebar child indicators.
-- **Rationale**: Re-categorizing as `/documentation` aligns standard engineering schemas. The sidebar nav leverages vector-drawn tree lines (`border-l`, absolute segment positioning) to visually connect nested sections under "Documentation" without using raw text keyboard indicators (`|_`).
+### E. Zustand Global State Cache (No Redundant DB Fetches on Navigation)
+- **Decision**: Installed Zustand and created `src/store/appStore.ts` as a single source of truth for `profile` and `contacts` data across all client-side pages.
+- **Rationale**: In Next.js App Router with a persistent layout, navigating between `/` (Dashboard), `/contacts`, and `/settings` preserves the React tree. Without a global store, each page's `useEffect` re-fetched the same data from MongoDB on every visit — even when nothing had changed. Zustand's idempotent loaders (`loadProfile()`, `loadContacts()`) check a `loaded` flag and short-circuit if data is already cached. After any mutation, `setProfile()` / `syncContacts()` update the store directly without requiring a re-fetch. After lead uploads, `invalidateContacts()` marks the cache stale so the next navigation triggers a fresh pull.
+- **Event Bridge**: `window.dispatchEvent(new Event('profileUpdated'))` still fires after profile saves so the persistent `SidebarNav` layout can refresh the candidate name/resume badge without performing its own DB call.
 
-### F. On-Page Table of Contents (TOC) & Programmatic Scroll
+### F. Migration from `/docs` to `/documentation` & Sub-Navigation Connectors
+- **Decision**: Deprecated the `/docs` route and rebuilt it as `/documentation` featuring structured vector sidebar child indicators.
+- **Rationale**: Re-categorizing as `/documentation` aligns standard engineering schemas. The sidebar nav leverages vector-drawn tree lines (`border-l`, absolute segment positioning) to visually connect nested sections under "Documentation" without using raw text keyboard indicators (`|_`). Section headings now include thematic Lucide icons (Info, Play, Cpu, AlertCircle) for visual hierarchy.
+
+### G. On-Page Table of Contents (TOC) & Programmatic Scroll
 - **Decision**: Configured a dynamic Table of Contents ("On This Page") linked to specific heading scroll anchors.
 - **Rationale**: The TOC panel programmatically handles smooth scrolls (`scrollIntoView`) targeting nested section IDs. The list entries map exactly one-for-one with actual in-document subheadings and adjust route headers dynamically based on the current page section query parameters.
 
-### G. Standardized Unified Header Architecture
+### H. Standardized Unified Header Architecture
 - **Decision**: Replaced all custom page-level headers (cards, background blocks, and icon boxes) with a single unified, un-carded header component style.
 - **Rationale**: Dashboard, Settings, Contacts, and Docs now share the exact same clean typography (`text-2xl font-extrabold text-stone-900`) and layout divider (`pb-4 border-b border-card-border/50`) directly on the page background canvas to optimize layout width consistency.
+
+### I. Contacts Table Tooltip System (CSS group-hover vs. native title)
+- **Decision**: Replaced native `title={}` attribute on truncated table cells with a Tailwind `relative group` + `group-hover:block` tooltip div pattern.
+- **Rationale**: The native browser `title` attribute has a ~1 second delay, does not show on touch devices, and behaves inconsistently across browsers. More critically, `overflow: hidden` (applied via Tailwind's `truncate` class on `<td>`) clips any CSS `::after` pseudo-element tooltip, making it invisible. Wrapping cell content in a `<div class="relative group">` moves the tooltip context out of the `td` overflow scope, allowing the absolutely positioned tooltip div to render above the row correctly.
 
 ---
 
@@ -60,7 +68,12 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ### C. Company / Recruiter Table Sorting Layout
 - **Symptom**: The combined 'Company / Recruiter' column made alphabetical sorting confusing. Adding separate dropdowns created a cluttered toolbar layout.
-- **Resolution**: Split the column into two distinct columns ('Company' and 'Recruiter') and made their table headers clickable sort triggers (Company, Recruiter, and Status/Date). Added explicit CSS cell formatting (`wrap-break-word` and `whitespace-normal`) to handle long values without stretching the table or creating horizontal scrollbars.
+- **Resolution**: Split the column into two distinct columns ('Company' and 'Recruiter') and made their table headers clickable sort triggers (Company, Recruiter, and Status/Date). Applied `truncate` on all data columns with `group-hover` tooltip divs to keep rows at a consistent single-line height while retaining full text access on hover.
+
+### D. CSS ::after Tooltip Clipped by td overflow:hidden
+- **Symptom**: A `[data-tooltip]::after` CSS tooltip system was added to `globals.css` but tooltips were invisible on table cells.
+- **Root Cause**: Tailwind's `truncate` utility sets `overflow: hidden` on the `<td>`. The `::after` pseudo-element is rendered inside the same stacking context and gets clipped.
+- **Resolution**: Removed `::after` pseudo-element approach. Wrapped each cell's text in a `<div class="relative group">` and placed the tooltip as a sibling `<div class="group-hover:block ...">` — this escapes the `td` overflow clipping since the tooltip is positioned relative to the inner `div`, not the `td`.
 
 ---
 
@@ -74,22 +87,24 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   });
   ```
 - **Spam Scoring**: Advise users to ensure the candidate biography has links to their LinkedIn or GitHub to improve outreach trust score.
+- **Zustand Persistence**: The current Zustand store is in-memory only and resets on full page refresh. For production, consider `zustand/middleware` `persist` plugin with `localStorage` to survive refreshes.
 
 ---
 
 ## 4. Current Status: What's Done
-The initial version of JobReach AI is completely built, compilation-tested, and fully documented:
+The current version of JobReach AI is fully built, compilation-tested, and documented:
 1. **Next.js Fullstack Bootstrap**: The application is structured inside the workspace root.
 2. **MongoDB Schemas**: Formulated cached connection singleton (`db.ts`) and schemas (`Contact.ts` and `Profile.ts`).
-3. **Outbound APIs**: Created backend routers for image parsing (`/api/extract-image`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
-4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige glassmorphic screens:
-   - **Dashboard**: Central metrics, profile configs, and a unified uploader dropzone (accepts both PDF and Image files dynamically), alongside Paste and Manual tabs.
-   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, clickable table header sorting, and raw context hover panel.
-   - **Email Generator Workspace**: Sidebar recruiter list with search filter, status color coding (green/red/yellow/blue), optimized compact layout elements, and single-click or bulk dispatch mechanisms.
-   - **Settings Hub**: Masked environment variables panel containing SMTP and `MISTRAL_API_KEY` status trackers, App Password tutorial guides, and profile links manager.
-5. **Global Background context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
-6. **Resolved Turbopack Bundler Incompatibilities**: Corrected module bundling configurations.
-7. **Documentation Suite**: Added root guides (`README.md`, `CLAUDE.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`).
+3. **Outbound APIs**: Created backend routers for image parsing (`/api/extract-image`), text parsing (`/api/parse-text`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
+4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige screens:
+   - **Dashboard**: Central metrics (derived from Zustand store), profile configs, and a unified uploader dropzone (accepts PDF, image, paste, and manual entry tabs).
+   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, clickable table header sorting, compact single-line rows with `group-hover` tooltips, and split-screen GSAP-animated email editor.
+   - **Settings Hub**: 3-step wizard (Profile → Biography → Links), masked environment variables panel, SMTP diagnostics, and dynamic profile links manager.
+   - **Documentation**: Structured sidebar navigation with thematic section icons, in-page TOC, and detailed setup guides.
+5. **Global Background Context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
+6. **Zustand Global Cache**: Profile and contacts data cached in `appStore.ts` — zero redundant DB fetches on client-side navigation.
+7. **Resolved Turbopack Bundler Incompatibilities**: Corrected module bundling configurations.
+8. **Documentation Suite**: Added root guides (`README.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`).
 
 ---
 
@@ -98,7 +113,7 @@ The following tasks are recommended next steps for developer extensions:
 - [ ] **Run Local Instance**: Boot the Next.js dev server with `npm run dev` and connect to a local MongoDB instance.
 - [ ] **Test with Sample PDF**: Upload a mock recruiter PDF list to check parsing accuracy and context capture indexing.
 - [ ] **Configure SMTP App Password**: Go through Gmail App Passwords generation steps and verify Nodemailer logs via Settings diagnostic tool.
+- [ ] **Zustand Persistence**: Add `zustand/middleware` `persist` plugin so cached profile/contacts survive browser refresh.
 - [ ] **Managing Templates**: Add templates functionality so job seekers can switch between different AI styles (e.g. *Short Hook*, *Highly Technical*, or *Follow-up Pitch*).
 - [ ] **Email Analytics**: Track statistics such as opens, clicks, and bounce rates directly in the dashboard metrics panel.
 - [ ] **Outbound Inbox Reply Monitor**: Implement an IMAP-based listener daemon to query the candidate's inbox folder for recruiter reply emails and update status inside the Contact schema.
-

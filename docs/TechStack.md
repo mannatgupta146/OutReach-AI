@@ -13,12 +13,20 @@ JobReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 ## 2. Styling & Visual System
 - **Tailwind CSS (v4.0)**: Modern CSS compiler with theme configurations embedded in CSS variables.
   - **Why?**: Rapid component building, fluid responsiveness, and native support for custom spacing and transitions.
-- **Lucide React**: Vector icon suite.
-- **Custom Theme**: Premium beige and cream light-mode glassmorphic aesthetics. Card containers use semi-translucent backdrops, soft shadow elements, and distinct violet action accents.
+- **Lucide React**: Vector icon suite used throughout navigation, section headings, and action buttons.
+- **Custom Theme**: Premium beige and cream light-mode aesthetics with warm stone tones (`--background: #faf8f0`). Card containers use solid white backdrops with warm beige borders (`--card-border: #e6e2d3`) and a deep royal blue primary accent (`--primary: #2563eb`).
+- **CSS Tooltip System**: Custom `group-hover` inline tooltip pattern implemented in `globals.css` — provides instant, styled hover tooltips on truncated table cells without relying on the unreliable native browser `title` attribute. Each truncated `<td>` wraps content in a `relative group` div whose sibling tooltip div appears on `group-hover:block`.
 
 ---
 
-## 3. Database & Storage Layer
+## 3. State Management
+- **Zustand (v5.x)**: Lightweight global state store (`src/store/appStore.ts`).
+  - **Why?**: Provides a single in-memory cache for `profile` and `contacts` data that persists across client-side route transitions in Next.js App Router. Prevents redundant API/DB fetches every time the user navigates between Dashboard, Contacts, and Settings.
+  - **Pattern**: Idempotent loaders (`loadProfile()`, `loadContacts()`) — each checks a `profileLoaded` / `contactsLoaded` flag and skips the fetch entirely on a cache hit. Direct setters (`setProfile()`, `setContacts()`) are called after mutations to keep the cache fresh. `invalidateContacts()` / `invalidateProfile()` mark the cache stale for the next read (e.g. after uploading a new leads PDF).
+
+---
+
+## 4. Database & Storage Layer
 - **MongoDB**: Document-based storage.
   - **Why?**: Perfect for storing semi-structured JSON objects like contacts (which have varying fields like name, company, email, extracted context, dynamic links) and generated AI drafts.
 - **Mongoose ODM (v8.x)**: Schema-based modelling tool.
@@ -28,16 +36,18 @@ JobReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 
 ---
 
-## 4. Helper Engines & Libraries
+## 5. Helper Engines & Libraries
 - **Mistral Vision API (Pixtral)**: Evaluated via standard `fetch` completions hitting the `pixtral-12b-2409` vision endpoint.
   - **Why?**: Handles base64 image strings directly, enabling high-performance visual OCR and context extraction from recruiter screenshots.
 - **Nodemailer (v6.x)**: Standard SMTP client for Node.js.
   - **Why?**: Allows secure connections to mail exchange servers (such as Gmail's `smtp.gmail.com`) using custom port configurations, SSL/TLS, attachments, and simultaneous HTML + text rendering.
 - **Mistral Chat API**: Serves as the LLM engine for personalized cold email generation (`mistral-medium-latest` / `mistral-large-latest`).
   - **Why?**: Zero external SDK package dependencies, keeping bundling and deployments fast.
+- **GSAP (GreenSock)**: Used for the split-screen panel animation in the Contacts workspace.
+  - **Why?**: Provides smooth, physics-based `power4.out` easing for the contact editor slide-in panel that CSS transitions alone cannot achieve cleanly.
 
 ---
 
-## 5. Security & Configuration
+## 6. Security & Configuration
 - **dotenv / Next.js Environment Handling**: Handles keys and SMTP passwords using a local `.env.local` file.
 - **Credential Masking**: Sensitive variables (like API keys and passwords) are kept strictly on the server and are masked/hidden in the Settings client browser layout.

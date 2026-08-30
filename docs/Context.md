@@ -22,7 +22,7 @@ JobReach AI enables job seekers to personalize their outreach at scale, reducing
 To maintain high sender authority and avoid being flagged by spam filters, JobReach AI incorporates the following principles:
 
 ### A. Rate Throttling
-Sending 50-60 emails at the exact same second will trigger email service provider (ESP) spam detection. JobReach AI sends emails **sequentially with a 2-second delay** between each send. For larger lists (e.g. 100+ leads), users are encouraged to send in small batches.
+Sending 50-60 emails at the exact same second will trigger email service provider (ESP) spam detection. JobReach AI sends emails **sequentially with a user-defined delay (default: 5-second delay)** between each send. For larger lists (e.g. 100+ leads), users are encouraged to send in small batches.
 
 ### B. Personalization Depth
 AI-generated pitches focus on brevity. Recruiter emails should be under **150 words** and direct:
@@ -39,3 +39,4 @@ For users connecting via Gmail, standard passwords are not accepted. Users must 
 Unlike cloud-hosted SaaS tools, JobReach AI is designed to run locally:
 - **Local Database**: Candidate profiles, resumes, and contacts are stored in the user's own MongoDB database, ensuring total control over personal data.
 - **Direct API Keys**: The user connects directly to Gemini/Mistral using their own API keys, preventing third parties from harvesting or training models on their resumes.
+- **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.

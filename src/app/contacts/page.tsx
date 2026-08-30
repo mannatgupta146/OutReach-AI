@@ -24,6 +24,7 @@ import {
   Square
 } from 'lucide-react';
 import { useBulkAction } from '@/context/BulkActionContext';
+import { useAppStore } from '@/store/appStore';
 import { gsap } from 'gsap';
 
 interface Contact {
@@ -43,6 +44,7 @@ interface Contact {
 
 export default function ContactsWorkspacePage() {
   const { bulkStatus, bulkGenerateEmails, bulkSendEmails, stopBulkAction } = useBulkAction();
+  const { contacts: storeContacts, contactsLoaded, profile: storeProfile, loadContacts, loadProfile, setContacts: setStoreContacts } = useAppStore();
 
   // Ref states for GSAP
   const leftPanelRef = useRef<HTMLDivElement>(null);
@@ -51,7 +53,7 @@ export default function ContactsWorkspacePage() {
 
   // Shared Data States
   const [contacts, setContacts] = useState<Contact[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!contactsLoaded);
   const [resumeName, setResumeName] = useState<string>('');
 
   // Table Search, Filter, Sort States
@@ -144,34 +146,35 @@ export default function ContactsWorkspacePage() {
   const [modalLoading, setModalLoading] = useState(false);
   const [modalMessage, setModalMessage] = useState({ text: '', type: '' });
 
-  // Fetch contacts & settings
-  const fetchContacts = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch('/api/contacts');
-      if (res.ok) {
-        const data = await res.json();
-        setContacts(data.contacts || []);
-      }
-
-      // Fetch resume settings
-      const settingsRes = await fetch('/api/settings');
-      if (settingsRes.ok) {
-        const settingsData = await settingsRes.json();
-        if (settingsData.hasResume) {
-          setResumeName(settingsData.resumeName || 'resume.pdf');
-        }
-      }
-    } catch (err) {
-      console.error('Failed to load contacts:', err);
-    } finally {
-      setLoading(false);
-    }
+  // Helper to sync both local + global store contacts state
+  const syncContacts = (list: Contact[]) => {
+    setContacts(list);
+    setStoreContacts(list);
   };
 
+  // Load contacts + profile via store (no-op if already cached)
   useEffect(() => {
-    fetchContacts();
+    const init = async () => {
+      setLoading(true);
+      await Promise.all([loadContacts(), loadProfile()]);
+      setLoading(false);
+    };
+    init();
   }, []);
+
+  // Seed local contacts state from store
+  useEffect(() => {
+    if (contactsLoaded && storeContacts.length >= 0) {
+      setContacts(storeContacts as Contact[]);
+    }
+  }, [contactsLoaded, storeContacts]);
+
+  // Seed resume name from profile store
+  useEffect(() => {
+    if (storeProfile?.hasResume) {
+      setResumeName(storeProfile.resumeName || 'resume.pdf');
+    }
+  }, [storeProfile]);
 
   // Handle contact selection for editor
   const handleSelectContact = (contact: Contact) => {
@@ -198,7 +201,7 @@ export default function ContactsWorkspacePage() {
       });
       const data = await res.json();
       if (res.ok) {
-        setContacts([data.contact, ...contacts]);
+        syncContacts([data.contact, ...contacts]);
         setShowAddModal(false);
         setFormData({ name: '', email: '', company: '', role: '' });
       } else {
@@ -243,7 +246,7 @@ export default function ContactsWorkspacePage() {
       const data = await res.json();
       if (res.ok) {
         const updatedList = contacts.map(c => c._id === currentContact._id ? data.contact : c);
-        setContacts(updatedList);
+        syncContacts(updatedList);
 
         // If editing selected contact, sync it
         if (selectedContact?._id === currentContact._id) {
@@ -268,7 +271,7 @@ export default function ContactsWorkspacePage() {
     try {
       const res = await fetch(`/api/contacts?id=${id}`, { method: 'DELETE' });
       if (res.ok) {
-        setContacts(contacts.filter(c => c._id !== id));
+        syncContacts(contacts.filter(c => c._id !== id));
         if (selectedContact?._id === id) {
           setSelectedContact(null);
         }
@@ -285,7 +288,7 @@ export default function ContactsWorkspacePage() {
     try {
       const res = await fetch('/api/contacts?all=true', { method: 'DELETE' });
       if (res.ok) {
-        setContacts([]);
+        syncContacts([]);
         setSelectedContact(null);
       }
     } catch (err) {
@@ -314,7 +317,7 @@ export default function ContactsWorkspacePage() {
         if (updatedRes.ok) {
           const updatedData = await updatedRes.json();
           const list = updatedData.contacts || [];
-          setContacts(list);
+          syncContacts(list);
           const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
           if (freshContact) {
             setSelectedContact(freshContact);
@@ -358,7 +361,7 @@ export default function ContactsWorkspacePage() {
         if (updatedRes.ok) {
           const updatedData = await updatedRes.json();
           const list = updatedData.contacts || [];
-          setContacts(list);
+          syncContacts(list);
           const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
           if (freshContact) setSelectedContact(freshContact);
         }
@@ -401,7 +404,7 @@ export default function ContactsWorkspacePage() {
         if (updatedRes.ok) {
           const updatedData = await updatedRes.json();
           const list = updatedData.contacts || [];
-          setContacts(list);
+          syncContacts(list);
           const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
           if (freshContact) setSelectedContact(freshContact);
         }
@@ -425,8 +428,9 @@ export default function ContactsWorkspacePage() {
 
     if (!confirm(`Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`)) return;
 
-    await bulkGenerateEmails(extractedList, () => {
-      fetchContacts();
+    await bulkGenerateEmails(extractedList, async () => {
+      useAppStore.getState().invalidateContacts();
+      await useAppStore.getState().loadContacts();
       alert('Bulk AI email generation completed!');
     });
   };
@@ -448,8 +452,9 @@ export default function ContactsWorkspacePage() {
 
     if (!confirm(`Are you sure you want to SEND a batch of ${draftsToSend.length} personalized emails? They will be sent with your resume attached, with a ${sendDelay}-second delay between each.`)) return;
 
-    await bulkSendEmails(draftsToSend, sendDelay, () => {
-      fetchContacts();
+    await bulkSendEmails(draftsToSend, sendDelay, async () => {
+      useAppStore.getState().invalidateContacts();
+      await useAppStore.getState().loadContacts();
       alert(`Batch of ${draftsToSend.length} emails dispatched!`);
     });
   };
@@ -712,7 +717,7 @@ export default function ContactsWorkspacePage() {
                     <thead>
                       <tr className="border-b border-card-border bg-transparent text-xs font-bold text-muted uppercase tracking-wider">
                         <th
-                          className="p-3 pl-4 cursor-pointer hover:text-white transition-colors select-none"
+                          className="p-3 pl-6 cursor-pointer hover:text-white transition-colors select-none"
                           onClick={() => { if (sortField === 'company') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('company'); setSortDir('asc'); } }}
                         >
                           Company {sortField === 'company' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
@@ -743,23 +748,49 @@ export default function ContactsWorkspacePage() {
                           ${selectedContact?._id === contact._id ? 'bg-primary/10 border-l-2 border-primary' : ''}`}
                         >
                           {/* Company */}
-                          <td className="p-3 pl-4 font-semibold text-white wrap-break-word max-w-40">
-                            {contact.company || '-'}
+                          <td className="py-2 px-3 pl-6 font-semibold text-stone-900 max-w-36">
+                            <div className="relative group cursor-default">
+                              <span className="block truncate">{contact.company || '-'}</span>
+                              {contact.company && (
+                                <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
+                                  <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">{contact.company}</span>
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           {/* Recruiter */}
-                          <td className="p-3 text-slate-300 wrap-break-word max-w-32">
-                            {contact.name || '-'}
+                          <td className="py-2 px-3 text-stone-700 max-w-28">
+                            <div className="relative group cursor-default">
+                              <span className="block truncate">{contact.name || '-'}</span>
+                              {contact.name && (
+                                <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
+                                  <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">{contact.name}</span>
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           {/* Role */}
-                          <td className="p-3 text-white font-medium wrap-break-word max-w-64">
-                            {contact.role || '-'}
+                          <td className="py-2 px-3 text-stone-600 font-medium max-w-42">
+                            <div className="relative group cursor-default">
+                              <span className="block truncate">{contact.role || '-'}</span>
+                              {contact.role && (
+                                <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
+                                  <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">{contact.role}</span>
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           {/* Email */}
-                          <td className="p-3 font-mono text-sm text-muted max-w-48 truncate break-all" title={contact.email}>
-                            {contact.email}
+                          <td className="py-2 px-3 font-mono text-xs text-stone-500 max-w-64">
+                            <div className="relative group cursor-default">
+                              <span className="block truncate">{contact.email}</span>
+                              <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
+                                <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg font-mono">{contact.email}</span>
+                              </div>
+                            </div>
                           </td>
 
                           {/* Status Badge */}
@@ -804,197 +835,197 @@ export default function ContactsWorkspacePage() {
         </div>
 
         {/* RIGHT: Email Draft Editor Split Panel */}
-        <div 
-          ref={rightPanelRef} 
-          style={{ display: selectedContact ? 'flex' : 'none', width: selectedContact ? '55%' : '0%', opacity: selectedContact ? 1 : 0 }} 
+        <div
+          ref={rightPanelRef}
+          style={{ display: selectedContact ? 'flex' : 'none', width: selectedContact ? '55%' : '0%', opacity: selectedContact ? 1 : 0 }}
           className="flex-col min-h-0 overflow-hidden bg-card/25 border border-card-border rounded-2xl"
         >
           {selectedContact && (
             <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-            {/* Split Panel Header */}
-            <div className="p-4 border-b border-card-border flex items-center justify-between shrink-0 bg-black/10">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2.5">
-                  <h3 className="text-base font-extrabold text-white truncate">
-                    {selectedContact.company || 'Email Draft'}
-                  </h3>
-                  <span className={`text-[11px] font-bold capitalize px-2 py-0.5 rounded border 
+              {/* Split Panel Header */}
+              <div className="p-4 border-b border-card-border flex items-center justify-between shrink-0 bg-black/10">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2.5">
+                    <h3 className="text-base font-extrabold text-white truncate">
+                      {selectedContact.company || 'Email Draft'}
+                    </h3>
+                    <span className={`text-[11px] font-bold capitalize px-2 py-0.5 rounded border 
                     ${selectedContact.status === 'sent'
-                      ? 'bg-success/20 text-success border-success/30'
-                      : selectedContact.status === 'failed'
-                        ? 'bg-error/20 text-error border-error/30'
-                        : selectedContact.status === 'generated'
-                          ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
-                          : 'bg-white/5 border-card-border text-white'}`}>
-                    {selectedContact.status}
-                  </span>
-                </div>
-                <p className="text-xs text-stone-400 mt-1 font-mono wrap-break-word">
-                  {selectedContact.email}
-                </p>
-                {resumeName && (
-                  <div className="flex items-center gap-1.5 mt-2 text-stone-855 text-[10px] font-bold w-fit select-none bg-[#f5f2e5] border border-[#e6e2d3] px-2 py-0.5 rounded">
-                    <FileText className="w-3 h-3 text-stone-500" />
-                    <span>Resume: {resumeName}</span>
+                        ? 'bg-success/20 text-success border-success/30'
+                        : selectedContact.status === 'failed'
+                          ? 'bg-error/20 text-error border-error/30'
+                          : selectedContact.status === 'generated'
+                            ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20'
+                            : 'bg-white/5 border-card-border text-white'}`}>
+                      {selectedContact.status}
+                    </span>
                   </div>
-                )}
-              </div>
-
-              {/* Actions Header (Close editor, Edit Lead, View Context) */}
-              <div className="flex items-center gap-1.5 shrink-0 ml-4">
-                {selectedContact.rawContext && (
-                  <button
-                    onClick={() => setViewingContext(selectedContact.rawContext || null)}
-                    title="View Context Source"
-                    className="p-1.5 rounded-lg border border-card-border hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <button
-                  onClick={(e) => openEdit(selectedContact, e)}
-                  title="Edit Contact"
-                  className="p-1.5 rounded-lg border border-card-border hover:bg-white/5 text-muted hover:text-primary transition-colors cursor-pointer"
-                >
-                  <Edit2 className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  onClick={(e) => handleDelete(selectedContact._id, e)}
-                  title="Delete Contact"
-                  className="p-1.5 rounded-lg border border-error/20 hover:bg-error/5 text-muted hover:text-error transition-colors cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-                <div className="w-px h-4 bg-card-border mx-0.5" />
-                <button
-                  onClick={closeComposer}
-                  title="Close Composer"
-                  className="p-1.5 rounded-lg hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Email Editor Main Area */}
-            <div className="flex-1 min-h-0 overflow-hidden p-4 space-y-4 flex flex-col justify-between">
-              {selectedContact.status === 'extracted' && !generatingSingle ? (
-                /* Empty email state */
-                <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-4 animate-fade-in">
-                  <Sparkles className="w-10 h-10 text-purple-400 animate-pulse" />
-                  <h3 className="text-sm font-semibold text-white">Generate personalized email draft</h3>
-                  <p className="text-xs text-muted max-w-xs">
-                    No draft exists yet. Construct a customized cold email based on candidate resume hooks and job details context.
+                  <p className="text-xs text-stone-400 mt-1 font-mono wrap-break-word">
+                    {selectedContact.email}
                   </p>
+                  {resumeName && (
+                    <div className="flex items-center gap-1.5 mt-2 text-stone-855 text-[10px] font-bold w-fit select-none bg-[#f5f2e5] border border-[#e6e2d3] px-2 py-0.5 rounded">
+                      <FileText className="w-3 h-3 text-stone-500" />
+                      <span>Resume: {resumeName}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Actions Header (Close editor, Edit Lead, View Context) */}
+                <div className="flex items-center gap-1.5 shrink-0 ml-4">
+                  {selectedContact.rawContext && (
+                    <button
+                      onClick={() => setViewingContext(selectedContact.rawContext || null)}
+                      title="View Context Source"
+                      className="p-1.5 rounded-lg border border-card-border hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                   <button
-                    onClick={generateEmailForSelected}
-                    className="px-5 py-2.5 bg-[#f5f2e5] hover:bg-[#eae7d9] text-stone-900 border border-card-border font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer hover:scale-[1.01]"
+                    onClick={(e) => openEdit(selectedContact, e)}
+                    title="Edit Contact"
+                    className="p-1.5 rounded-lg border border-card-border hover:bg-white/5 text-muted hover:text-primary transition-colors cursor-pointer"
                   >
-                    <Sparkles className="w-4 h-4 text-purple-600" />
-                    Write AI Email
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    onClick={(e) => handleDelete(selectedContact._id, e)}
+                    title="Delete Contact"
+                    className="p-1.5 rounded-lg border border-error/20 hover:bg-error/5 text-muted hover:text-error transition-colors cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                  <div className="w-px h-4 bg-card-border mx-0.5" />
+                  <button
+                    onClick={closeComposer}
+                    title="Close Composer"
+                    className="p-1.5 rounded-lg hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-              ) : generatingSingle ? (
-                /* Generating Loader */
-                <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-3">
-                  <Loader2 className="w-8 h-8 animate-spin text-secondary" />
-                  <h3 className="text-xs font-semibold text-white">Constructing outreach pitch...</h3>
-                  <p className="text-[10px] text-muted">Personalizing content details using resume hooks...</p>
-                </div>
-              ) : (
-                /* Composer Inputs */
-                <div className="space-y-3 flex-1 flex flex-col min-h-0">
-                  <div>
-                    <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">
-                      Subject Line
-                    </label>
-                    <input
-                      type="text"
-                      value={emailFields.subject}
-                      onChange={(e) => setEmailFields({ ...emailFields, subject: e.target.value })}
-                      className="w-full glass-input px-3.5 py-2.5 rounded-xl text-[14px]"
-                      placeholder="Subject Line"
-                    />
-                  </div>
+              </div>
 
-                  <div className="flex-1 flex flex-col min-h-0">
-                    <div className="flex items-center justify-between mb-1.5 shrink-0">
-                      <label className="block text-[10px] font-bold text-muted uppercase tracking-wider">
-                        Email Body
+              {/* Email Editor Main Area */}
+              <div className="flex-1 min-h-0 overflow-hidden p-4 space-y-4 flex flex-col justify-between">
+                {selectedContact.status === 'extracted' && !generatingSingle ? (
+                  /* Empty email state */
+                  <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-4 animate-fade-in">
+                    <Sparkles className="w-10 h-10 text-purple-400 animate-pulse" />
+                    <h3 className="text-sm font-semibold text-white">Generate personalized email draft</h3>
+                    <p className="text-xs text-muted max-w-xs">
+                      No draft exists yet. Construct a customized cold email based on candidate resume hooks and job details context.
+                    </p>
+                    <button
+                      onClick={generateEmailForSelected}
+                      className="px-5 py-2.5 bg-[#f5f2e5] hover:bg-[#eae7d9] text-stone-900 border border-card-border font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer hover:scale-[1.01]"
+                    >
+                      <Sparkles className="w-4 h-4 text-purple-600" />
+                      Write AI Email
+                    </button>
+                  </div>
+                ) : generatingSingle ? (
+                  /* Generating Loader */
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-3">
+                    <Loader2 className="w-8 h-8 animate-spin text-secondary" />
+                    <h3 className="text-xs font-semibold text-white">Constructing outreach pitch...</h3>
+                    <p className="text-[10px] text-muted">Personalizing content details using resume hooks...</p>
+                  </div>
+                ) : (
+                  /* Composer Inputs */
+                  <div className="space-y-3 flex-1 flex flex-col min-h-0">
+                    <div>
+                      <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">
+                        Subject Line
                       </label>
+                      <input
+                        type="text"
+                        value={emailFields.subject}
+                        onChange={(e) => setEmailFields({ ...emailFields, subject: e.target.value })}
+                        className="w-full glass-input px-3.5 py-2.5 rounded-xl text-[14px]"
+                        placeholder="Subject Line"
+                      />
                     </div>
-                    <textarea
-                      value={emailFields.body}
-                      onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
-                      className="flex-1 w-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto min-h-32"
-                      placeholder="Edit AI cold email draft..."
-                    />
-                    {selectedContact.status === 'sent' && selectedContact.sentAt && (
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 select-none mt-2 px-1 shrink-0">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                        <span>Sent on {formatSentAt(selectedContact.sentAt)}</span>
+
+                    <div className="flex-1 flex flex-col min-h-0">
+                      <div className="flex items-center justify-between mb-1.5 shrink-0">
+                        <label className="block text-[10px] font-bold text-muted uppercase tracking-wider">
+                          Email Body
+                        </label>
+                      </div>
+                      <textarea
+                        value={emailFields.body}
+                        onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
+                        className="flex-1 w-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto min-h-32"
+                        placeholder="Edit AI cold email draft..."
+                      />
+                      {selectedContact.status === 'sent' && selectedContact.sentAt && (
+                        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 select-none mt-2 px-1 shrink-0">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                          <span>Sent on {formatSentAt(selectedContact.sentAt)}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Warnings and messages */}
+                {((selectedContact.status === 'failed' && selectedContact.error) || feedbackMsg.text) && (
+                  <div className="mt-4 shrink-0 space-y-2">
+                    {selectedContact.status === 'failed' && selectedContact.error && (
+                      <div className="p-2.5 bg-error/10 text-error border border-error/20 rounded-xl flex items-start gap-1.5 text-xs">
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold">Outbox delivery error</p>
+                          <p className="mt-0.5 truncate text-[10px] font-mono">{selectedContact.error}</p>
+                        </div>
+                      </div>
+                    )}
+
+                    {feedbackMsg.text && (
+                      <div className={`p-2.5 rounded-xl text-xs flex items-start gap-1.5
+                      ${feedbackMsg.type === 'success' ? 'bg-success/10 text-success border border-success/20' : 'bg-error/10 text-error border border-error/20'}`}>
+                        {feedbackMsg.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{feedbackMsg.text}</span>
                       </div>
                     )}
                   </div>
-                </div>
-              )}
-
-              {/* Warnings and messages */}
-              {((selectedContact.status === 'failed' && selectedContact.error) || feedbackMsg.text) && (
-                <div className="mt-4 shrink-0 space-y-2">
-                  {selectedContact.status === 'failed' && selectedContact.error && (
-                    <div className="p-2.5 bg-error/10 text-error border border-error/20 rounded-xl flex items-start gap-1.5 text-xs">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                      <div className="min-w-0 flex-1">
-                        <p className="font-semibold">Outbox delivery error</p>
-                        <p className="mt-0.5 truncate text-[10px] font-mono">{selectedContact.error}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {feedbackMsg.text && (
-                    <div className={`p-2.5 rounded-xl text-xs flex items-start gap-1.5
-                      ${feedbackMsg.type === 'success' ? 'bg-success/10 text-success border border-success/20' : 'bg-error/10 text-error border border-error/20'}`}>
-                      {feedbackMsg.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                      <span>{feedbackMsg.text}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Split Panel Footer Buttons */}
-            {selectedContact.status !== 'extracted' && !generatingSingle && (
-              <div className="p-3 border-t border-card-border bg-black/20 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                <div className="flex gap-1.5">
-                  <button
-                    onClick={saveSelectedDraft}
-                    disabled={savingSingle || bulkStatus.inProgress}
-                    className="px-3 py-1.5 border border-card-border hover:bg-white/5 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                  >
-                    {savingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
-                    Save
-                  </button>
-                  <button
-                    onClick={generateEmailForSelected}
-                    disabled={generatingSingle || bulkStatus.inProgress}
-                    className="px-3 py-1.5 bg-[#f5f2e5] hover:bg-[#eae7d9] border border-card-border text-stone-900 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
-                  >
-                    {generatingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCw className="w-3 h-3" />}
-                    Regenerate
-                  </button>
-                </div>
-
-                <button
-                  onClick={sendSelectedEmail}
-                  disabled={sendingSingle || bulkStatus.inProgress}
-                  className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  {sendingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
-                  Send Email
-                </button>
+                )}
               </div>
-            )}
+
+              {/* Split Panel Footer Buttons */}
+              {selectedContact.status !== 'extracted' && !generatingSingle && (
+                <div className="p-3 border-t border-card-border bg-black/20 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                  <div className="flex gap-1.5">
+                    <button
+                      onClick={saveSelectedDraft}
+                      disabled={savingSingle || bulkStatus.inProgress}
+                      className="px-3 py-1.5 border border-card-border hover:bg-white/5 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {savingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+                      Save
+                    </button>
+                    <button
+                      onClick={generateEmailForSelected}
+                      disabled={generatingSingle || bulkStatus.inProgress}
+                      className="px-3 py-1.5 bg-[#f5f2e5] hover:bg-[#eae7d9] border border-card-border text-stone-900 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {generatingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCw className="w-3 h-3" />}
+                      Regenerate
+                    </button>
+                  </div>
+
+                  <button
+                    onClick={sendSelectedEmail}
+                    disabled={sendingSingle || bulkStatus.inProgress}
+                    className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {sendingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                    Send Email
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>

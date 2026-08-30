@@ -11,39 +11,62 @@ flowchart TD
     %% User Inputs
     UI_Resume[Resume PDF] -->|Upload| API_Settings[API: /api/settings]
     UI_Leads[Recruiter Leads PDF] -->|Upload| API_Extract[API: /api/extract-emails]
-    
+    UI_Image[Job Image / Screenshot] -->|Upload| API_Image[API: /api/extract-image]
+    UI_Text[Pasted Text / Manual Email] -->|Submit| API_Text[API: /api/parse-text]
+
+    %% Global State Layer
+    subgraph Zustand_Store [Zustand Global Store - appStore.ts]
+        Store_Profile[(profile + profileLoaded)]
+        Store_Contacts[(contacts + contactsLoaded)]
+    end
+
     %% Backend APIs
     subgraph NextJS_Backend [Next.js API Server]
         API_Settings
         API_Extract
+        API_Image
+        API_Text
         API_Generate[API: /api/generate-email]
         API_Send[API: /api/send-email]
         API_TestSMTP[API: /api/settings/test-smtp]
+        API_Contacts[API: /api/contacts]
     end
-    
+
     %% Database Models
     subgraph Mongo_Database [MongoDB Database]
         Model_Profile[(Profile Collection)]
         Model_Contact[(Contact Collection)]
     end
-    
+
+    %% Store ↔ Pages (cache layer)
+    Store_Profile -->|loadProfile - cache hit| Page_Settings[Settings Page]
+    Store_Profile -->|loadProfile - cache hit| Page_Dashboard[Dashboard Page]
+    Store_Contacts -->|loadContacts - cache hit| Page_Contacts[Contacts Page]
+    Store_Contacts -->|loadContacts - cache hit| Page_Dashboard
+
     %% Data Flow to DB
     API_Settings -->|Store Bio & Resume Base64| Model_Profile
     API_Extract -->|Parse text via PDFParse & Regex| Model_Contact
-    
+    API_Image -->|OCR via Mistral Pixtral| Model_Contact
+    API_Text -->|Regex email extraction| Model_Contact
+
+    %% After mutations → update store
+    API_Settings -->|setProfile| Store_Profile
+    API_Contacts -->|setContacts / syncContacts| Store_Contacts
+
     %% AI Generation Flow
     Model_Profile -->|Read Candidate Bio| API_Generate
     Model_Contact -->|Read Raw Recruiter Context| API_Generate
     API_Generate -->|Query prompt| LLM_Service[AI: Mistral]
     LLM_Service -->|Return structured JSON| API_Generate
     API_Generate -->|Save Subject, Body, Company & Role| Model_Contact
-    
+
     %% Email Delivery Flow
     Model_Contact -->|Read Email Subject & Body| API_Send
     Model_Profile -->|Read Resume Base64 Buffer| API_Send
     API_Send -->|Create SMTP Connection| SMTP_Transporter[Nodemailer Transport]
     SMTP_Transporter -->|Attach Resume & Send| Recruiter_Inbox([Recruiter Email Inbox])
-    
+
     %% Diagnostics Flow
     API_TestSMTP -->|Verify Auth credentials| SMTP_Server([Outbound SMTP Server])
 ```
@@ -61,6 +84,7 @@ flowchart TD
    - The index of the string is located in the text block.
    - The server grabs a sliding window of **500 characters** surrounding the email (250 before, 250 after).
    - The email and this text slice are stored in the `Contact` collection in MongoDB with a default status of `extracted`.
+6. The Dashboard calls `invalidateContacts()` on the Zustand store so the Contacts page re-fetches fresh data on next visit.
 
 ### B. AI Email Personalization Sequence
 1. The user clicks **Generate AI Email** for a contact.
@@ -70,6 +94,7 @@ flowchart TD
 3. The server builds a structured system prompt that orders the LLM to extract company details and write a cold email referencing the candidate's achievements.
 4. The LLM (Mistral `mistral-medium-latest` / `mistral-large-latest`) parses the context, structures the output, and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
 5. The API route updates the contact in MongoDB and flags the status as `generated`.
+6. `syncContacts()` updates the Zustand store with the refreshed list to keep the dashboard stats current.
 
 ### C. SMTP Dispatching Sequence
 1. The user triggers email dispatching for a `generated` contact.
@@ -79,9 +104,26 @@ flowchart TD
 5. The transporter sends the email, automatically appending the resume buffer as an attachment.
 6. On success, the contact's status in MongoDB is updated to `sent` with a timestamp. On failure, it is marked as `failed` with the SMTP error log recorded.
 
+### D. Global State Cache Flow
+1. First page load → `loadProfile()` / `loadContacts()` fetch from DB and cache in Zustand.
+2. Client-side navigation → `loadProfile()` / `loadContacts()` detect `profileLoaded = true` → **no DB call made**.
+3. After any mutation (edit contact, save settings, delete) → `setProfile()` / `syncContacts()` update the store directly.
+4. After bulk upload of new leads → `invalidateContacts()` marks cache stale → next visit to Contacts re-fetches fresh.
+
 ---
 
-## 3. Database Schema Layouts
+## 3. Application Routes
+
+| Route | Page | Description |
+|---|---|---|
+| `/` | Dashboard | Metrics stats, profile config, leads uploader |
+| `/contacts` | Email & Leads | Contacts table, split-screen email editor, bulk actions |
+| `/settings` | Settings | Profile wizard (name/bio/links), SMTP diagnostics |
+| `/documentation` | Documentation | Setup guides, AI biography help, troubleshooting |
+
+---
+
+## 4. Database Schema Layouts
 
 ### Contact Document
 - `name` (String, Optional): Inferred recruiter name.
@@ -102,3 +144,5 @@ flowchart TD
 - `resumeName` (String, Optional): Filename of the resume PDF.
 - `resumeBase64` (String, Optional): Base64-encoded string representation of the PDF file.
 - `resumeMimeType` (String): Defaults to `application/pdf`.
+- `hasResume` (Boolean): Convenience flag indicating whether a resume has been uploaded.
+- `links` (Array of `{label, url}`): Optional profile links (GitHub, LinkedIn, Portfolio, custom).
