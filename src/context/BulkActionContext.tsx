@@ -26,8 +26,8 @@ export interface BulkStatus {
 
 interface BulkActionContextType {
   bulkStatus: BulkStatus;
-  bulkGenerateEmails: (extractedList: Contact[], onComplete: () => void) => Promise<void>;
-  bulkSendEmails: (draftsToSend: Contact[], sendDelay: number, onComplete: () => void) => Promise<void>;
+  bulkGenerateEmails: (extractedList: Contact[], onComplete: (processedCount: number) => void) => Promise<void>;
+  bulkSendEmails: (draftsToSend: Contact[], sendDelay: number, onComplete: (processedCount: number) => void) => Promise<void>;
   stopBulkAction: () => void;
 }
 
@@ -35,6 +35,7 @@ const BulkActionContext = createContext<BulkActionContextType | undefined>(undef
 
 export const BulkActionProvider = ({ children }: { children: React.ReactNode }) => {
   const abortProcess = useRef(false);
+  const isExecuting = useRef(false);
 
   const [bulkStatus, setBulkStatus] = useState<BulkStatus>({
     inProgress: false,
@@ -48,7 +49,9 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
     abortProcess.current = true;
   };
 
-  const bulkGenerateEmails = async (extractedList: Contact[], onComplete: () => void) => {
+  const bulkGenerateEmails = async (extractedList: Contact[], onComplete: (processedCount: number) => void) => {
+    if (isExecuting.current) return;
+    isExecuting.current = true;
     abortProcess.current = false;
     setBulkStatus({
       inProgress: true,
@@ -58,6 +61,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       message: 'Starting bulk AI generation...'
     });
 
+    let processed = 0;
     for (let i = 0; i < extractedList.length; i++) {
       if (abortProcess.current) break;
       const item = extractedList[i];
@@ -76,6 +80,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       } catch (err) {
         console.error(`Failed to generate email for ${item.email}`, err);
       }
+      processed++;
     }
 
     setBulkStatus({
@@ -86,10 +91,13 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       message: ''
     });
 
-    onComplete();
+    onComplete(processed);
+    isExecuting.current = false;
   };
 
-  const bulkSendEmails = async (draftsToSend: Contact[], sendDelay: number, onComplete: () => void) => {
+  const bulkSendEmails = async (draftsToSend: Contact[], sendDelay: number, onComplete: (processedCount: number) => void) => {
+    if (isExecuting.current) return;
+    isExecuting.current = true;
     abortProcess.current = false;
     setBulkStatus({
       inProgress: true,
@@ -99,6 +107,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       message: 'Preparing outbound batch...'
     });
 
+    let processed = 0;
     for (let i = 0; i < draftsToSend.length; i++) {
       if (abortProcess.current) break;
       
@@ -122,6 +131,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       if (i < draftsToSend.length - 1 && !abortProcess.current) {
         await new Promise(resolve => setTimeout(resolve, sendDelay * 1000));
       }
+      processed++;
     }
 
     setBulkStatus({
@@ -132,7 +142,8 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       message: ''
     });
 
-    onComplete();
+    onComplete(processed);
+    isExecuting.current = false;
   };
 
   return (

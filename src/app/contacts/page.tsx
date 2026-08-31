@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
 import {
   Users,
   Plus,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useBulkAction } from '@/context/BulkActionContext';
 import { useAppStore } from '@/store/appStore';
+import ConfirmModal, { ModalIntent } from '@/components/ConfirmModal';
 import { gsap } from 'gsap';
 
 interface Contact {
@@ -42,7 +44,7 @@ interface Contact {
   createdAt: string;
 }
 
-export default function ContactsWorkspacePage() {
+function ContactsWorkspaceContent() {
   const { bulkStatus, bulkGenerateEmails, bulkSendEmails, stopBulkAction } = useBulkAction();
   const { contacts: storeContacts, contactsLoaded, profile: storeProfile, loadContacts, loadProfile, setContacts: setStoreContacts } = useAppStore();
 
@@ -55,6 +57,26 @@ export default function ContactsWorkspacePage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(!contactsLoaded);
   const [resumeName, setResumeName] = useState<string>('');
+
+  // Custom Modal State
+  const [modalState, setModalState] = useState<{
+    isOpen: boolean;
+    intent: ModalIntent;
+    title: string;
+    message: string;
+    confirmText?: string;
+    onConfirm: () => void;
+  }>({ isOpen: false, intent: 'primary', title: '', message: '', onConfirm: () => {} });
+
+  const showConfirm = (intent: ModalIntent, title: string, message: string, confirmText: string, onConfirm: () => void) => {
+    setModalState({ isOpen: true, intent, title, message, confirmText, onConfirm });
+  };
+  
+  const showAlert = (title: string, message: string, type: ModalIntent = 'alert') => {
+    setModalState({ isOpen: true, intent: type, title, message, confirmText: 'Okay', onConfirm: () => {} });
+  };
+  
+  const closeModal = () => setModalState(prev => ({ ...prev, isOpen: false }));
 
   // Table Search, Filter, Sort States
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,6 +136,7 @@ export default function ContactsWorkspacePage() {
         onComplete: () => {
           gsap.set(rightPanelRef.current, { display: "none" });
           setSelectedContact(null);
+          setComposerTab('edit');
         }
       });
       gsap.to(leftPanelRef.current, {
@@ -123,6 +146,7 @@ export default function ContactsWorkspacePage() {
       });
     } else {
       setSelectedContact(null);
+      setComposerTab('edit');
     }
   };
 
@@ -132,6 +156,7 @@ export default function ContactsWorkspacePage() {
   const [savingSingle, setSavingSingle] = useState(false);
   const [emailFields, setEmailFields] = useState({ subject: '', body: '' });
   const [feedbackMsg, setFeedbackMsg] = useState({ text: '', type: '' });
+  const [composerTab, setComposerTab] = useState<'edit' | 'preview'>('edit');
 
   // Bulk operation limits
   const [batchSize, setBatchSize] = useState<number>(10);
@@ -152,15 +177,23 @@ export default function ContactsWorkspacePage() {
     setStoreContacts(list);
   };
 
+  const searchParams = useSearchParams();
+
   // Load contacts + profile via store (no-op if already cached)
   useEffect(() => {
     const init = async () => {
       setLoading(true);
       await Promise.all([loadContacts(), loadProfile()]);
       setLoading(false);
+
+      // Check URL search parameters for initial status filter
+      const statusParam = searchParams.get('status');
+      if (statusParam) {
+        setStatusFilter(statusParam);
+      }
     };
     init();
-  }, []);
+  }, [searchParams]);
 
   // Seed local contacts state from store
   useEffect(() => {
@@ -185,6 +218,7 @@ export default function ContactsWorkspacePage() {
       body: contact.body || ''
     });
     setFeedbackMsg({ text: '', type: '' });
+    setComposerTab('edit');
   };
 
   // Add contact manually
@@ -266,34 +300,47 @@ export default function ContactsWorkspacePage() {
   // Delete contact
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation(); // Avoid triggering row selection
-    if (!confirm('Are you sure you want to delete this contact?')) return;
-
-    try {
-      const res = await fetch(`/api/contacts?id=${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        syncContacts(contacts.filter(c => c._id !== id));
-        if (selectedContact?._id === id) {
-          setSelectedContact(null);
+    
+    showConfirm('destructive', 'Delete Contact', 'Are you sure you want to delete this contact?', 'Delete', async () => {
+      try {
+        const res = await fetch(`/api/contacts?id=${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          syncContacts(contacts.filter(c => c._id !== id));
+          if (selectedContact?._id === id) {
+            setSelectedContact(null);
+          }
         }
+      } catch (err) {
+        console.error('Failed to delete contact:', err);
       }
-    } catch (err) {
-      console.error('Failed to delete contact:', err);
-    }
+    });
   };
 
-  // Clear all leads
+  // Clear leads based on current status filter
   const handleClearAll = async () => {
-    if (!confirm('WARNING: Are you absolutely sure you want to DELETE ALL contacts from the database? This cannot be undone.')) return;
+    const targetStatus = statusFilter === 'all' ? 'all' : statusFilter;
+    const confirmMsg = targetStatus === 'all' 
+      ? 'WARNING: Are you absolutely sure you want to DELETE ALL contacts from the database? This cannot be undone.'
+      : `Are you sure you want to delete all ${targetStatus.toUpperCase()} contacts?`;
 
-    try {
-      const res = await fetch('/api/contacts?all=true', { method: 'DELETE' });
-      if (res.ok) {
-        syncContacts([]);
-        setSelectedContact(null);
+    showConfirm('destructive', 'Clear Contacts', confirmMsg, 'Delete All', async () => {
+      try {
+        const res = await fetch(`/api/contacts?all=true&status=${targetStatus}`, { method: 'DELETE' });
+        if (res.ok) {
+          // Fetch fresh list to correctly update UI
+          const updatedRes = await fetch('/api/contacts');
+          if (updatedRes.ok) {
+             const data = await updatedRes.json();
+             syncContacts(data.contacts || []);
+          } else {
+             syncContacts([]);
+          }
+          setSelectedContact(null);
+        }
+      } catch (err) {
+        console.error('Failed to clear contacts:', err);
       }
-    } catch (err) {
-      console.error('Failed to clear contacts:', err);
-    }
+    });
   };
 
   // Single AI Generation
@@ -351,7 +398,7 @@ export default function ContactsWorkspacePage() {
           id: selectedContact._id,
           subject: emailFields.subject,
           body: emailFields.body,
-          status: selectedContact.status === 'extracted' ? 'generated' : selectedContact.status
+          status: ['extracted', 'generating', 'failed'].includes(selectedContact.status) ? 'generated' : selectedContact.status
         })
       });
 
@@ -380,83 +427,110 @@ export default function ContactsWorkspacePage() {
   const sendSelectedEmail = async () => {
     if (!selectedContact) return;
 
-    if (selectedContact.status === 'sent') {
-      const ok = confirm(
-        `⚠️ Already Sent!\n\n${selectedContact.email} has already received this email.\n\nDo you want to send it again?`
-      );
-      if (!ok) return;
-    }
+    const executeSend = async () => {
+      setSendingSingle(true);
+      setFeedbackMsg({ text: '', type: '' });
 
-    setSendingSingle(true);
-    setFeedbackMsg({ text: '', type: '' });
+      try {
+        const res = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contactId: selectedContact._id })
+        });
 
-    try {
-      const res = await fetch('/api/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contactId: selectedContact._id })
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        setFeedbackMsg({ text: 'Email dispatched successfully!', type: 'success' });
-        const updatedRes = await fetch('/api/contacts');
-        if (updatedRes.ok) {
-          const updatedData = await updatedRes.json();
-          const list = updatedData.contacts || [];
-          syncContacts(list);
-          const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
-          if (freshContact) setSelectedContact(freshContact);
+        const data = await res.json();
+        if (res.ok) {
+          setFeedbackMsg({ text: 'Email dispatched successfully!', type: 'success' });
+          const updatedRes = await fetch('/api/contacts');
+          if (updatedRes.ok) {
+            const updatedData = await updatedRes.json();
+            const list = updatedData.contacts || [];
+            syncContacts(list);
+            const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
+            if (freshContact) setSelectedContact(freshContact);
+          }
+        } else {
+          setFeedbackMsg({ text: data.error || 'Failed to send email', type: 'error' });
         }
-      } else {
-        setFeedbackMsg({ text: data.error || 'Failed to send email', type: 'error' });
+      } catch (err: any) {
+        setFeedbackMsg({ text: err.message || 'Error sending email', type: 'error' });
+      } finally {
+        setSendingSingle(false);
       }
-    } catch (err: any) {
-      setFeedbackMsg({ text: err.message || 'Error sending email', type: 'error' });
-    } finally {
-      setSendingSingle(false);
+    };
+
+    if (selectedContact.status === 'sent') {
+      showConfirm(
+        'destructive',
+        'Email Already Sent',
+        `${selectedContact.email} has already received this email.\n\nDo you want to send it again?`,
+        'Send Again',
+        executeSend
+      );
+    } else {
+      executeSend();
     }
   };
 
   // Bulk operation generate drafts
   const handleBulkGenerate = async () => {
-    const extractedList = contacts.filter(c => c.status === 'extracted' || c.status === 'failed');
+    const extractedList = contacts.filter(c => ['extracted', 'failed', 'generating'].includes(c.status));
     if (extractedList.length === 0) {
-      alert('No extracted or failed leads found to generate drafts for.');
+      showAlert('No Leads Ready', 'No extracted or failed leads found to generate drafts for.');
       return;
     }
 
-    if (!confirm(`Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`)) return;
-
-    await bulkGenerateEmails(extractedList, async () => {
-      useAppStore.getState().invalidateContacts();
-      await useAppStore.getState().loadContacts();
-      alert('Bulk AI email generation completed!');
-    });
+    showConfirm(
+      'primary', 
+      'Generate AI Drafts', 
+      `Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`, 
+      'Generate Drafts', 
+      async () => {
+        await bulkGenerateEmails(extractedList, async (processedCount) => {
+          useAppStore.getState().invalidateContacts();
+          await useAppStore.getState().loadContacts();
+          if (processedCount < extractedList.length) {
+            showAlert('Generation Stopped', `Stopped. Generated AI drafts for ${processedCount} out of ${extractedList.length} leads.`, 'alert');
+          } else {
+            showAlert('Generation Complete', `Bulk AI email generation completed successfully for all ${processedCount} leads!`, 'success');
+          }
+        });
+      }
+    );
   };
 
   // Bulk operation send batch
   const handleBulkSend = async () => {
     const drafts = contacts.filter(c => c.status === 'generated');
     if (drafts.length === 0) {
-      alert('No generated drafts ready to send.');
+      showAlert('No Drafts Ready', 'No generated drafts ready to send.');
       return;
     }
 
     if (!resumeName) {
-      alert('WARNING: You have not uploaded a resume PDF in settings. Please upload one on the dashboard before sending cold emails.');
+      showAlert('Resume Missing', 'You have not uploaded a resume PDF in settings. Please upload one on the dashboard before sending cold emails.');
       return;
     }
 
     const draftsToSend = drafts.slice(0, batchSize);
 
-    if (!confirm(`Are you sure you want to SEND a batch of ${draftsToSend.length} personalized emails? They will be sent with your resume attached, with a ${sendDelay}-second delay between each.`)) return;
-
-    await bulkSendEmails(draftsToSend, sendDelay, async () => {
-      useAppStore.getState().invalidateContacts();
-      await useAppStore.getState().loadContacts();
-      alert(`Batch of ${draftsToSend.length} emails dispatched!`);
-    });
+    showConfirm(
+      'primary',
+      'Send Cold Emails',
+      `Are you sure you want to SEND a batch of ${draftsToSend.length} personalized emails?\n\nThey will be sent with your resume attached, with a ${sendDelay}-second delay between each.`,
+      'Send Emails',
+      async () => {
+        await bulkSendEmails(draftsToSend, sendDelay, async (processedCount) => {
+          useAppStore.getState().invalidateContacts();
+          await useAppStore.getState().loadContacts();
+          if (processedCount < draftsToSend.length) {
+            showAlert('Batch Stopped', `Stopped sending batch. ${processedCount} out of ${draftsToSend.length} emails dispatched.`, 'alert');
+          } else {
+            showAlert('Batch Sent', `Batch of ${processedCount} emails dispatched successfully!`, 'success');
+          }
+        });
+      }
+    );
   };
 
   // Status badges mapping helper
@@ -583,10 +657,10 @@ export default function ContactsWorkspacePage() {
 
           {bulkStatus.inProgress ? (
             <button
-              onClick={stopBulkAction}
-              className="px-4 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer"
+              onClick={() => showConfirm('destructive', 'Stop Process', 'Are you sure you want to stop the current batch process? Any currently processing item will finish, but no new items will start.', 'Stop Process', stopBulkAction)}
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-red-50 border border-red-200 text-red-600 text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
             >
-              <Square className="w-3.5 h-3.5 fill-white" />
+              <Square className="w-3.5 h-3.5 fill-red-600 text-red-600" />
               Stop Processing
             </button>
           ) : (
@@ -678,19 +752,28 @@ export default function ContactsWorkspacePage() {
             <div className="border-b border-card-border px-6 py-3 flex items-center gap-2 shrink-0 bg-transparent">
               <Filter className="w-3.5 h-3.5 text-stone-400 mr-2 shrink-0" />
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {['all', 'extracted', 'generated', 'sending', 'sent', 'failed'].map((status) => (
-                  <button
-                    key={status}
-                    onClick={() => setStatusFilter(status)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap
-                      ${statusFilter === status
-                        ? 'bg-[#f5f2e5] text-stone-900 border border-[#e6e2d3]'
-                        : 'text-stone-500 hover:text-stone-900 hover:bg-stone-100/50'
-                      }`}
-                  >
-                    {status}
-                  </button>
-                ))}
+                {['all', 'extracted', 'generating', 'generated', 'sending', 'sent', 'failed'].map((status) => {
+                  const count = status === 'all' 
+                    ? contacts.length 
+                    : contacts.filter(c => c.status === status).length;
+
+                  return (
+                    <button
+                      key={status}
+                      onClick={() => setStatusFilter(status)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5
+                        ${statusFilter === status
+                          ? 'bg-[#f5f2e5] text-stone-900 border border-[#e6e2d3]'
+                          : 'text-stone-500 hover:text-stone-900 hover:bg-stone-100/50'
+                        }`}
+                    >
+                      <span>{status}</span>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] ${statusFilter === status ? 'bg-white/60 text-stone-700' : 'bg-stone-200/50 text-stone-500'}`}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -933,40 +1016,110 @@ export default function ContactsWorkspacePage() {
                     <p className="text-[10px] text-muted">Personalizing content details using resume hooks...</p>
                   </div>
                 ) : (
-                  /* Composer Inputs */
-                  <div className="space-y-3 flex-1 flex flex-col min-h-0">
-                    <div>
-                      <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">
-                        Subject Line
-                      </label>
-                      <input
-                        type="text"
-                        value={emailFields.subject}
-                        onChange={(e) => setEmailFields({ ...emailFields, subject: e.target.value })}
-                        className="w-full glass-input px-3.5 py-2.5 rounded-xl text-[14px]"
-                        placeholder="Subject Line"
-                      />
+                  /* Composer Inputs with Tab Controllers */
+                  <div className="flex-1 flex flex-col min-h-0 space-y-3">
+                    {/* Tab Navigation Controllers */}
+                    <div className="flex items-center border border-card-border/60 bg-[#f5f2e5]/50 p-1 rounded-xl shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setComposerTab('edit')}
+                        className={`flex-1 text-center py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${composerTab === 'edit'
+                            ? 'bg-white text-stone-900 shadow-xs border border-card-border'
+                            : 'text-stone-400 hover:text-stone-200'
+                          }`}
+                      >
+                        Edit Draft
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setComposerTab('preview')}
+                        className={`flex-1 text-center py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${composerTab === 'preview'
+                            ? 'bg-white text-stone-900 shadow-xs border border-card-border'
+                            : 'text-stone-400 hover:text-stone-200'
+                          }`}
+                      >
+                        Preview Email
+                      </button>
                     </div>
 
-                    <div className="flex-1 flex flex-col min-h-0">
-                      <div className="flex items-center justify-between mb-1.5 shrink-0">
-                        <label className="block text-[10px] font-bold text-muted uppercase tracking-wider">
-                          Email Body
-                        </label>
-                      </div>
-                      <textarea
-                        value={emailFields.body}
-                        onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
-                        className="flex-1 w-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto min-h-32"
-                        placeholder="Edit AI cold email draft..."
-                      />
-                      {selectedContact.status === 'sent' && selectedContact.sentAt && (
-                        <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 select-none mt-2 px-1 shrink-0">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <span>Sent on {formatSentAt(selectedContact.sentAt)}</span>
+                    {composerTab === 'edit' ? (
+                      /* Edit Tab view */
+                      <div className="space-y-3 flex-1 flex flex-col min-h-0 animate-fade-in">
+                        <div>
+                          <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">
+                            Subject Line
+                          </label>
+                          <input
+                            type="text"
+                            value={emailFields.subject}
+                            onChange={(e) => setEmailFields({ ...emailFields, subject: e.target.value })}
+                            className="w-full glass-input px-3.5 py-2.5 rounded-xl text-[14px]"
+                            placeholder="Subject Line"
+                          />
                         </div>
-                      )}
-                    </div>
+
+                        <div className="flex-1 flex flex-col min-h-0">
+                          <div className="flex items-center justify-between mb-1.5 shrink-0">
+                            <label className="block text-[10px] font-bold text-muted uppercase tracking-wider">
+                              Email Body
+                            </label>
+                          </div>
+                          <textarea
+                            value={emailFields.body}
+                            onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
+                            className="flex-1 w-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto min-h-32"
+                            placeholder="Edit AI cold email draft..."
+                          />
+                          {selectedContact.status === 'sent' && selectedContact.sentAt && (
+                            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 select-none mt-2 px-1 shrink-0">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <span>Sent on {formatSentAt(selectedContact.sentAt)}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      /* Preview Tab view */
+                      <div className="flex-1 border border-card-border/60 bg-white rounded-2xl flex flex-col min-h-0 overflow-hidden shadow-xs animate-fade-in text-stone-800">
+                        {/* Simulated Email Browser Header panel */}
+                        <div className="bg-stone-50 border-b border-stone-200 p-4 space-y-2 shrink-0 text-xs">
+                          <div className="flex gap-2">
+                            <span className="text-stone-400 font-medium w-12 shrink-0">From:</span>
+                            <span className="font-semibold text-stone-700">{storeProfile?.email || 'your_email@gmail.com'}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <span className="text-stone-400 font-medium w-12 shrink-0">To:</span>
+                            <span className="font-semibold text-stone-700">{selectedContact.email}</span>
+                          </div>
+                          <div className="flex gap-2">
+                            <span className="text-stone-400 font-medium w-12 shrink-0">Subject:</span>
+                            <span className="font-bold text-stone-900">{emailFields.subject || '(No Subject)'}</span>
+                          </div>
+                          {resumeName && (
+                            <div className="flex gap-2 items-center pt-1">
+                              <span className="text-stone-400 font-medium w-12 shrink-0">Attach:</span>
+                              <div className="inline-flex items-center gap-1.5 bg-stone-100 border border-stone-200 px-2 py-0.5 rounded text-[10px] text-stone-600 font-bold">
+                                <FileText className="w-3.5 h-3.5 text-stone-500" />
+                                <span>{resumeName}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        {/* Simulated Email Body text container */}
+                        <div className="flex-1 overflow-y-auto p-5 text-sm font-sans leading-relaxed whitespace-pre-wrap select-text bg-white wrap-break-word max-h-96 min-h-32">
+                          <div
+                            dangerouslySetInnerHTML={{
+                              __html: (emailFields.body || '')
+                                .replace(/&/g, '&amp;')
+                                .replace(/</g, '&lt;')
+                                .replace(/>/g, '&gt;')
+                                .replace(/\n/g, '<br />')
+                                .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline hover:text-blue-800">$1</a>')
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1177,6 +1330,20 @@ export default function ContactsWorkspacePage() {
         </div>
       )}
 
+      {/* Custom Confirmation & Alert Modal */}
+      <ConfirmModal {...modalState} onCancel={closeModal} />
+
     </div>
+  );
+}
+export default function ContactsWorkspacePage() {
+  return (
+    <Suspense fallback={
+      <div className="flex items-center justify-center min-h-100">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    }>
+      <ContactsWorkspaceContent />
+    </Suspense>
   );
 }

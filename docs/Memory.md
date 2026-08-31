@@ -75,6 +75,14 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Root Cause**: Tailwind's `truncate` utility sets `overflow: hidden` on the `<td>`. The `::after` pseudo-element is rendered inside the same stacking context and gets clipped.
 - **Resolution**: Removed `::after` pseudo-element approach. Wrapped each cell's text in a `<div class="relative group">` and placed the tooltip as a sibling `<div class="group-hover:block ...">` — this escapes the `td` overflow clipping since the tooltip is positioned relative to the inner `div`, not the `td`.
 
+### J. Custom UI Modals & Alert Replacement
+- **Decision**: Replaced all native browser `window.alert()` and `window.confirm()` calls with a unified `ConfirmModal` component featuring dynamic themes (`alert`, `destructive`, `success`).
+- **Rationale**: Native browser dialogs are blocking, visually jarring, and break the cohesive design system. A custom React modal maintains aesthetics, supports detailed contextual messages, and allows theme variation based on interaction intent without halting the main thread.
+
+### K. Robust Bulk Operations & State Recovery
+- **Decision**: Updated `BulkActionContext` to accurately track completed batch increments (using `processedCount`) and added auto-recovery logic to the `GET /api/contacts` endpoint.
+- **Rationale**: If users interrupt a bulk process mid-flight, UI state and DB state can drift. Ensuring that stopped loops return exact processed counts ensures UI accuracy. For contacts where the background AI completion finished *after* a UI interrupt, the DB API automatically promotes them from `generating` to `generated` on next load to prevent state lock-in.
+
 ---
 
 ## 3. Future Development Notes & Reminders
@@ -104,7 +112,11 @@ The current version of JobReach AI is fully built, compilation-tested, and docum
 5. **Global Background Context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
 6. **Zustand Global Cache**: Profile and contacts data cached in `appStore.ts` — zero redundant DB fetches on client-side navigation.
 7. **Resolved Turbopack Bundler Incompatibilities**: Corrected module bundling configurations.
-8. **Documentation Suite**: Added root guides (`README.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`).
+8. **Email Validation Check**: Added syntax checking and DNS MX record validation queries to filter out non-existent domains automatically.
+9. **Duplicate Detection (Safety Guard)**: Implemented verification checks in the API layer to detect and skip duplicate email addresses on imports and reject duplicate manual inserts.
+10. **Live Email Preview Tab**: Integrated a segmented control switch toggle (`Edit Draft` / `Preview Email`) rendering a styled mock desktop email browser containing formatting outputs and active signature URL links.
+11. **Pause & Stop Engine**: Robust concurrency engine with execution locks (`isExecuting` ref) and stop buttons to halt background generation/sending tasks instantly.
+12. **Documentation Suite**: Added root guides (`README.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`, `NextTask`).
 
 ---
 

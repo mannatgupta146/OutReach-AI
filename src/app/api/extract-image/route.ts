@@ -78,6 +78,8 @@ export async function POST(req: NextRequest) {
     }
 
     const contactsCreatedOrUpdated = [];
+    let newCount = 0;
+    let duplicateCount = 0;
 
     for (const lead of leads) {
       if (!lead.email || !lead.email.includes('@')) continue;
@@ -91,6 +93,7 @@ export async function POST(req: NextRequest) {
       let contact = await Contact.findOne({ email });
 
       if (contact) {
+        duplicateCount++;
         // Update context & parsed fields
         contact.rawContext = rawContext || contact.rawContext;
         if (name) contact.name = name;
@@ -101,6 +104,7 @@ export async function POST(req: NextRequest) {
         }
         await contact.save();
       } else {
+        newCount++;
         // Create new contact
         contact = await Contact.create({
           email,
@@ -118,9 +122,18 @@ export async function POST(req: NextRequest) {
     // Update status tracking markdown
     await updateOutboundStatusMarkdown();
 
+    let message = `Saved ${newCount} new contact${newCount === 1 ? '' : 's'}.`;
+    if (duplicateCount > 0) {
+      if (newCount === 0) {
+        message = `No new contacts found (${duplicateCount} duplicate${duplicateCount > 1 ? 's' : ''} skipped).`;
+      } else {
+        message += ` (${duplicateCount} duplicate${duplicateCount > 1 ? 's' : ''} skipped).`;
+      }
+    }
+
     return NextResponse.json({
-      message: `Successfully extracted ${contactsCreatedOrUpdated.length} email addresses from the image.`,
-      count: contactsCreatedOrUpdated.length,
+      message,
+      count: newCount,
       contacts: contactsCreatedOrUpdated
     });
 

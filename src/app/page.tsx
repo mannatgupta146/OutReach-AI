@@ -154,12 +154,16 @@ export default function Dashboard() {
 
       const data = await res.json();
       if (res.ok) {
-        setManualMessage({ text: data.message, type: data.count > 0 ? 'success' : 'error' });
+        setManualMessage({ 
+          text: data.message, 
+          type: data.count > 0 || (data.message && data.message.toLowerCase().includes('skipped')) ? 'success' : 'error' 
+        });
         if (data.detectedEmails) setDetectedEmails(data.detectedEmails);
         if (data.count > 0) {
           if (entryMode === 'paste') setPasteText('');
           else { setManualEmail(''); setManualJobDesc(''); }
-          invalidateContacts(); // Invalidate store so stats refresh next visit
+          invalidateContacts();
+          await loadContacts();
         }
       } else {
         setManualMessage({ text: data.error || 'Failed to save contact', type: 'error' });
@@ -194,12 +198,13 @@ export default function Dashboard() {
       const data = await res.json();
       if (res.ok) {
         setUploadMessage({
-          text: `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
-          type: 'success'
+          text: data.message || `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
+          type: data.count > 0 || (data.message && data.message.includes('Skipped')) ? 'success' : 'error'
         });
         setLeadsFile(null);
-        // Refresh metrics
-        invalidateContacts(); // Invalidate store so stats refresh next visit
+        // Refresh metrics by invalidating cache and reloading it immediately
+        invalidateContacts();
+        await loadContacts();
       } else {
         setUploadMessage({ text: data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
       }
@@ -303,8 +308,8 @@ export default function Dashboard() {
               type="button"
               onClick={() => { setEntryMode('upload'); setUploadMessage({ text: '', type: '' }); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'upload'
-                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
-                  : 'text-stone-500 hover:text-stone-700'
+                ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                : 'text-stone-500 hover:text-stone-700'
                 }`}
             >
               <Upload className="w-3.5 h-3.5" />
@@ -314,8 +319,8 @@ export default function Dashboard() {
               type="button"
               onClick={() => { setEntryMode('paste'); setManualMessage({ text: '', type: '' }); setDetectedEmails([]); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'paste'
-                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
-                  : 'text-stone-500 hover:text-stone-700'
+                ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                : 'text-stone-500 hover:text-stone-700'
                 }`}
             >
               <ScanText className="w-3.5 h-3.5" />
@@ -325,8 +330,8 @@ export default function Dashboard() {
               type="button"
               onClick={() => { setEntryMode('manual'); setManualMessage({ text: '', type: '' }); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'manual'
-                  ? 'bg-white text-stone-900 shadow-sm border border-card-border'
-                  : 'text-stone-500 hover:text-stone-700'
+                ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                : 'text-stone-500 hover:text-stone-700'
                 }`}
             >
               <AtSign className="w-3.5 h-3.5" />
@@ -374,16 +379,28 @@ export default function Dashboard() {
               </div>
 
               {uploadMessage.text && (
-                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
+                <div className={`p-4 rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 
                   ${uploadMessage.type === 'success'
                     ? 'bg-success/10 text-success border border-success/20'
                     : 'bg-error/10 text-error border border-error/20'}`}>
-                  {uploadMessage.type === 'success' ? (
-                    <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-3 flex-1">
+                    {uploadMessage.type === 'success' ? (
+                      <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    )}
+                    <span className="block leading-relaxed whitespace-normal">{uploadMessage.text}</span>
+                  </div>
+                  {uploadMessage.type === 'success' && (
+                    <div className="shrink-0 pl-8 sm:pl-0 pt-1 sm:pt-0">
+                      <Link
+                        href="/contacts?status=extracted"
+                        className="inline-flex items-center px-4 py-2 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                      >
+                        Review Leads ↗
+                      </Link>
+                    </div>
                   )}
-                  <span>{uploadMessage.text}</span>
                 </div>
               )}
 
@@ -469,14 +486,28 @@ export default function Dashboard() {
               )}
 
               {manualMessage.text && (
-                <div className={`p-3 rounded-lg text-sm flex items-start gap-2 ${manualMessage.type === 'success'
+                <div className={`p-4 rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 
+                  ${manualMessage.type === 'success'
                     ? 'bg-success/10 text-success border border-success/20'
-                    : 'bg-error/10 text-error border border-error/20'
-                  }`}>
-                  {manualMessage.type === 'success'
-                    ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                    : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
-                  <span>{manualMessage.text}</span>
+                    : 'bg-error/10 text-error border border-error/20'}`}>
+                  <div className="flex items-start gap-3 flex-1">
+                    {manualMessage.type === 'success' ? (
+                      <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    )}
+                    <span className="block leading-relaxed whitespace-normal">{manualMessage.text}</span>
+                  </div>
+                  {manualMessage.type === 'success' && (
+                    <div className="shrink-0 pl-8 sm:pl-0 pt-1 sm:pt-0">
+                      <Link
+                        href="/contacts?status=extracted"
+                        className="inline-flex items-center px-4 py-2 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                      >
+                        Review Leads ↗
+                      </Link>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -484,8 +515,8 @@ export default function Dashboard() {
                 type="submit"
                 disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
                 className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
-                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
-                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                  ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                  : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
                   }`}
               >
                 {manualLoading ? (
@@ -552,17 +583,17 @@ export default function Dashboard() {
           <h3 className="text-base font-semibold text-white">Next Steps</h3>
           <p className="text-xs text-muted mt-1">Proceed to review contacts, generate AI drafts, and configure SMTP settings.</p>
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center shrink-0">
           <Link
             href="/contacts"
-            className="px-4 py-2.5 rounded-xl border border-card-border text-sm font-medium text-white hover:bg-white/5 transition-colors flex items-center gap-2 cursor-pointer"
+            className="px-4 py-2.5 rounded-xl border border-card-border text-sm font-medium text-white hover:bg-white/5 transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             Manage Contacts ({stats.total})
             <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
-            href="/contacts"
-            className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center gap-2 cursor-pointer"
+            href="/contacts?status=extracted"
+            className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             Review & Send Emails {stats.extracted > 0 && `(${stats.extracted} Extracted)`}
             <Mail className="w-4 h-4" />

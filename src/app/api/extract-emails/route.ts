@@ -3,6 +3,7 @@ import { PDFParse } from 'pdf-parse';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
+import { validateEmailExistence } from '@/lib/validateEmail';
 
 export async function POST(req: NextRequest) {
   try {
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
     const foundEmails = text.match(emailRegex) || [];
     
     // Deduplicate emails
-    const uniqueEmails = Array.from(new Set(foundEmails));
+    const uniqueEmails = Array.from(new Set(foundEmails.map(e => e.toLowerCase()))) as string[];
 
     if (uniqueEmails.length === 0) {
       return NextResponse.json({
@@ -42,53 +43,145 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const email = uniqueEmails.join(', ');
-    const lines = text.split(/\r?\n/);
-    const contexts = [];
-    for (const e of uniqueEmails) {
-      const lineIndex = lines.findIndex((line: string) => line.includes(e));
-      if (lineIndex !== -1) {
-        const start = Math.max(0, lineIndex - 1);
-        const end = Math.min(lines.length - 1, lineIndex + 1);
-        contexts.push(lines.slice(start, end + 1).join('\n').trim());
-      } else {
-        const emailIndex = text.indexOf(e);
-        if (emailIndex !== -1) {
-          const start = Math.max(0, emailIndex - 250);
-          const end = Math.min(text.length, emailIndex + e.length + 250);
-          contexts.push(text.substring(start, end).trim());
-        }
-      }
-    }
-    let rawContext = Array.from(new Set(contexts)).join('\n\n---\n\n');
-    if (!rawContext) {
-      rawContext = text.trim();
-    }
+    // We are skipping the MX record check during PDF upload because doing 50 parallel DNS lookups
+    // often causes timeouts and falsely drops valid emails. Simple regex deduplication is safer.
+    const validEmails = uniqueEmails;
+    const invalidCount = 0;
 
-    let contact = await Contact.findOne({ email });
+    // Check for duplicate emails already saved in the database
+    const duplicateChecks = await Promise.all(
+      validEmails.map(async (e) => {
+        const exists = await Contact.findOne({ email: e });
+        return { email: e, exists: !!exists };
+      })
+    );
 
-    if (contact) {
-      contact.rawContext = rawContext;
-      if (contact.status === 'failed') {
-        contact.status = 'extracted';
-      }
-      await contact.save();
-    } else {
-      contact = await Contact.create({
-        email,
-        rawContext,
-        status: 'extracted'
+    const nonDuplicateEmails = duplicateChecks.filter(r => !r.exists).map(r => r.email);
+    const duplicateCount = validEmails.length - nonDuplicateEmails.length;
+
+    if (nonDuplicateEmails.length === 0) {
+      return NextResponse.json({
+        message: `Extracted ${validEmails.length} email(s), but all of them already exist in your workspace (skipped duplicates).`,
+        count: 0,
+        contacts: []
       });
     }
 
-    const contactsCreatedOrUpdated = [contact];
+    const lowerText = text.toLowerCase();
+    // Map emails to their first index in the text to sort them by appearance
+    const emailOccurrences = nonDuplicateEmails
+      .map(e => ({ email: e, index: lowerText.indexOf(e) }))
+      .filter(occ => occ.index !== -1)
+      .sort((a, b) => a.index - b.index);
+
+    const extractionDataArray = [];
+
+    for (let i = 0; i < emailOccurrences.length; i++) {
+      const current = emailOccurrences[i];
+      const prev = i > 0 ? emailOccurrences[i - 1] : null;
+      const next = i < emailOccurrences.length - 1 ? emailOccurrences[i + 1] : null;
+
+      let start = prev ? prev.index + prev.email.length : 0;
+      let end = next ? next.index : text.length;
+
+      const boundedStart = Math.max(start, current.index - 300);
+      const boundedEnd = Math.min(end, current.index + current.email.length + 300);
+
+      let rawContext = text.substring(boundedStart, boundedEnd).trim();
+      if (!rawContext) rawContext = text.trim();
+
+      extractionDataArray.push({
+        email: current.email,
+        rawContext,
+        name: '',
+        company: '',
+        role: ''
+      });
+    }
+
+    // BULK AI EXTRACTION OF NAMES AND COMPANIES
+    const mistralKey = process.env.MISTRAL_API_KEY;
+    const mistralModel = process.env.MISTRAL_MODEL || 'mistral-medium-latest';
+
+    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
+      try {
+        const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
+IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
+If a name is missing, use "Hiring Team". If a company is missing, try to infer it from the email domain.
+Return ONLY valid JSON in this exact format:
+{
+  "results": [
+    { "email": "...", "name": "...", "company": "...", "role": "Target Job Role (or empty if none)" }
+  ]
+}
+
+DATA:
+${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawContext })), null, 2)}`;
+
+        const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${mistralKey}` },
+          body: JSON.stringify({
+            model: mistralModel,
+            messages: [{ role: 'user', content: prompt }],
+            response_format: { type: 'json_object' }
+          })
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          const textResponse = data.choices?.[0]?.message?.content;
+          if (textResponse) {
+            const parsed = JSON.parse(textResponse);
+            if (parsed.results && Array.isArray(parsed.results)) {
+              for (const aiResult of parsed.results) {
+                const target = extractionDataArray.find(d => d.email === aiResult.email);
+                if (target) {
+                  if (aiResult.name) target.name = aiResult.name;
+                  if (aiResult.company) target.company = aiResult.company;
+                  if (aiResult.role) target.role = aiResult.role;
+                }
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.error('Mistral bulk extraction failed during PDF upload, falling back to basic extraction.', e);
+      }
+    }
+
+    const contactsCreatedOrUpdated = [];
+    for (const data of extractionDataArray) {
+      const contact = await Contact.create({
+        email: data.email,
+        name: data.name,
+        company: data.company,
+        role: data.role,
+        rawContext: data.rawContext,
+        status: 'extracted'
+      });
+      contactsCreatedOrUpdated.push(contact);
+    }
 
     // Update markdown status tracker
     await updateOutboundStatusMarkdown();
 
+    let message = `Saved ${nonDuplicateEmails.length} new contact${nonDuplicateEmails.length === 1 ? '' : 's'}.`;
+    let skippedMsgs = [];
+    if (invalidCount > 0) skippedMsgs.push(`${invalidCount} invalid`);
+    if (duplicateCount > 0) skippedMsgs.push(`${duplicateCount} duplicate${duplicateCount > 1 ? 's' : ''}`);
+    
+    if (skippedMsgs.length > 0) {
+      if (nonDuplicateEmails.length === 0) {
+        message = `No new contacts found (${skippedMsgs.join(', ')} skipped).`;
+      } else {
+        message += ` (${skippedMsgs.join(', ')} skipped).`;
+      }
+    }
+
     return NextResponse.json({
-      message: `Successfully extracted ${uniqueEmails.length} email addresses.`,
-      count: uniqueEmails.length,
+      message,
+      count: nonDuplicateEmails.length,
       contacts: contactsCreatedOrUpdated
     });
 

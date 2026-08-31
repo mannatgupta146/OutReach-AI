@@ -91,7 +91,9 @@ body {
 .bg-primary.text-white,
 .from-primary.to-accent.text-white,
 .bg-primary .text-white,
-a.bg-primary {
+a.bg-primary,
+.bg-stone-900.text-white,
+.bg-stone-900 .text-white {
   color: #faf8f0 !important;
 }
 
@@ -138,17 +140,22 @@ a.bg-primary {
   backdrop-filter: blur(4px) !important;
 }
 
-/* Flat UI Panel Overrides */
+/* ─── Premium Light Card Panels ──────────────────────────────────────────────── */
 .glass-panel {
   background: var(--card);
   border: 1px solid var(--card-border);
   border-radius: 12px;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
-  box-shadow: 0 1px 3px 0 rgba(28, 25, 23, 0.04);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 
+    0 1px 2px rgba(28, 25, 23, 0.04), 
+    0 4px 12px -2px rgba(28, 25, 23, 0.05);
 }
 
 .glass-panel:hover {
-  border-color: #c7c1b1;
+  border-color: #d1d5db;
+  box-shadow: 
+    0 4px 6px -1px rgba(28, 25, 23, 0.05),
+    0 10px 24px -4px rgba(28, 25, 23, 0.08);
 }
 
 .glass-input {

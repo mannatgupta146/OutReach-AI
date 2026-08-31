@@ -2,12 +2,27 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
+import { validateEmailExistence } from '@/lib/validateEmail';
 
 // GET: Fetch all contacts
 export async function GET() {
   try {
     await connectDB();
     const contacts = await Contact.find({}).sort({ createdAt: -1 });
+
+    let requiresSave = false;
+    for (const c of contacts) {
+      if (c.status === 'generating' && c.body && c.subject) {
+        c.status = 'generated';
+        await c.save();
+        requiresSave = true;
+      }
+    }
+
+    if (requiresSave) {
+      await updateOutboundStatusMarkdown();
+    }
+
     return NextResponse.json({ contacts });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch contacts' }, { status: 500 });
@@ -23,6 +38,12 @@ export async function POST(req: NextRequest) {
 
     if (!email) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
+    }
+
+    // 1. DNS MX and syntax check
+    const isValid = await validateEmailExistence(email);
+    if (!isValid) {
+      return NextResponse.json({ error: 'The email address domain does not exist or cannot receive emails (missing MX records).' }, { status: 400 });
     }
 
     // Check if email already exists
@@ -90,12 +111,17 @@ export async function DELETE(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
     const all = searchParams.get('all');
+    const status = searchParams.get('status');
 
     if (all === 'true') {
-      await Contact.deleteMany({});
+      if (status && status !== 'all') {
+        await Contact.deleteMany({ status });
+      } else {
+        await Contact.deleteMany({});
+      }
       // Update markdown status tracker
       await updateOutboundStatusMarkdown();
-      return NextResponse.json({ message: 'All contacts deleted successfully' });
+      return NextResponse.json({ message: 'Contacts deleted successfully' });
     }
 
     if (!id) {
