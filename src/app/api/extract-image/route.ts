@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
+import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 
 export async function POST(req: NextRequest) {
@@ -25,6 +26,9 @@ export async function POST(req: NextRequest) {
     const base64Image = buffer.toString('base64');
     const mimeType = file.type || 'image/png';
 
+    const profile = await Profile.findOne({});
+    const candidateBio = profile?.bio || 'Not available';
+
     // Call Mistral vision model (pixtral-12b-2409)
     const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
       method: 'POST',
@@ -40,7 +44,7 @@ export async function POST(req: NextRequest) {
             content: [
               {
                 type: 'text',
-                text: 'Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, recruiter job title/role, and any surrounding job description details). Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string", "company": "string (optional)", "name": "string (optional)", "role": "string (optional)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.'
+                text: `Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, target job role the candidate is applying for, and any surrounding job description details). IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the image mentions MULTIPLE Target Job Roles, review the candidate's bio provided below and select the single Target Job Role that BEST MATCHES the candidate's experience. If the image only mentions the recruiter's title and no specific target role, leave the target role blank. Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string", "company": "string (optional)", "name": "string (optional)", "role": "string (Target Job Role, or empty string)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.\n\nCANDIDATE BIO FOR ROLE MATCHING:\n${candidateBio}`
               },
               {
                 type: 'image_url',
@@ -85,7 +89,7 @@ export async function POST(req: NextRequest) {
       if (!lead.email || !lead.email.includes('@')) continue;
 
       const email = lead.email.trim().toLowerCase();
-      const rawContext = lead.rawContext || '';
+      const rawContext = typeof lead.rawContext === 'object' ? JSON.stringify(lead.rawContext) : String(lead.rawContext || '');
       const name = lead.name || '';
       const company = lead.company || '';
       const role = lead.role || '';

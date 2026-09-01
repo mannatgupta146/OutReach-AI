@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'JobReach AI - Cold Email Agent',
+  title: 'OutReach AI - Cold Email Agent',
   description: 'AI-powered recruiter email extractor and cold email personalization agent.',
 };
 
@@ -40,7 +40,7 @@ export default function RootLayout({
           <main className="flex-1 flex flex-col h-screen overflow-hidden">
             <header className="md:hidden flex items-center justify-between p-4 border-b border-card-border bg-card backdrop-blur-md sticky top-0 z-50">
               <span className="text-xl font-bold text-zinc-900">
-                JobReach AI
+                OutReach AI
               </span>
             </header>
             <div className="flex-1 overflow-y-auto p-6 md:p-10 max-w-6xl w-full mx-auto">

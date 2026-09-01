@@ -199,7 +199,7 @@ export default function Dashboard() {
       if (res.ok) {
         setUploadMessage({
           text: data.message || `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
-          type: data.count > 0 || (data.message && data.message.includes('Skipped')) ? 'success' : 'error'
+          type: data.count > 0 ? 'success' : (data.message?.toLowerCase().includes('skipped') ? 'warning' : 'error')
         });
         setLeadsFile(null);
         // Refresh metrics by invalidating cache and reloading it immediately
@@ -363,6 +363,7 @@ export default function Dashboard() {
                         e.preventDefault();
                         e.stopPropagation();
                         setLeadsFile(null);
+                        setUploadMessage({ text: '', type: '' });
                       }}
                       className="mt-3 px-3 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                     >
@@ -382,10 +383,14 @@ export default function Dashboard() {
                 <div className={`p-4 rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 
                   ${uploadMessage.type === 'success'
                     ? 'bg-success/10 text-success border border-success/20'
-                    : 'bg-error/10 text-error border border-error/20'}`}>
+                    : uploadMessage.type === 'warning'
+                      ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                      : 'bg-error/10 text-error border border-error/20'}`}>
                   <div className="flex items-start gap-3 flex-1">
                     {uploadMessage.type === 'success' ? (
                       <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                    ) : uploadMessage.type === 'warning' ? (
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                     ) : (
                       <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                     )}

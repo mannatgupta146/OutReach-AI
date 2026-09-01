@@ -65,7 +65,7 @@ export default function SidebarNav() {
           <Send className="w-4 h-4 text-white" />
         </div>
         <span className="text-xl font-bold text-zinc-900">
-          JobReach AI
+          OutReach AI
         </span>
       </div>
 

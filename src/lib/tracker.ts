@@ -14,7 +14,7 @@ export async function updateOutboundStatusMarkdown() {
 
     let content = `# Outbound Outreach Status Tracker
 
-This file is automatically updated in real-time by the JobReach AI agent server. Open it in your editor to track the live progress of your job application outreach campaigns.
+This file is automatically updated in real-time by the OutReach AI agent server. Open it in your editor to track the live progress of your job application outreach campaigns.
 
 ## 📊 Summary Metrics
 - **Total Leads Extracted**: ${total}

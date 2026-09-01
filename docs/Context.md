@@ -1,7 +1,7 @@
-# Business Domain & Project Context - JobReach AI
+# Business Domain & Project Context - OutReach AI
 
 ## 1. Background & Context
-JobReach AI is developed as a showcase portfolio application to demonstrate:
+OutReach AI is developed as a showcase portfolio application to demonstrate:
 1. **Full-stack Node.js/Next.js Proficiency**: Utilizing Serverless API routing alongside React state management.
 2. **AI Agent Integration**: Formatting system prompts, parsing LLM JSON schema outputs, and using AI for hyper-personalized messaging.
 3. **Outbound Operations**: Managing background database streams and connecting to standard mail transfer protocols (SMTP).
@@ -14,15 +14,15 @@ Searching for jobs requires targeted, persistent outreach. Recruiter inbox studi
 - Explicitly referencing the recruiter's company and target role demonstrates attention to detail.
 - Speed is key: reaching out to a recruiter shortly after a job posting is published increases interview conversion rates.
 
-JobReach AI enables job seekers to personalize their outreach at scale, reducing the time required to contact 50+ companies from days to under 30 minutes.
+OutReach AI enables job seekers to personalize their outreach at scale, reducing the time required to contact 50+ companies from days to under 30 minutes.
 
 ---
 
 ## 3. Cold Emailing Best Practices & Guidelines
-To maintain high sender authority and avoid being flagged by spam filters, JobReach AI incorporates the following principles:
+To maintain high sender authority and avoid being flagged by spam filters, OutReach AI incorporates the following principles:
 
 ### A. Rate Throttling
-Sending 50-60 emails at the exact same second will trigger email service provider (ESP) spam detection. JobReach AI sends emails **sequentially with a user-defined delay (default: 5-second delay)** between each send. For larger lists (e.g. 100+ leads), users are encouraged to send in small batches.
+Sending 50-60 emails at the exact same second will trigger email service provider (ESP) spam detection. OutReach AI sends emails **sequentially with a user-defined delay (default: 5-second delay)** between each send. For larger lists (e.g. 100+ leads), users are encouraged to send in small batches.
 
 ### B. Personalization Depth
 AI-generated pitches focus on brevity. Recruiter emails should be under **150 words** and direct:
@@ -36,7 +36,7 @@ For users connecting via Gmail, standard passwords are not accepted. Users must 
 ---
 
 ## 4. Privacy & Data Ownership
-Unlike cloud-hosted SaaS tools, JobReach AI is designed to run locally:
+Unlike cloud-hosted SaaS tools, OutReach AI is designed to run locally:
 - **Local Database**: Candidate profiles, resumes, and contacts are stored in the user's own MongoDB database, ensuring total control over personal data.
 - **Direct API Keys**: The user connects directly to Gemini/Mistral using their own API keys, preventing third parties from harvesting or training models on their resumes.
 - **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.

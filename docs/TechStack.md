@@ -1,6 +1,6 @@
-# Technology Stack Specifications - JobReach AI
+# Technology Stack Specifications - OutReach AI
 
-JobReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript stack. By using Next.js, the codebase stays unified (no separate frontend/backend processes) and highly portable.
+OutReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript stack. By using Next.js, the codebase stays unified (no separate frontend/backend processes) and highly portable.
 
 ---
 

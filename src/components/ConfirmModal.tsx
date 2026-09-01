@@ -48,7 +48,7 @@ export default function ConfirmModal({
 
   const getButtonTheme = () => {
     if (isAlert) return 'bg-amber-500 hover:bg-amber-600';
-    if (isDestructive) return 'bg-red-500 hover:bg-red-600';
+    if (isDestructive) return 'bg-red-100 border border-red-300 text-red-700 hover:bg-red-200 shadow-sm';
     if (isSuccess) return 'bg-emerald-500 hover:bg-emerald-600';
     return 'bg-primary hover:bg-primary/95';
   };

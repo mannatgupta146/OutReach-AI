@@ -23,7 +23,7 @@ type SectionType = 'getting-started' | 'smtp-setup' | 'ai-personalization' | 'tr
 const sectionHeaders = {
   'getting-started': {
     title: 'Getting Started',
-    desc: 'An overview of the JobReach platform, prerequisite requirements, and environment settings.'
+    desc: 'An overview of the OutReach platform, prerequisite requirements, and environment settings.'
   },
   'smtp-setup': {
     title: 'SMTP Configuration',
@@ -147,7 +147,7 @@ function DocsContent() {
     {
       num: '05',
       title: 'Generate secure Key',
-      desc: <span>Name the app (e.g. <code className="bg-[#f5f2e5] border border-[#e6e2d3] px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs font-semibold">JobReach AI</code>) and click <strong className="text-stone-900 font-semibold">Create</strong>.</span>
+      desc: <span>Name the app (e.g. <code className="bg-[#f5f2e5] border border-[#e6e2d3] px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs font-semibold">OutReach AI</code>) and click <strong className="text-stone-900 font-semibold">Create</strong>.</span>
     },
     {
       num: '06',
@@ -189,10 +189,10 @@ function DocsContent() {
                 <div id="overview" className="scroll-mt-20 space-y-3">
                   <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Info className="w-5 h-5 text-stone-600" /> Overview</h3>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
-                    JobReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, JobReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
+                    OutReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, OutReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
                   </p>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
-                    Instead of copying and pasting static templates, JobReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches, and dispatch messages directly from your personal Gmail box using secure SMTP connections.
+                    Instead of copying and pasting static templates, OutReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches, and dispatch messages directly from your personal Gmail box using secure SMTP connections.
                   </p>
                 </div>
 
@@ -226,7 +226,7 @@ function DocsContent() {
                     Understanding the Pipeline
                   </div>
                   <p className="text-stone-600 leading-relaxed font-normal">
-                    When you select a recruiter lead, JobReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the Mistral API to generate a personalized email copy based on the job details, and caches the draft inside MongoDB. You can review, edit, and send it in a single click.
+                    When you select a recruiter lead, OutReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the Mistral API to generate a personalized email copy based on the job details, and caches the draft inside MongoDB. You can review, edit, and send it in a single click.
                   </p>
                 </div>
               </div>
@@ -238,7 +238,7 @@ function DocsContent() {
                 <div id="step-by-step" className="space-y-6 scroll-mt-20">
                   <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Play className="w-5 h-5 text-stone-600" /> Step-by-Step Setup</h3>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
-                    To send emails on your behalf, JobReach AI uses Nodemailer connected to a standard SMTP transfer layer. Because Google enforces strict authentication filters on Gmail, traditional account passwords will be rejected. You must set up a dedicated <strong className="text-stone-900 font-bold">App Password</strong>.
+                    To send emails on your behalf, OutReach AI uses Nodemailer connected to a standard SMTP transfer layer. Because Google enforces strict authentication filters on Gmail, traditional account passwords will be rejected. You must set up a dedicated <strong className="text-stone-900 font-bold">App Password</strong>.
                   </p>
 
                   <div className="space-y-8 pt-2">

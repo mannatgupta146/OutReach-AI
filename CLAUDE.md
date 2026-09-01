@@ -1,6 +1,6 @@
-# Developer Cheatsheet (CLAUDE.md) - JobReach AI
+# Developer Cheatsheet (CLAUDE.md) - OutReach AI
 
-This document contains standard commands and coding guidelines for the JobReach AI workspace.
+This document contains standard commands and coding guidelines for the OutReach AI workspace.
 
 ## 🛠️ CLI Commands
 

@@ -1,12 +1,12 @@
-# Product Requirements Document (PRD) - JobReach AI
+# Product Requirements Document (PRD) - OutReach AI
 
 ## 1. Executive Summary
-JobReach AI is a desktop/SaaS tool designed for active job seekers to automate and scale their recruiter outreach. Instead of manually copy-pasting recruiter emails, custom-drafting 50+ cold emails, and sending them one-by-one, JobReach AI does it in bulk. It extracts leads from a PDF document, uses AI (Gemini or Mistral) to craft custom-tailored cover messages referencing recruiter context, and dispatches them with the candidate's resume attached using standard SMTP.
+OutReach AI is a desktop/SaaS tool designed for active job seekers to automate and scale their recruiter outreach. Instead of manually copy-pasting recruiter emails, custom-drafting 50+ cold emails, and sending them one-by-one, OutReach AI does it in bulk. It extracts leads from a PDF document, uses AI (Gemini or Mistral) to craft custom-tailored cover messages referencing recruiter context, and dispatches them with the candidate's resume attached using standard SMTP.
 
 ---
 
 ## 2. Problem Statement
-Job searching is a numbers game, but sending generic, duplicate templates to recruiters yields very low response rates. To stand out, pitches must be personalized to the company, job role, and candidate experience. Doing this personalized outreach manually for 50-60 companies takes several days of exhausting work. JobReach AI solves this by automating the extraction, writing, and sending phases while keeping the candidate in control.
+Job searching is a numbers game, but sending generic, duplicate templates to recruiters yields very low response rates. To stand out, pitches must be personalized to the company, job role, and candidate experience. Doing this personalized outreach manually for 50-60 companies takes several days of exhausting work. OutReach AI solves this by automating the extraction, writing, and sending phases while keeping the candidate in control.
 
 ---
 
@@ -61,4 +61,4 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 1. **Analytics Dashboard**: Track email opens, clicks, and response rates.
 2. **AI Follow-up Agents**: Automatically draft and send polite follow-up messages if no response is detected after 3-5 days.
 3. **IMAP Reply Monitor**: Scan the candidate's inbox for incoming recruiter replies and alert them.
-4. **Browser Extension**: A Chrome extension to clip recruiter emails and job postings straight from LinkedIn or Indeed into JobReach AI.
+4. **Browser Extension**: A Chrome extension to clip recruiter emails and job postings straight from LinkedIn or Indeed into OutReach AI.

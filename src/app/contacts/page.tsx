@@ -66,16 +66,16 @@ function ContactsWorkspaceContent() {
     message: string;
     confirmText?: string;
     onConfirm: () => void;
-  }>({ isOpen: false, intent: 'primary', title: '', message: '', onConfirm: () => {} });
+  }>({ isOpen: false, intent: 'primary', title: '', message: '', onConfirm: () => { } });
 
   const showConfirm = (intent: ModalIntent, title: string, message: string, confirmText: string, onConfirm: () => void) => {
     setModalState({ isOpen: true, intent, title, message, confirmText, onConfirm });
   };
-  
+
   const showAlert = (title: string, message: string, type: ModalIntent = 'alert') => {
-    setModalState({ isOpen: true, intent: type, title, message, confirmText: 'Okay', onConfirm: () => {} });
+    setModalState({ isOpen: true, intent: type, title, message, confirmText: 'Okay', onConfirm: () => { } });
   };
-  
+
   const closeModal = () => setModalState(prev => ({ ...prev, isOpen: false }));
 
   // Table Search, Filter, Sort States
@@ -300,7 +300,7 @@ function ContactsWorkspaceContent() {
   // Delete contact
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation(); // Avoid triggering row selection
-    
+
     showConfirm('destructive', 'Delete Contact', 'Are you sure you want to delete this contact?', 'Delete', async () => {
       try {
         const res = await fetch(`/api/contacts?id=${id}`, { method: 'DELETE' });
@@ -319,7 +319,7 @@ function ContactsWorkspaceContent() {
   // Clear leads based on current status filter
   const handleClearAll = async () => {
     const targetStatus = statusFilter === 'all' ? 'all' : statusFilter;
-    const confirmMsg = targetStatus === 'all' 
+    const confirmMsg = targetStatus === 'all'
       ? 'WARNING: Are you absolutely sure you want to DELETE ALL contacts from the database? This cannot be undone.'
       : `Are you sure you want to delete all ${targetStatus.toUpperCase()} contacts?`;
 
@@ -330,10 +330,10 @@ function ContactsWorkspaceContent() {
           // Fetch fresh list to correctly update UI
           const updatedRes = await fetch('/api/contacts');
           if (updatedRes.ok) {
-             const data = await updatedRes.json();
-             syncContacts(data.contacts || []);
+            const data = await updatedRes.json();
+            syncContacts(data.contacts || []);
           } else {
-             syncContacts([]);
+            syncContacts([]);
           }
           setSelectedContact(null);
         }
@@ -357,23 +357,20 @@ function ContactsWorkspaceContent() {
       });
 
       const data = await res.json();
-      if (res.ok) {
+      if (res.ok && data.contact) {
         setFeedbackMsg({ text: 'AI email draft generated successfully!', type: 'success' });
-        // Refresh local details
-        const updatedRes = await fetch('/api/contacts');
-        if (updatedRes.ok) {
-          const updatedData = await updatedRes.json();
-          const list = updatedData.contacts || [];
-          syncContacts(list);
-          const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
-          if (freshContact) {
-            setSelectedContact(freshContact);
-            setEmailFields({
-              subject: freshContact.subject || '',
-              body: freshContact.body || ''
-            });
-          }
-        }
+        
+        // 1. Update side panel instantly
+        setSelectedContact(data.contact);
+        setEmailFields({
+          subject: data.contact.subject || '',
+          body: data.contact.body || ''
+        });
+
+        // 2. Update the left side table instantly
+        const updatedList = contacts.map(c => c._id === data.contact._id ? data.contact : c);
+        syncContacts(updatedList);
+        
       } else {
         setFeedbackMsg({ text: data.error || 'Failed to generate email', type: 'error' });
       }
@@ -481,10 +478,10 @@ function ContactsWorkspaceContent() {
     }
 
     showConfirm(
-      'primary', 
-      'Generate AI Drafts', 
-      `Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`, 
-      'Generate Drafts', 
+      'primary',
+      'Generate AI Drafts',
+      `Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`,
+      'Generate Drafts',
       async () => {
         await bulkGenerateEmails(extractedList, async (processedCount) => {
           useAppStore.getState().invalidateContacts();
@@ -752,9 +749,9 @@ function ContactsWorkspaceContent() {
             <div className="border-b border-card-border px-6 py-3 flex items-center gap-2 shrink-0 bg-transparent">
               <Filter className="w-3.5 h-3.5 text-stone-400 mr-2 shrink-0" />
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {['all', 'extracted', 'generating', 'generated', 'sending', 'sent', 'failed'].map((status) => {
-                  const count = status === 'all' 
-                    ? contacts.length 
+                {['all', 'extracted', 'failed', 'generated', 'generating', 'sending', 'sent'].map((status) => {
+                  const count = status === 'all'
+                    ? contacts.length
                     : contacts.filter(c => c.status === status).length;
 
                   return (
@@ -800,26 +797,26 @@ function ContactsWorkspaceContent() {
                     <thead>
                       <tr className="border-b border-card-border bg-transparent text-xs font-bold text-muted uppercase tracking-wider">
                         <th
-                          className="p-3 pl-6 cursor-pointer hover:text-white transition-colors select-none"
+                          className="p-3 pl-6 cursor-pointer hover:text-white transition-colors select-none whitespace-nowrap"
                           onClick={() => { if (sortField === 'company') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('company'); setSortDir('asc'); } }}
                         >
                           Company {sortField === 'company' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
                         </th>
                         <th
-                          className="p-3 cursor-pointer hover:text-white transition-colors select-none"
+                          className="p-3 cursor-pointer hover:text-white transition-colors select-none whitespace-nowrap"
                           onClick={() => { if (sortField === 'recruiter') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('recruiter'); setSortDir('asc'); } }}
                         >
                           Recruiter {sortField === 'recruiter' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
                         </th>
-                        <th className="p-3">Role</th>
-                        <th className="p-3">Email</th>
+                        <th className="p-3 whitespace-nowrap">Role</th>
+                        <th className="p-3 whitespace-nowrap">Email</th>
                         <th
-                          className="p-3 cursor-pointer hover:text-white transition-colors select-none"
+                          className="p-3 cursor-pointer hover:text-white transition-colors select-none whitespace-nowrap"
                           onClick={() => { if (sortField === 'date') setSortDir(d => d === 'asc' ? 'desc' : 'asc'); else { setSortField('date'); setSortDir('desc'); } }}
                         >
                           Status {sortField === 'date' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
                         </th>
-                        <th className="p-3 text-right pr-4">Actions</th>
+                        <th className="p-3 text-right pr-4 whitespace-nowrap">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-card-border/40 text-sm">
@@ -996,9 +993,9 @@ function ContactsWorkspaceContent() {
                   /* Empty email state */
                   <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-4 animate-fade-in">
                     <Sparkles className="w-10 h-10 text-purple-400 animate-pulse" />
-                    <h3 className="text-sm font-semibold text-white">Generate personalized email draft</h3>
-                    <p className="text-xs text-muted max-w-xs">
-                      No draft exists yet. Construct a customized cold email based on candidate resume hooks and job details context.
+                    <h3 className="text-base font-semibold text-stone-900 mt-2">Generate personalized email draft</h3>
+                    <p className="text-sm text-stone-500 max-w-xs mt-1">
+                      No draft found. Let AI write a personalized email for this role.
                     </p>
                     <button
                       onClick={generateEmailForSelected}
@@ -1010,10 +1007,15 @@ function ContactsWorkspaceContent() {
                   </div>
                 ) : generatingSingle ? (
                   /* Generating Loader */
-                  <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-3">
-                    <Loader2 className="w-8 h-8 animate-spin text-secondary" />
-                    <h3 className="text-xs font-semibold text-white">Constructing outreach pitch...</h3>
-                    <p className="text-[10px] text-muted">Personalizing content details using resume hooks...</p>
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-4 animate-fade-in">
+                    <div className="relative">
+                      <div className="absolute inset-0 bg-purple-200 rounded-full blur-xl animate-pulse opacity-50"></div>
+                      <Loader2 className="w-10 h-10 animate-spin text-purple-600 relative z-10" />
+                    </div>
+                    <div className="text-center">
+                      <h3 className="text-base font-semibold text-stone-900 mt-2">Constructing outreach pitch...</h3>
+                      <p className="text-sm text-stone-500">Personalizing content details using resume hooks...</p>
+                    </div>
                   </div>
                 ) : (
                   /* Composer Inputs with Tab Controllers */
@@ -1024,8 +1026,8 @@ function ContactsWorkspaceContent() {
                         type="button"
                         onClick={() => setComposerTab('edit')}
                         className={`flex-1 text-center py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${composerTab === 'edit'
-                            ? 'bg-white text-stone-900 shadow-xs border border-card-border'
-                            : 'text-stone-400 hover:text-stone-200'
+                          ? 'bg-white text-stone-900 shadow-xs border border-card-border'
+                          : 'text-stone-400 hover:text-stone-200'
                           }`}
                       >
                         Edit Draft
@@ -1034,8 +1036,8 @@ function ContactsWorkspaceContent() {
                         type="button"
                         onClick={() => setComposerTab('preview')}
                         className={`flex-1 text-center py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${composerTab === 'preview'
-                            ? 'bg-white text-stone-900 shadow-xs border border-card-border'
-                            : 'text-stone-400 hover:text-stone-200'
+                          ? 'bg-white text-stone-900 shadow-xs border border-card-border'
+                          : 'text-stone-400 hover:text-stone-200'
                           }`}
                       >
                         Preview Email

@@ -1,6 +1,6 @@
-# Developer Memory & Decision Logs - JobReach AI
+# Developer Memory & Decision Logs - OutReach AI
 
-This log serves as a persistent record of engineering decisions, bugs encountered, and architectural rationales during the development of JobReach AI.
+This log serves as a persistent record of engineering decisions, bugs encountered, and architectural rationales during the development of OutReach AI.
 
 ---
 
@@ -83,6 +83,16 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Updated `BulkActionContext` to accurately track completed batch increments (using `processedCount`) and added auto-recovery logic to the `GET /api/contacts` endpoint.
 - **Rationale**: If users interrupt a bulk process mid-flight, UI state and DB state can drift. Ensuring that stopped loops return exact processed counts ensures UI accuracy. For contacts where the background AI completion finished *after* a UI interrupt, the DB API automatically promotes them from `generating` to `generated` on next load to prevent state lock-in.
 
+### L. UI/UX Polish & Minor Fixes
+- **Status Badges & Filters**: Sorted the contacts table status filter chips alphabetically for faster scanning.
+- **Table Headers**: Applied `whitespace-nowrap` to table headers to prevent sort arrow icons from wrapping to a new line when column width compresses.
+- **Single Generation Latency**: Fixed the "Generate Draft" button for single contacts. Previously, it triggered a full list re-fetch. It now utilizes the updated contact returned by the POST request to instantly update both the local side panel state and the global list state.
+- **Destructive Modal Theme**: Replaced the harsh solid red background of the `ConfirmModal` delete button with a premium soft red outline (`bg-red-100 border-red-300 text-red-700`) that better matches the app's overall beige aesthetic.
+- **Upload Messages**: Changed the "duplicate skipped" upload message from an error type to a warning type. Also bound the file removal (X) button to automatically clear any displayed upload messages.
+- **Side Panel Text Legibility**: Corrected invisible white-on-white text in the email editor's empty and loading states. Adjusted text colors to `stone-900` and `stone-500`, increased their font size, and upgraded the loading spinner to a glowing purple design.
+- **MongoDB CastError Safety**: Added an interception guard in the image extraction pipeline to automatically `JSON.stringify` the `rawContext` if the LLM mistakenly returns a nested object structure instead of a raw text string, which previously crashed the MongoDB insert.
+- **Email Signature Formatting**: Updated the email draft generation prompt rule to stack profile links vertically using line breaks (`\n`) rather than separating them horizontally with pipes (`|`).
+
 ---
 
 ## 3. Future Development Notes & Reminders
@@ -100,7 +110,7 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 ---
 
 ## 4. Current Status: What's Done
-The current version of JobReach AI is fully built, compilation-tested, and documented:
+The current version of OutReach AI is fully built, compilation-tested, and documented:
 1. **Next.js Fullstack Bootstrap**: The application is structured inside the workspace root.
 2. **MongoDB Schemas**: Formulated cached connection singleton (`db.ts`) and schemas (`Contact.ts` and `Profile.ts`).
 3. **Outbound APIs**: Created backend routers for image parsing (`/api/extract-image`), text parsing (`/api/parse-text`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).

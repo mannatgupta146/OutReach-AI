@@ -1,6 +1,6 @@
-# System Architecture & Data Flows - JobReach AI
+# System Architecture & Data Flows - OutReach AI
 
-JobReach AI is structured as a single-workspace, full-stack Next.js application that integrates with a MongoDB database and external AI/SMTP service providers.
+OutReach AI is structured as a single-workspace, full-stack Next.js application that integrates with a MongoDB database and external AI/SMTP service providers.
 
 ---
 

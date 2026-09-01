@@ -71,7 +71,7 @@ WRITING RULES (follow exactly):
   
   Best regards,
   ${candidateName}
-  ${candidateLinks.filter(l => l.url).length > 0 ? `${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join(' | ')}` : ''}
+  ${candidateLinks.filter(l => l.url).length > 0 ? `${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n  ')}` : ''}
 
 Return ONLY valid JSON in this exact format:
 {

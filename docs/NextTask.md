@@ -1,6 +1,6 @@
-# Future Roadmap Specifications - JobReach AI
+# Future Roadmap Specifications - OutReach AI
 
-This document details the implementation strategies, API requirements, and schema designs for the remaining features of the next phase of JobReach AI product development.
+This document details the implementation strategies, API requirements, and schema designs for the remaining features of the next phase of OutReach AI product development.
 
 ---
 

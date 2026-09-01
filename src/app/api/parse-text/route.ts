@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
+import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
 
@@ -141,14 +142,20 @@ export async function POST(req: NextRequest) {
     }
 
     // BULK AI EXTRACTION OF NAMES AND COMPANIES
+    const profile = await Profile.findOne({});
+    const candidateBio = profile?.bio || 'Not available';
+
     const mistralKey = process.env.MISTRAL_API_KEY;
     const mistralModel = process.env.MISTRAL_MODEL || 'mistral-medium-latest';
 
     if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
       try {
         const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
-IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
+IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the text mentions MULTIPLE Target Job Roles, review the candidate's bio provided below and select the single Target Job Role that BEST MATCHES the candidate's experience. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
 If a name is missing, use "Hiring Team". If a company is missing, try to infer it from the email domain.
+
+CANDIDATE BIO FOR ROLE MATCHING:
+${candidateBio}
 Return ONLY valid JSON in this exact format:
 {
   "results": [
