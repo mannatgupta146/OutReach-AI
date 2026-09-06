@@ -4,6 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
+import { generateStructuredData } from '@/lib/ai';
 
 export async function POST(req: NextRequest) {
   try {
@@ -145,14 +146,10 @@ export async function POST(req: NextRequest) {
     const profile = await Profile.findOne({});
     const candidateBio = profile?.bio || 'Not available';
 
-    const mistralKey = process.env.MISTRAL_API_KEY;
-    const mistralModel = process.env.MISTRAL_MODEL || 'mistral-medium-latest';
-
-    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
-      try {
-        const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
+    try {
+      const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
 IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the text mentions MULTIPLE Target Job Roles, review the candidate's bio provided below and select the single Target Job Role that BEST MATCHES the candidate's experience. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
-If a name is missing, use "Hiring Team". If a company is missing, try to infer it from the email domain.
+If a name is missing, use "Hiring Team". If a company is missing, you MUST infer it from the email domain (e.g., john@acme.com -> "Acme").
 
 CANDIDATE BIO FOR ROLE MATCHING:
 ${candidateBio}
@@ -165,37 +162,19 @@ Return ONLY valid JSON in this exact format:
 
 DATA:
 ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawContext })), null, 2)}`;
-
-        const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${mistralKey}` },
-          body: JSON.stringify({
-            model: mistralModel,
-            messages: [{ role: 'user', content: prompt }],
-            response_format: { type: 'json_object' }
-          })
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          const textResponse = data.choices?.[0]?.message?.content;
-          if (textResponse) {
-            const parsed = JSON.parse(textResponse);
-            if (parsed.results && Array.isArray(parsed.results)) {
-              for (const aiResult of parsed.results) {
-                const target = extractionDataArray.find(d => d.email === aiResult.email);
-                if (target) {
-                  if (aiResult.name) target.name = aiResult.name;
-                  if (aiResult.company) target.company = aiResult.company;
-                  if (aiResult.role) target.role = aiResult.role;
-                }
-              }
-            }
+      const parsed = await generateStructuredData(prompt);
+      if (parsed.results && Array.isArray(parsed.results)) {
+        for (const aiResult of parsed.results) {
+          const target = extractionDataArray.find(d => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
+          if (target) {
+            if (aiResult.name) target.name = aiResult.name;
+            if (aiResult.company) target.company = aiResult.company;
+            if (aiResult.role) target.role = aiResult.role;
           }
         }
-      } catch (e) {
-        console.error('Mistral bulk extraction failed during parse-text upload.', e);
       }
+    } catch (e) {
+      console.error('AI bulk extraction failed during parse-text upload.', e);
     }
 
     const contactsCreatedOrUpdated = [];

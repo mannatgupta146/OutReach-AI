@@ -215,9 +215,27 @@ function DocsContent() {
                     <div className="text-emerald-400">SMTP_USER=<span className="text-stone-300">yourname@gmail.com</span></div>
                     <div className="text-emerald-400">SMTP_PASS=<span className="text-stone-300">abcd efgh ijkl mnop</span> # 16-character App Password</div>
                     <br />
-                    <div># AI Coprocessor Key</div>
+                    <div># AI API Keys</div>
                     <div className="text-emerald-400">MISTRAL_API_KEY=<span className="text-stone-300">your_mistral_api_key_here</span></div>
+                    <div className="text-emerald-400">MISTRAL_MODEL=<span className="text-stone-300">mistral-large-latest</span></div>
+                    <div className="mt-2 text-stone-500"># Optional Fallback (Gemini)</div>
+                    <div className="text-emerald-400">GEMINI_API_KEY=<span className="text-stone-300">your_gemini_api_key_here</span></div>
+                    <div className="text-emerald-400">GEMINI_MODEL=<span className="text-stone-300">gemini-3.6-flash</span></div>
                   </div>
+                  <ul className="space-y-2 mt-4 text-stone-600">
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>Get your <strong>Mistral API Key</strong> from <a href="https://console.mistral.ai/" target="_blank" className="text-indigo-600 hover:underline">Mistral AI</a>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>Get your <strong>Gemini API Key</strong> from <a href="https://aistudio.google.com/" target="_blank" className="text-indigo-600 hover:underline">Google AI Studio</a>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>You can provide either key, or both! The system will automatically try Mistral first, and if it fails (e.g. rate limit), it will seamlessly fallback to Gemini.</span>
+                    </li>
+                  </ul>
                 </div>
 
                 <div id="pipeline" className="bg-[#f5f2e5]/40 border border-[#e6e2d3] rounded-xl p-4.5 space-y-2 text-sm scroll-mt-20">

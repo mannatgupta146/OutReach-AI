@@ -3,6 +3,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
+import { generateStructuredData } from '@/lib/ai';
 
 export async function POST(req: NextRequest) {
   try {
@@ -84,39 +85,7 @@ Return ONLY valid JSON in this exact format:
 
     let aiResult: { name?: string; company?: string; role?: string; subject?: string; body?: string } = {};
 
-    const mistralKey = process.env.MISTRAL_API_KEY;
-    const mistralModel = process.env.MISTRAL_MODEL || 'mistral-medium-latest';
-
-    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
-      // Use Mistral API
-      const url = 'https://api.mistral.ai/v1/chat/completions';
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${mistralKey}`
-        },
-        body: JSON.stringify({
-          model: mistralModel,
-          messages: [{ role: 'user', content: prompt }],
-          response_format: { type: 'json_object' }
-        })
-      });
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Mistral API error: ${response.status} - ${errText}`);
-      }
-
-      const data = await response.json();
-      const textResponse = data.choices?.[0]?.message?.content;
-      if (!textResponse) {
-        throw new Error('Invalid response structure from Mistral API');
-      }
-      aiResult = JSON.parse(textResponse);
-    } else {
-      throw new Error('No valid Mistral API key configured in environment variables (MISTRAL_API_KEY)');
-    }
+    aiResult = await generateStructuredData(prompt);
 
     // Save generated details to contact
     if (aiResult.name) contact.name = aiResult.name;
