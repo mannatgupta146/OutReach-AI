@@ -60,6 +60,9 @@ export default function Dashboard() {
   const [entryMode, setEntryMode] = useState<'upload' | 'paste' | 'manual'>('upload');
   const [pasteText, setPasteText] = useState('');
   const [manualEmail, setManualEmail] = useState('');
+  const [manualName, setManualName] = useState('');
+  const [manualRole, setManualRole] = useState('');
+  const [manualCompany, setManualCompany] = useState('');
   const [manualJobDesc, setManualJobDesc] = useState('');
   const [manualLoading, setManualLoading] = useState(false);
   const [manualMessage, setManualMessage] = useState({ text: '', type: '' });
@@ -144,7 +147,7 @@ export default function Dashboard() {
       const payload =
         entryMode === 'paste'
           ? { text: pasteText }
-          : { manualEmail: manualEmail.trim(), jobDescription: manualJobDesc };
+          : { manualEmail: manualEmail.trim(), jobDescription: manualJobDesc, name: manualName, role: manualRole, company: manualCompany };
 
       const res = await fetch('/api/parse-text', {
         method: 'POST',
@@ -161,7 +164,13 @@ export default function Dashboard() {
         if (data.detectedEmails) setDetectedEmails(data.detectedEmails);
         if (data.count > 0) {
           if (entryMode === 'paste') setPasteText('');
-          else { setManualEmail(''); setManualJobDesc(''); }
+          else { 
+            setManualEmail(''); 
+            setManualName('');
+            setManualRole('');
+            setManualCompany('');
+            setManualJobDesc(''); 
+          }
           invalidateContacts();
           await loadContacts();
         }
@@ -471,13 +480,46 @@ export default function Dashboard() {
                       value={manualEmail}
                       onChange={(e) => setManualEmail(e.target.value)}
                       placeholder="recruiter@company.com"
-                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
                       required
                     />
-                  </div>
-                  <div>
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Name (Optional)</label>
+                        <input
+                          type="text"
+                          value={manualName}
+                          onChange={(e) => setManualName(e.target.value)}
+                          placeholder="John Doe"
+                          className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Company (Optional)</label>
+                        <input
+                          type="text"
+                          value={manualCompany}
+                          onChange={(e) => setManualCompany(e.target.value)}
+                          placeholder="Google, Acme Corp"
+                          className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                        />
+                      </div>
+                    </div>
+
                     <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                      Job Description / Context for AI
+                      Target Role (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={manualRole}
+                      onChange={(e) => setManualRole(e.target.value)}
+                      placeholder="e.g. Full Stack Developer"
+                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
+                    />
+
+                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                      Context / Notes for AI (Optional)
                     </label>
                     <textarea
                       value={manualJobDesc}

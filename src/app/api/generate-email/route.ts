@@ -27,8 +27,37 @@ export async function POST(req: NextRequest) {
     const candidateLinks: { label: string; url: string }[] = profile?.links || [];
 
     // Set contact status to generating
+    const isRegeneration = contact.status === 'generated';
     contact.status = 'generating';
     await contact.save();
+
+    let aiResult: { name?: string; company?: string; role?: string; subject?: string; body?: string } | null = null;
+    let aiFailed = false;
+
+    if (isRegeneration) {
+      // RATE LIMIT CHECK
+      if (profile && profile.aiRegenerateCount >= 2 && profile.lastAiRegenerateAt) {
+        const timeSinceLast = Date.now() - new Date(profile.lastAiRegenerateAt).getTime();
+        if (timeSinceLast < 5 * 60 * 1000) {
+          contact.status = 'generated'; // Revert status
+          await contact.save();
+          return NextResponse.json(
+            { error: 'Rate limit exceeded: You can only regenerate with AI 2 times every 5 minutes. Please wait.' },
+            { status: 429 }
+          );
+        } else {
+          // Reset rate limit after cooldown
+          profile.aiRegenerateCount = 0;
+        }
+      }
+
+      // Track AI generation
+      if (profile) {
+        profile.aiRegenerateCount = (profile.aiRegenerateCount || 0) + 1;
+        profile.lastAiRegenerateAt = new Date();
+        await profile.save();
+      }
+    }
 
     const prompt = `You are an expert cold email copywriter helping job seekers send outreach emails to recruiters and hiring managers.
 
@@ -80,12 +109,43 @@ Return ONLY valid JSON in this exact format:
   "company": "Company Name",
   "role": "Target Job Role (e.g. SDE, Frontend Engineer)",
   "subject": "Subject line for the cold email",
-  "body": "Full email body text only. No subject line here. Start with greeting like 'Hi [Name],' and end with the candidate name."
+  "body": "Full email body text only. (CRITICAL INSTRUCTION: You MUST escape all newlines in this string as \\n. NEVER use literal raw newlines inside the JSON string.)"
 }`;
 
-    let aiResult: { name?: string; company?: string; role?: string; subject?: string; body?: string } = {};
+    try {
+      aiResult = await generateStructuredData(prompt);
+    } catch (aiError) {
+      console.error('AI generation failed, falling back to template.', aiError);
+      aiFailed = true;
+    }
 
-    aiResult = await generateStructuredData(prompt);
+    if (!aiResult) {
+      // Template Fallback Strategy
+      const tplName = contact.name || '[Hiring Manager Name]';
+      const tplRole = contact.role || '[Job Title]';
+      const tplCompany = contact.company || '[Company Name]';
+      const signatureLinks = candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n');
+
+      aiResult = {
+        name: tplName,
+        company: tplCompany,
+        role: tplRole,
+        subject: `Application for ${tplRole} position - ${candidateName}`,
+        body: `Hi ${tplName},
+
+I came across the ${tplRole} opportunity at ${tplCompany} and would love to be considered for the role.
+
+I have [X years] of experience in [Key Skills] and believe my background aligns well with the position.
+
+I’ve attached my resume for your reference. I’d appreciate it if you could consider my profile for any relevant openings.
+
+Thank you for your time.
+
+Best regards,
+${candidateName}
+${signatureLinks}`
+      };
+    }
 
     // Save generated details to contact
     if (aiResult.name) contact.name = aiResult.name;
@@ -100,7 +160,7 @@ Return ONLY valid JSON in this exact format:
     // Update markdown status tracker
     await updateOutboundStatusMarkdown();
 
-    return NextResponse.json({ contact });
+    return NextResponse.json({ success: true, contact, fallbackUsed: aiFailed });
 
   } catch (error: any) {
     console.error('Error generating email:', error);

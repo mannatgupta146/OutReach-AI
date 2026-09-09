@@ -358,7 +358,11 @@ function ContactsWorkspaceContent() {
 
       const data = await res.json();
       if (res.ok && data.contact) {
-        setFeedbackMsg({ text: 'AI email draft generated successfully!', type: 'success' });
+        if (data.fallbackUsed) {
+          setFeedbackMsg({ text: 'AI servers unavailable. Generated a basic template instead, please edit manually.', type: 'error' });
+        } else {
+          setFeedbackMsg({ text: 'AI email draft generated successfully!', type: 'success' });
+        }
         
         // 1. Update side panel instantly
         setSelectedContact(data.contact);

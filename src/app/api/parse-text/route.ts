@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     await connectDB();
 
     const body = await req.json();
-    const { text, manualEmail, jobDescription } = body;
+    const { text, manualEmail, jobDescription, name, role, company } = body;
 
     // ── Route A: single manual email entry ──────────────────────────────────
     if (manualEmail) {
@@ -43,7 +43,14 @@ export async function POST(req: NextRequest) {
           skippedEmails.push(e);
           continue;
         }
-        const contact = await Contact.create({ email: e, rawContext, status: 'extracted' });
+        const contact = await Contact.create({ 
+          email: e, 
+          rawContext,
+          name: name?.trim() || '',
+          role: role?.trim() || '',
+          company: company?.trim() || '',
+          status: 'extracted' 
+        });
         createdContacts.push(contact);
       }
 

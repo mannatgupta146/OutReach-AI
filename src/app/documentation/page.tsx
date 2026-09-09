@@ -233,7 +233,7 @@ function DocsContent() {
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>You can provide either key, or both! The system will automatically try Mistral first, and if it fails (e.g. rate limit), it will seamlessly fallback to Gemini.</span>
+                      <span>You can provide either key, or both! The system will automatically try Mistral first, and if it fails (e.g. rate limit), it will seamlessly fallback to Gemini. Both APIs are strictly limited to a 30-second timeout and 1024 output tokens to prevent generation hangs.</span>
                     </li>
                   </ul>
                 </div>

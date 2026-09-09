@@ -90,11 +90,12 @@ flowchart TD
 1. The user clicks **Generate AI Email** for a contact.
 2. The server queries MongoDB for:
    - The candidate's `Profile` details (name, email, and bio).
-   - The `Contact` document (which contains the `rawContext` extracted from the PDF).
+   - The `Contact` document (which contains the `rawContext` extracted from the PDF, or explicitly provided `role` and `company` from manual entry).
 3. The server builds a structured system prompt that orders the LLM to extract company details and write a cold email referencing the candidate's achievements.
-4. The LLM (Mistral `mistral-medium-latest` / `mistral-large-latest`) parses the context, structures the output, and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
-5. The API route updates the contact in MongoDB and flags the status as `generated`.
-6. `syncContacts()` updates the Zustand store with the refreshed list to keep the dashboard stats current.
+4. The LLM (Mistral primary, Gemini fallback with strict 15s timeouts and strict schema enforcement) parses the context and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
+5. If the AI APIs fail or timeout, the system instantly catches the error and generates an explicit bracketed fallback template (`[Job Title]`, `[Company Name]`) to guarantee the user always receives a working draft.
+6. The API route updates the contact in MongoDB and flags the status as `generated`.
+7. `syncContacts()` updates the Zustand store with the refreshed list to keep the dashboard stats current.
 
 ### C. SMTP Dispatching Sequence
 1. The user triggers email dispatching for a `generated` contact.
@@ -146,3 +147,5 @@ flowchart TD
 - `resumeMimeType` (String): Defaults to `application/pdf`.
 - `hasResume` (Boolean): Convenience flag indicating whether a resume has been uploaded.
 - `links` (Array of `{label, url}`): Optional profile links (GitHub, LinkedIn, Portfolio, custom).
+- `aiRegenerateCount` (Number): Tracks AI generation rate limits.
+- `lastAiRegenerateAt` (Date): Timestamp for the AI rate limit cooling period (5 minutes).

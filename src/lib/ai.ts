@@ -17,7 +17,8 @@ export async function generateText(prompt: string, fallbackToGemini = true): Pro
         body: JSON.stringify({
           model: mistralModel,
           messages: [{ role: 'user', content: prompt }]
-        })
+        }),
+        signal: AbortSignal.timeout(10000)
       });
 
       if (!response.ok) {
@@ -44,8 +45,12 @@ export async function generateText(prompt: string, fallbackToGemini = true): Pro
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }]
-        })
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            maxOutputTokens: 1024
+          }
+        }),
+        signal: AbortSignal.timeout(10000)
       });
 
       if (!response.ok) {
@@ -62,6 +67,24 @@ export async function generateText(prompt: string, fallbackToGemini = true): Pro
   }
 
   throw lastError || new Error('No valid AI API keys configured (MISTRAL_API_KEY or GEMINI_API_KEY)');
+}
+
+function cleanAndParseJSON(content: string): any {
+  let cleaned = content.replace(/^\s*```(json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (e) {
+    // If it still fails, try to extract just the first JSON object using regex
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      try {
+        return JSON.parse(match[0]);
+      } catch (innerError) {
+        throw new Error(`JSON parse error: ${(innerError as Error).message}. Output was: ${content.substring(0, 150)}...`);
+      }
+    }
+    throw new Error(`Failed to extract JSON. Output was: ${content.substring(0, 150)}...`);
+  }
 }
 
 export async function generateStructuredData(prompt: string, fallbackToGemini = true): Promise<any> {
@@ -84,7 +107,8 @@ export async function generateStructuredData(prompt: string, fallbackToGemini = 
           model: mistralModel,
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' }
-        })
+        }),
+        signal: AbortSignal.timeout(10000)
       });
 
       if (!response.ok) {
@@ -94,7 +118,7 @@ export async function generateStructuredData(prompt: string, fallbackToGemini = 
 
       const data = await response.json();
       const content = data.choices?.[0]?.message?.content;
-      if (content) return JSON.parse(content);
+      if (content) return cleanAndParseJSON(content);
       return {};
     } catch (e: any) {
       console.error('Mistral structured generation failed:', e.message);
@@ -115,9 +139,10 @@ export async function generateStructuredData(prompt: string, fallbackToGemini = 
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
-            responseMimeType: "application/json"
+            maxOutputTokens: 2048
           }
-        })
+        }),
+        signal: AbortSignal.timeout(15000)
       });
 
       if (!response.ok) {
@@ -126,8 +151,9 @@ export async function generateStructuredData(prompt: string, fallbackToGemini = 
       }
 
       const data = await response.json();
-      const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (content) return JSON.parse(content);
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const content = parts.map((p: any) => p.text).join('');
+      if (content) return cleanAndParseJSON(content);
       return {};
     } catch (e: any) {
       console.error('Gemini structured generation failed:', e.message);
@@ -165,7 +191,8 @@ export async function extractFromImage(base64Image: string, mimeType: string, pr
             }
           ],
           response_format: { type: 'json_object' }
-        })
+        }),
+        signal: AbortSignal.timeout(45000)
       });
 
       if (!response.ok) {
@@ -175,7 +202,7 @@ export async function extractFromImage(base64Image: string, mimeType: string, pr
 
       const data = await response.json();
       const content = data.choices?.[0]?.message?.content;
-      if (content) return JSON.parse(content);
+      if (content) return cleanAndParseJSON(content);
       return {};
     } catch (e: any) {
       console.error('Mistral vision extraction failed:', e.message);
@@ -208,9 +235,10 @@ export async function extractFromImage(base64Image: string, mimeType: string, pr
             }
           ],
           generationConfig: {
-            responseMimeType: "application/json"
+            maxOutputTokens: 2048
           }
-        })
+        }),
+        signal: AbortSignal.timeout(45000)
       });
 
       if (!response.ok) {
@@ -219,8 +247,9 @@ export async function extractFromImage(base64Image: string, mimeType: string, pr
       }
 
       const data = await response.json();
-      const content = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (content) return JSON.parse(content);
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const content = parts.map((p: any) => p.text).join('');
+      if (content) return cleanAndParseJSON(content);
       return {};
     } catch (e: any) {
       console.error('Gemini vision extraction failed:', e.message);
