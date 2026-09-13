@@ -51,3 +51,4 @@ Additionally, detailed engineering files are maintained inside the [`docs/`](fil
 4. **[`Context.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Context.md) (Business & Outbound Best Practices)**: Contains guidelines on cold email lengths, personalization styles, data security/privacy configurations, and Gmail anti-spam sending strategies.
 5. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/JobReach%20AI/docs/Memory.md) (Developer logs & Decisions)**: Records architectural decisions (such as using SMTP App Passwords instead of OAuth 2.0 to reduce user friction) and notes on bugs resolved.
 
+
