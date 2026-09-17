@@ -14,7 +14,7 @@ OutReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 - **Tailwind CSS (v4.0)**: Modern CSS compiler with theme configurations embedded in CSS variables.
   - **Why?**: Rapid component building, fluid responsiveness, and native support for custom spacing and transitions.
 - **Lucide React**: Vector icon suite used throughout navigation, section headings, and action buttons.
-- **Custom Theme**: Premium beige and cream light-mode aesthetics with warm stone tones (`--background: #faf8f0`). Card containers use solid white backdrops with warm beige borders (`--card-border: #e6e2d3`) and a deep royal blue primary accent (`--primary: #2563eb`).
+- **Custom Theme**: Premium light-mode aesthetic with clean ivory tones (`--background: #FCFBF8`). Card containers use solid white backdrops with soft stone borders (`--card-border: #EAE6DB`) and a punchy royal blue primary accent (`--primary: #1D4ED8`).
 - **CSS Tooltip System**: Custom `group-hover` inline tooltip pattern implemented in `globals.css` — provides instant, styled hover tooltips on truncated table cells without relying on the unreliable native browser `title` attribute. Each truncated `<td>` wraps content in a `relative group` div whose sibling tooltip div appears on `group-hover:block`.
 
 ---

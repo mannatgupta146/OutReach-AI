@@ -1,0 +1,103 @@
+# JobReach AI - Design & UI/UX Guidelines
+
+This document outlines the core aesthetic, colors, UI components, and design philosophy driving the JobReach AI interface.
+
+## 1. Core Philosophy & Aesthetic
+JobReach AI employs a **Premium "Warm Paper" Minimalist** aesthetic. 
+Unlike standard SaaS applications that use stark white backgrounds (`#ffffff`) or generic slate grays, this application uses a meticulously curated palette of warm stone, beige, and royal blue to convey a sense of elegance, focus, and modern productivity.
+
+- **Warmth & Cleanliness**: Emulated through a highly polished, clean off-white ivory background (`#FCFBF8`) and sharp stone text colors.
+- **Vibrancy**: Emulated through deep, punchy royal blue (`#1D4ED8`) accents for primary actions.
+- **Glassmorphism**: Subtle drop shadows and pure white translucent card panels create a sense of depth without clutter.
+
+---
+
+## 2. Global Color Palette
+
+These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind's `@theme` directive.
+
+### Base Colors
+- **Background (`--background`)**: `#FCFBF8` - A premium, ultra-clean light ivory/paper background.
+- **Foreground (`--foreground`)**: `#1c1917` - Warm dark stone 900 for primary text readability.
+- **Muted Text (`--muted`)**: `#78716c` - Stone 500 for secondary text and subtitles.
+
+### Card & Surface Colors
+- **Card (`--card`)**: `#ffffff` - Solid white card panels that pop against the cream background.
+- **Card Border (`--card-border`)**: `#EAE6DB` - Lighter, softer stone-beige borders.
+- **Pill / Secondary Surface**: `#F4F0E6` - Cleaner, lighter beige used for toolbars, dropdowns, and individual segment pills.
+
+### Action Colors (Brand & Semantic)
+- **Primary / Accent (`--primary`)**: `#1D4ED8` - Deeper, punchier royal blue accent. Used for primary call-to-action buttons (e.g., "Send Batch", "Save").
+- **Gemini Accent**: `text-blue-600` - Used to indicate Gemini AI is active.
+- **Mistral Accent**: `#EA580C` - Perfect Sunset Orange used to indicate Mistral AI is active.
+- **Success (`--success`)**: `#15803d` - Green text with `#f0fdf4` background for success badges.
+- **Warning (`--warning`)**: `#b45309` - Amber/Orange for warnings and duplicates.
+- **Error (`--error`)**: `#b91c1c` - Red text with `#fef2f2` background for failures or destructive actions.
+
+---
+
+## 3. Typography & Spacing
+
+- **Font Family**: System UI stack (`system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto...`). This ensures maximum legibility and OS-native performance without loading external web fonts.
+- **Scaled Text**: Base text sizes are slightly scaled up for enhanced readability:
+  - `text-xs`: 13px (up from 12px)
+  - `text-sm`: 15px (up from 14px)
+- **Headers**: High contrast, extra-bold tracking tight (`font-extrabold tracking-tight text-stone-900`).
+- **Subtitles**: Muted, slightly smaller (`text-sm text-stone-500 mt-1.5`).
+
+---
+
+## 4. UI Components
+
+### Buttons
+1. **Primary Button (`.bg-primary`)**:
+   - Deep royal blue background (`#1D4ED8`), white text (`#ffffff`), flat design (no gradients).
+   - Hover state darkens to `#1E40AF`.
+   - Used for main actions: "Send Batch", "Generate Draft".
+2. **Secondary Button (`.bg-secondary`)**:
+   - White background (`#ffffff`), royal blue text (`#1D4ED8`), stone-beige border (`#EAE6DB`).
+   - Hover state warms to `#F4F0E6`.
+   - Used for non-primary actions like "Edit Draft" or "Preview".
+
+### Cards & Panels (`.glass-panel`)
+- Standardized container for metrics, editor panels, and table wrappers.
+- White background with a subtle border (`#EAE6DB`) and a dual-layered drop shadow (`0 1px 2px rgba(28, 25, 23, 0.04)`).
+- **Hover State**: Elevates slightly with a darker border (`#D9D5C9`) and a larger, softer shadow to encourage interaction.
+
+### Inputs (`.glass-input`)
+- Clean white background with stone borders.
+- On `:focus`, the outline is removed, and the border explicitly transitions to the royal blue `--primary` color.
+
+### Custom Segmented Toggles & Toolbars
+- Found in the Contacts top header (Delay, Batch, Engine).
+- **AI Toggles**: Nested in an inner-shadowed container (`bg-secondary/80`). The active item illuminates distinctly (Gemini becomes Blue, Mistral becomes Orange).
+- **Individual Setting Pills**: Delay and Batch settings are split into their own distinct, fully interactive `bg-card` pills. When hovered, the *entire pill* (icon, label, and selector) reacts seamlessly, transitioning the background to `#F8F7F4` and the border to `#D9D5C9`.
+
+### Custom Scrollbar
+- Minimalist 6px wide scrollbar.
+- Track matches the background (`#FCFBF8`).
+- Thumb is a rounded soft stone (`#EAE6DB`), darkening slightly on hover (`#D9D5C9`).
+
+### Tooltip System
+- Integrated via CSS `[data-tooltip]` attributes for zero-JS overhead.
+- Positioned absolutely above the element, fading and scaling in on hover.
+- Dark stone background (`#1c1917`) with pure white text (`#ffffff`).
+
+---
+
+## 5. Animations & Transitions
+
+Smooth micro-interactions are crucial for a premium feel.
+- **Fade In**: Base views utilize an `.animate-fade-in` utility.
+- **Scale / Slide In**: Side panels and modals slide in from the right with a smooth bezier curve (`.animate-scale-in`).
+- **Subtle Pulse**: Used for loading states or AI generation indicators (`.animate-pulse-subtle` - 3s ease-in-out).
+- **Universal Transitions**: Hover effects on buttons, cards, and borders use `transition-all 0.25s cubic-bezier(0.16, 1, 0.3, 1)`.
+
+---
+
+## 6. Layout Principles
+
+1. **Sidebar Navigation**: Fixed left side. Background matches the main application exactly (`bg-background`) to create a perfectly seamless, airy flow without looking like a disconnected color strip. The active tab mimics a physical white card.
+2. **Top Workspace Headers**: Flexbox row layouts with `flex-1 min-w-0` applied to the title containers to prevent squishing when toolbars (Bulk Actions, AI Toggles) grow wide on smaller screens.
+3. **Data Tables**: Striped rows, sticky headers with `whitespace-nowrap` to prevent icon breaking, and fixed columns for actions.
+4. **Modals**: Native custom React modals with backdrop blur (`backdrop-filter: blur(4px)`) over generic browser `alert()` prompts. Destructive actions (like Delete) use soft-red outlines instead of harsh solid red fills to maintain the warm aesthetic.

@@ -618,66 +618,47 @@ function ContactsWorkspaceContent() {
         </div>
 
         {/* Bulk controls toolbar */}
-        <div className="flex flex-row flex-wrap items-center gap-3 shrink-0">
+        <div className="flex flex-row flex-wrap items-center gap-3 shrink-0 w-full xl:w-auto">
           
-          {/* Primary AI Toggle */}
-          <div className="flex items-center bg-[#f5f2e5] border border-card-border p-1 rounded-xl shadow-2xs shrink-0 h-10">
-            <button
-              onClick={() => setPrimaryAI('gemini')}
-              className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
+          {/* Delay Selector Pill */}
+          <div className="flex items-center gap-2 bg-card hover:bg-[#F8F7F4] border border-card-border hover:border-[#D9D5C9] px-3.5 py-1.5 rounded-xl shadow-2xs shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
+            <Clock className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary transition-colors" />
+            <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Delay:</span>
+            <select
+              value={sendDelay}
+              onChange={(e) => setSendDelay(Number(e.target.value))}
+              disabled={bulkStatus.inProgress}
+              className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer ml-1"
             >
-              Gemini
-            </button>
-            <button
-              onClick={() => setPrimaryAI('mistral')}
-              className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
-            >
-              Mistral
-            </button>
+              <option value={2}>2s</option>
+              <option value={5}>5s</option>
+              <option value={10}>10s</option>
+              <option value={15}>15s</option>
+              <option value={30}>30s</option>
+            </select>
           </div>
 
-          <div className="flex items-center gap-3 bg-[#f5f2e5] border border-card-border px-3.5 py-2 rounded-xl shadow-2xs shrink-0 h-10">
-            {/* Delay Selector */}
-            <div className="flex items-center gap-1.5 h-full">
-              <Clock className="w-3.5 h-3.5 text-stone-500" />
-              <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Delay:</span>
-              <select
-                value={sendDelay}
-                onChange={(e) => setSendDelay(Number(e.target.value))}
-                disabled={bulkStatus.inProgress}
-                className="bg-white hover:bg-stone-50 border border-card-border rounded-lg text-xs font-semibold px-2 py-0.5 text-stone-900 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
-              >
-                <option value={2}>2s</option>
-                <option value={5}>5s</option>
-                <option value={10}>10s</option>
-                <option value={15}>15s</option>
-                <option value={30}>30s</option>
-              </select>
-            </div>
-
-            <div className="w-px h-4 bg-card-border" />
-
-            <div className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-stone-500" />
-              <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Batch:</span>
-              <select
-                value={batchSize}
-                onChange={(e) => setBatchSize(Number(e.target.value))}
-                disabled={bulkStatus.inProgress}
-                className="bg-white hover:bg-stone-50 border border-card-border rounded-lg text-xs font-semibold px-2 py-0.5 text-stone-900 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer transition-all"
-              >
-                <option value={5}>5 leads</option>
-                <option value={10}>10 leads</option>
-                <option value={20}>20 leads</option>
-                <option value={999}>All</option>
-              </select>
-            </div>
+          {/* Batch Selector Pill */}
+          <div className="flex items-center gap-2 bg-card hover:bg-[#F8F7F4] border border-card-border hover:border-[#D9D5C9] px-3.5 py-1.5 rounded-xl shadow-2xs shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
+            <Sparkles className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary transition-colors" />
+            <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Batch:</span>
+            <select
+              value={batchSize}
+              onChange={(e) => setBatchSize(Number(e.target.value))}
+              disabled={bulkStatus.inProgress}
+              className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer ml-1"
+            >
+              <option value={5}>5 leads</option>
+              <option value={10}>10 leads</option>
+              <option value={20}>20 leads</option>
+              <option value={999}>All</option>
+            </select>
           </div>
 
           {bulkStatus.inProgress ? (
             <button
               onClick={() => showConfirm('destructive', 'Stop Process', 'Are you sure you want to stop the current batch process? Any currently processing item will finish, but no new items will start.', 'Stop Process', stopBulkAction)}
-              className="px-4 py-2.5 rounded-xl bg-white hover:bg-red-50 border border-red-200 text-red-600 text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
+              className="px-4 py-2.5 rounded-xl bg-card hover:bg-red-50 border border-red-200 text-red-600 text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
             >
               <Square className="w-3.5 h-3.5 fill-red-600 text-red-600" />
               Stop Processing
@@ -702,6 +683,22 @@ function ContactsWorkspaceContent() {
               </button>
             </>
           )}
+
+          {/* Primary AI Toggle (Moved to the far right via ml-auto) */}
+          <div className="flex items-center bg-secondary/80 border border-card-border p-1 rounded-xl shadow-inner shrink-0 h-10 ml-auto">
+            <button
+              onClick={() => setPrimaryAI('gemini')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-card shadow-sm text-blue-600 ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
+            >
+              Gemini
+            </button>
+            <button
+              onClick={() => setPrimaryAI('mistral')}
+              className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-card shadow-sm text-[#EA580C] ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
+            >
+              Mistral
+            </button>
+          </div>
         </div>
       </div>
 

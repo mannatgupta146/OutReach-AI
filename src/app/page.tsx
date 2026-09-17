@@ -238,16 +238,16 @@ export default function Dashboard() {
         </div>
 
         {/* Primary AI Toggle */}
-        <div className="flex items-center bg-[#f5f2e5] border border-card-border p-1 rounded-xl shadow-2xs shrink-0 h-10">
+        <div className="flex items-center bg-secondary/80 border border-card-border p-1 rounded-xl shadow-inner shrink-0 h-10">
           <button
             onClick={() => setPrimaryAI('gemini')}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-card shadow-sm text-blue-600 ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
           >
             Gemini
           </button>
           <button
             onClick={() => setPrimaryAI('mistral')}
-            className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-card shadow-sm text-[#EA580C] ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
           >
             Mistral
           </button>

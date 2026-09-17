@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --background: #faf8f0; /* Premium yellowish white paper background */
+  --background: #FCFBF8; /* Slightly lighter, cleaner premium paper */
   --foreground: #1c1917; /* Warm dark stone 900 text */
   --card: #ffffff; /* Solid white card panels */
-  --card-border: #e6e2d3; /* Warm stone-beige border */
-  --card-hover: #faf9f6;
-  
-  --primary: #2563eb; /* Deep royal blue accent */
-  --secondary: #f3eedd; /* Warm light beige secondary */
-  --accent: #2563eb;
-  
+  --card-border: #EAE6DB; /* Lighter, softer stone border */
+  --card-hover: #F8F7F4;
+
+  --primary: #1D4ED8; /* Slightly darker, deeper royal blue */
+  --secondary: #F4F0E6; /* Cleaner, lighter beige secondary */
+  --accent: #1E40AF; /* Even darker blue for hovers */
+
   --success: #15803d;
   --warning: #b45309;
   --error: #b91c1c;
-  --muted: #78716c; /* Muted stone 500 */
+  --muted: #78716c;
+  /* Muted stone 500 */
   --muted-dark: #a8a29e;
 }
 
@@ -30,10 +31,12 @@
   --color-error: var(--error);
   --color-warning: var(--warning);
   --color-muted: var(--muted);
-  
+
   /* Slightly scale up text sizes for enhanced readability */
-  --text-xs: 0.8125rem; /* 13px (was 12px) */
-  --text-sm: 0.9375rem; /* 15px (was 14px) */
+  --text-xs: 0.8125rem;
+  /* 13px (was 12px) */
+  --text-sm: 0.9375rem;
+  /* 15px (was 14px) */
 }
 
 body {
@@ -45,28 +48,28 @@ body {
 
 /* Primary Button (Royal Blue Button with White Text) */
 .bg-primary {
-  background-color: #2563eb !important;
+  background-color: #1D4ED8 !important;
   color: #faf8f0 !important;
-  border: 1px solid #2563eb !important;
+  border: 1px solid #1D4ED8 !important;
   font-weight: 500 !important;
 }
 
 .bg-primary:hover {
-  background-color: #1d4ed8 !important;
-  border-color: #1d4ed8 !important;
+  background-color: #1E40AF !important;
+  border-color: #1E40AF !important;
 }
 
 /* Gradient buttons desaturated to flat royal blue */
 .from-primary.to-accent {
   background-image: none !important;
-  background-color: #2563eb !important;
+  background-color: #1D4ED8 !important;
   color: #faf8f0 !important;
-  border: 1px solid #2563eb !important;
+  border: 1px solid #1D4ED8 !important;
 }
 
 .from-primary.to-accent:hover {
-  background-color: #1d4ed8 !important;
-  border-color: #1d4ed8 !important;
+  background-color: #1E40AF !important;
+  border-color: #1E40AF !important;
 }
 
 /* Secondary Button (Bordered Light Cream/Stone Button) */
@@ -84,7 +87,8 @@ body {
 /* Global Light-mode Overrides for hardcoded Tailwind classes */
 
 .text-white {
-  color: #1c1917 !important; /* Stone 900 text */
+  color: #1c1917 !important;
+  /* Stone 900 text */
 }
 
 /* Keep white text desaturated inside dark blue buttons */
@@ -105,8 +109,11 @@ a.bg-primary,
 }
 
 /* desaturate gray text for readability on cream backgrounds */
-.text-slate-300, .text-slate-400, .text-muted {
-  color: #78716c !important; /* Muted stone 500 */
+.text-slate-300,
+.text-slate-400,
+.text-muted {
+  color: #78716c !important;
+  /* Muted stone 500 */
 }
 
 .text-slate-500 {
@@ -114,8 +121,12 @@ a.bg-primary,
 }
 
 /* Background panel normalizations mapping to cream paper */
-.bg-black\/10, .bg-black\/20, .bg-black\/30, .bg-black\/40 {
-  background-color: #f5f2e5 !important; /* Warm beige */
+.bg-black\/10,
+.bg-black\/20,
+.bg-black\/30,
+.bg-black\/40 {
+  background-color: #f5f2e5 !important;
+  /* Warm beige */
 }
 
 .bg-card\/25 {
@@ -146,14 +157,14 @@ a.bg-primary,
   border: 1px solid var(--card-border);
   border-radius: 12px;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 
-    0 1px 2px rgba(28, 25, 23, 0.04), 
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.04),
     0 4px 12px -2px rgba(28, 25, 23, 0.05);
 }
 
 .glass-panel:hover {
   border-color: #d1d5db;
-  box-shadow: 
+  box-shadow:
     0 4px 6px -1px rgba(28, 25, 23, 0.05),
     0 10px 24px -4px rgba(28, 25, 23, 0.08);
 }
@@ -177,17 +188,22 @@ a.bg-primary,
   color: #166534 !important;
   border-color: #bbf7d0 !important;
 }
+
 .bg-error\/10 {
   background-color: #fef2f2 !important;
   color: #991b1b !important;
   border-color: #fecaca !important;
 }
+
 .bg-blue-500\/10 {
   background-color: #f0f9ff !important;
   color: #075985 !important;
   border-color: #bae6fd !important;
 }
-.bg-purple-500\/10, .bg-violet-500\/10, .bg-cyan-500\/10 {
+
+.bg-purple-500\/10,
+.bg-violet-500\/10,
+.bg-cyan-500\/10 {
   background-color: #eff6ff !important;
   color: #1d4ed8 !important;
   border-color: #bfdbfe !important;
@@ -200,22 +216,29 @@ a.bg-primary,
 }
 
 ::-webkit-scrollbar-track {
-  background: #faf8f0;
+  background: #FCFBF8;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #e6e2d3;
+  background: #EAE6DB;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #c7c1b1;
+  background: #D9D5C9;
 }
 
 /* Animations */
 @keyframes pulse-subtle {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.85; }
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.85;
+  }
 }
 
 .animate-pulse-subtle {
@@ -227,6 +250,7 @@ a.bg-primary,
     opacity: 0;
     transform: translateX(40px) scale(0.99);
   }
+
   to {
     opacity: 1;
     transform: translateX(0) scale(1);
@@ -245,9 +269,12 @@ a.bg-primary,
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
 .no-scrollbar {
-  -ms-overflow-style: none;  /* IE and Edge */
-  scrollbar-width: none;  /* Firefox */
+  -ms-overflow-style: none;
+  /* IE and Edge */
+  scrollbar-width: none;
+  /* Firefox */
 }
 
 /* ─── CSS Tooltip System ─────────────────────────────────────────────────── */
@@ -275,7 +302,7 @@ a.bg-primary,
   opacity: 0;
   transition: opacity 0.15s ease, transform 0.15s ease;
   z-index: 9999;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
   max-width: 280px;
   overflow: hidden;
   text-overflow: ellipsis;
