@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
+import { useAppStore } from '@/store/appStore';
 
 export interface Contact {
   _id: string;
@@ -75,7 +76,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
         await fetch('/api/generate-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contactId: item._id })
+          body: JSON.stringify({ contactId: item._id, primaryAI: useAppStore.getState().primaryAI })
         });
       } catch (err) {
         console.error(`Failed to generate email for ${item.email}`, err);

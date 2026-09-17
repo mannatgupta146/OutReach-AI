@@ -87,7 +87,12 @@ function cleanAndParseJSON(content: string): any {
   }
 }
 
-export async function generateStructuredData(prompt: string, fallbackToGemini = true): Promise<any> {
+export async function generateStructuredData(
+  prompt: string, 
+  fallbackToGemini = true, 
+  schema?: any, 
+  primaryAI: 'gemini' | 'mistral' = 'gemini'
+): Promise<any> {
   const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
@@ -95,7 +100,46 @@ export async function generateStructuredData(prompt: string, fallbackToGemini = 
 
   let lastError: Error | null = null;
 
-  if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
+  const runGemini = async () => {
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: schema ? {
+            responseMimeType: "application/json",
+            responseSchema: schema,
+            maxOutputTokens: 8192
+          } : { maxOutputTokens: 8192 }
+        }),
+        signal: AbortSignal.timeout(45000)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Gemini API Error: ${response.status} ${errText}`);
+      }
+
+      const data = await response.json();
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      const content = parts.map((p: any) => p.text).join('');
+      
+      const finishReason = data.candidates?.[0]?.finishReason;
+      if (finishReason && finishReason !== 'STOP') {
+        console.warn(`WARNING: Gemini API terminated early with finishReason: ${finishReason}. String length: ${content.length}`);
+      }
+      
+      if (content) return cleanAndParseJSON(content);
+      return {};
+    } catch (e: any) {
+      console.error('Gemini structured generation failed:', e.message);
+      lastError = e;
+      throw e;
+    }
+  };
+
+  const runMistral = async () => {
     try {
       const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
         method: 'POST',
@@ -123,41 +167,23 @@ export async function generateStructuredData(prompt: string, fallbackToGemini = 
     } catch (e: any) {
       console.error('Mistral structured generation failed:', e.message);
       lastError = e;
-      if (!fallbackToGemini || (!geminiKey || geminiKey === 'your_gemini_api_key_here')) {
-        throw e;
-      }
-    }
-  }
-
-  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            maxOutputTokens: 2048
-          }
-        }),
-        signal: AbortSignal.timeout(15000)
-      });
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Gemini API Error: ${response.status} ${errText}`);
-      }
-
-      const data = await response.json();
-      const parts = data.candidates?.[0]?.content?.parts || [];
-      const content = parts.map((p: any) => p.text).join('');
-      if (content) return cleanAndParseJSON(content);
-      return {};
-    } catch (e: any) {
-      console.error('Gemini structured generation failed:', e.message);
       throw e;
+    }
+  };
+
+  if (primaryAI === 'gemini') {
+    if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
+      try { return await runGemini(); } catch (e) { /* ignore to fallback */ }
+    }
+    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
+      try { return await runMistral(); } catch (e) { /* ignore to fallback */ }
+    }
+  } else {
+    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
+      try { return await runMistral(); } catch (e) { /* ignore to fallback */ }
+    }
+    if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
+      try { return await runGemini(); } catch (e) { /* ignore to fallback */ }
     }
   }
 

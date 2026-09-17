@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   try {
     await connectDB();
     const body = await req.json();
-    const { contactId } = body;
+    const { contactId, primaryAI = 'gemini' } = body;
 
     if (!contactId) {
       return NextResponse.json({ error: 'Contact ID is required' }, { status: 400 });
@@ -79,7 +79,8 @@ ${contact.rawContext || 'No specific context provided.'}
 
 YOUR TASKS:
 1. Review the Lead Name, Company, and Target Job Role. If any of these are missing ('Not provided'), attempt to extract them from the Context Block.
-   - CRITICAL REQUIREMENT FOR MULTIPLE RECIPIENTS: If there are multiple distinct emails present in "Target Email(s)" (more than 1 email address), do NOT use specific recruiter names in the greeting. Instead, address them generically as "Hiring Team" or "Hiring Manager" (e.g. "Dear Hiring Team," or "Hi Hiring Team,").
+   - CRITICAL REQUIREMENT FOR MULTIPLE RECIPIENTS: If there are multiple distinct emails present in "Target Email(s)" (more than 1 email address), do NOT use specific recruiter names in the greeting. Instead, address them generically as "Hiring Team" or "Hiring Manager".
+   - CRITICAL COMPANY RULE: If the Company is 'Not provided' and cannot be found in the Context Block, DO NOT guess the company name from generic email domains (e.g., do not say 'at Gmail', 'at Yahoo', or 'at Hotmail'). If the true company is unknown, omit the company name entirely from the email (e.g., say "I am writing to express my interest in the [Target Role] position" instead of "at [Company]").
 2. If names are missing for a single recipient, also use "Hiring Team" or "Hiring Manager".
 3. Write a compelling, concise cold outreach email (120-160 words max) with these strict rules:
 
@@ -112,8 +113,20 @@ Return ONLY valid JSON in this exact format:
   "body": "Full email body text only. (CRITICAL INSTRUCTION: You MUST escape all newlines in this string as \\n. NEVER use literal raw newlines inside the JSON string.)"
 }`;
 
+    const emailSchema = {
+      type: "OBJECT",
+      properties: {
+        name: { type: "STRING", description: "Recruiter Name (or Hiring Team)" },
+        company: { type: "STRING", description: "Company Name" },
+        role: { type: "STRING", description: "Target Job Role" },
+        subject: { type: "STRING", description: "Subject line for the cold email" },
+        body: { type: "STRING", description: "Full email body text only" }
+      },
+      required: ["name", "company", "role", "subject", "body"]
+    };
+
     try {
-      aiResult = await generateStructuredData(prompt);
+      aiResult = await generateStructuredData(prompt, true, emailSchema, primaryAI);
     } catch (aiError) {
       console.error('AI generation failed, falling back to template.', aiError);
       aiFailed = true;

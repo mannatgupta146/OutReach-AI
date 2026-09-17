@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -38,6 +39,8 @@ interface AppState {
   contactsLoaded: boolean;
 
   // Setters (for after mutations)
+  primaryAI: 'gemini' | 'mistral';
+  setPrimaryAI: (ai: 'gemini' | 'mistral') => void;
   setProfile: (profile: Profile) => void;
   setContacts: (contacts: Contact[]) => void;
   invalidateContacts: () => void;
@@ -53,58 +56,68 @@ const PRESETS = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetC
 
 // ─── Store ───────────────────────────────────────────────────────────────────
 
-export const useAppStore = create<AppState>((set, get) => ({
-  // ── Initial state ──────────────────────────────────────────────────────────
-  profile: null,
-  profileLoaded: false,
-  contacts: [],
-  contactsLoaded: false,
+export const useAppStore = create<AppState>()(
+  persist(
+    (set, get) => ({
+      // ── Initial state ──────────────────────────────────────────────────────────
+      profile: null,
+      profileLoaded: false,
+      contacts: [],
+      contactsLoaded: false,
+      primaryAI: 'gemini',
 
-  // ── Setters ────────────────────────────────────────────────────────────────
-  setProfile: (profile) => set({ profile, profileLoaded: true }),
-  setContacts: (contacts) => set({ contacts, contactsLoaded: true }),
+      // ── Setters ────────────────────────────────────────────────────────────────
+      setPrimaryAI: (ai) => set({ primaryAI: ai }),
+      setProfile: (profile) => set({ profile, profileLoaded: true }),
+      setContacts: (contacts) => set({ contacts, contactsLoaded: true }),
 
-  // Force next access to re-fetch (call after write mutations)
-  invalidateContacts: () => set({ contactsLoaded: false }),
-  invalidateProfile: () => set({ profileLoaded: false }),
+      // Force next access to re-fetch (call after write mutations)
+      invalidateContacts: () => set({ contactsLoaded: false }),
+      invalidateProfile: () => set({ profileLoaded: false }),
 
-  // ── Loaders ────────────────────────────────────────────────────────────────
-  loadProfile: async () => {
-    if (get().profileLoaded) return; // Cache hit – skip DB call
-    try {
-      const res = await fetch('/api/settings');
-      if (res.ok) {
-        const data = await res.json();
-        set({
-          profile: {
-            name: data.name || '',
-            email: data.email || '',
-            bio: data.bio || '',
-            resumeName: data.resumeName || '',
-            hasResume: data.hasResume || false,
-            links: (data.links || []).map((l: any) => ({
-              ...l,
-              preset: PRESETS.includes(l.label),
-            })),
-          },
-          profileLoaded: true,
-        });
-      }
-    } catch (err) {
-      console.error('[Store] Failed to load profile:', err);
+      // ── Loaders ────────────────────────────────────────────────────────────────
+      loadProfile: async () => {
+        if (get().profileLoaded) return; // Cache hit – skip DB call
+        try {
+          const res = await fetch('/api/settings');
+          if (res.ok) {
+            const data = await res.json();
+            set({
+              profile: {
+                name: data.name || '',
+                email: data.email || '',
+                bio: data.bio || '',
+                resumeName: data.resumeName || '',
+                hasResume: data.hasResume || false,
+                links: (data.links || []).map((l: any) => ({
+                  ...l,
+                  preset: PRESETS.includes(l.label),
+                })),
+              },
+              profileLoaded: true,
+            });
+          }
+        } catch (err) {
+          console.error('[Store] Failed to load profile:', err);
+        }
+      },
+
+      loadContacts: async () => {
+        if (get().contactsLoaded) return; // Cache hit – skip DB call
+        try {
+          const res = await fetch('/api/contacts');
+          if (res.ok) {
+            const data = await res.json();
+            set({ contacts: data.contacts || [], contactsLoaded: true });
+          }
+        } catch (err) {
+          console.error('[Store] Failed to load contacts:', err);
+        }
+      },
+    }),
+    {
+      name: 'jobreach-ai-storage',
+      partialize: (state) => ({ primaryAI: state.primaryAI }), // Only persist primaryAI
     }
-  },
-
-  loadContacts: async () => {
-    if (get().contactsLoaded) return; // Cache hit – skip DB call
-    try {
-      const res = await fetch('/api/contacts');
-      if (res.ok) {
-        const data = await res.json();
-        set({ contacts: data.contacts || [], contactsLoaded: true });
-      }
-    } catch (err) {
-      console.error('[Store] Failed to load contacts:', err);
-    }
-  },
-}));
+  )
+);

@@ -46,7 +46,7 @@ interface Contact {
 
 function ContactsWorkspaceContent() {
   const { bulkStatus, bulkGenerateEmails, bulkSendEmails, stopBulkAction } = useBulkAction();
-  const { contacts: storeContacts, contactsLoaded, profile: storeProfile, loadContacts, loadProfile, setContacts: setStoreContacts } = useAppStore();
+  const { contacts: storeContacts, contactsLoaded, profile: storeProfile, loadContacts, loadProfile, setContacts: setStoreContacts, primaryAI, setPrimaryAI } = useAppStore();
 
   // Ref states for GSAP
   const leftPanelRef = useRef<HTMLDivElement>(null);
@@ -353,7 +353,7 @@ function ContactsWorkspaceContent() {
       const res = await fetch('/api/generate-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contactId: selectedContact._id })
+        body: JSON.stringify({ contactId: selectedContact._id, primaryAI })
       });
 
       const data = await res.json();
@@ -607,10 +607,10 @@ function ContactsWorkspaceContent() {
   return (
     <div className="space-y-6 animate-fade-in h-[calc(100vh-80px)] flex flex-col">
       {/* Title Header with Bulk Operations */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 shrink-0 pb-4 border-b border-card-border/50">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
-            Outreach Workspace &amp; Leads
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 shrink-0 pb-4 border-b border-card-border/50">
+        <div className="flex-1 min-w-0 pr-4">
+          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 truncate">
+            Outreach Workspace & Leads
           </h1>
           <p className="text-sm text-stone-500 mt-1.5">
             Review personalized email pitches, edit recruiter leads details, and run bulk outreach operations.
@@ -619,8 +619,26 @@ function ContactsWorkspaceContent() {
 
         {/* Bulk controls toolbar */}
         <div className="flex flex-row flex-wrap items-center gap-3 shrink-0">
-          <div className="flex items-center gap-3 bg-[#f5f2e5] border border-card-border px-3.5 py-2 rounded-xl shadow-2xs shrink-0">
-            <div className="flex items-center gap-1.5">
+          
+          {/* Primary AI Toggle */}
+          <div className="flex items-center bg-[#f5f2e5] border border-card-border p-1 rounded-xl shadow-2xs shrink-0 h-10">
+            <button
+              onClick={() => setPrimaryAI('gemini')}
+              className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
+            >
+              Gemini
+            </button>
+            <button
+              onClick={() => setPrimaryAI('mistral')}
+              className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
+            >
+              Mistral
+            </button>
+          </div>
+
+          <div className="flex items-center gap-3 bg-[#f5f2e5] border border-card-border px-3.5 py-2 rounded-xl shadow-2xs shrink-0 h-10">
+            {/* Delay Selector */}
+            <div className="flex items-center gap-1.5 h-full">
               <Clock className="w-3.5 h-3.5 text-stone-500" />
               <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Delay:</span>
               <select
@@ -724,7 +742,8 @@ function ContactsWorkspaceContent() {
             </div>
 
             {/* Right: Actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-3 shrink-0">
+
               {contacts.length > 0 && (
                 <button
                   onClick={handleClearAll}

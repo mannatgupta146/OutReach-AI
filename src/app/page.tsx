@@ -25,7 +25,7 @@ import { useAppStore } from '@/store/appStore';
 
 
 export default function Dashboard() {
-  const { contacts, contactsLoaded, profile: storeProfile, loadProfile, loadContacts, setProfile: setStoreProfile, invalidateContacts } = useAppStore();
+  const { contacts, contactsLoaded, profile: storeProfile, loadProfile, loadContacts, setProfile: setStoreProfile, invalidateContacts, primaryAI, setPrimaryAI } = useAppStore();
 
   // Derive stats from cached contacts
   const stats = {
@@ -227,13 +227,31 @@ export default function Dashboard() {
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Header section */}
-      <div className="space-y-1.5 pb-4 border-b border-card-border/50">
-        <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
-          Dashboard
-        </h1>
-        <p className="text-sm text-stone-500 mt-1.5">
-          Automate your job application process. Upload email lists, generate cold emails with AI, and track status.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-card-border/50">
+        <div className="flex-1 min-w-0 pr-4 space-y-1.5">
+          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 truncate">
+            Dashboard
+          </h1>
+          <p className="text-sm text-stone-500 mt-1.5">
+            Automate your job application process. Upload email lists, generate cold emails with AI, and track status.
+          </p>
+        </div>
+
+        {/* Primary AI Toggle */}
+        <div className="flex items-center bg-[#f5f2e5] border border-card-border p-1 rounded-xl shadow-2xs shrink-0 h-10">
+          <button
+            onClick={() => setPrimaryAI('gemini')}
+            className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
+          >
+            Gemini
+          </button>
+          <button
+            onClick={() => setPrimaryAI('mistral')}
+            className={`px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-white shadow-sm text-primary border border-stone-200' : 'text-stone-500 hover:text-stone-700'}`}
+          >
+            Mistral
+          </button>
+        </div>
       </div>
 
       {/* Metrics Grid */}
