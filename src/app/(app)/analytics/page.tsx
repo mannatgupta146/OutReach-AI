@@ -184,6 +184,10 @@ export default function AnalyticsDashboard() {
     if (!rawRole) return 'Unknown';
     const r = rawRole.trim();
     const lower = r.toLowerCase();
+    // Interns/trainees go to Others regardless of tech stack (check first)
+    if (lower.includes('intern') || lower.includes('trainee') || lower.includes('graduate')) {
+      return r;
+    }
     if (/\bhr\b/.test(lower) || lower.includes('human resource') || lower.includes('talent') || lower.includes('recruit') || lower.includes('people') || lower.includes('hiring') || lower.includes('staffing') || lower.includes('employee benefits')) {
       return 'Human Resources & Recruiting';
     }
@@ -208,11 +212,22 @@ export default function AnalyticsDashboard() {
     if (/\bqa\b/.test(lower) || lower.includes('test') || lower.includes('quality') || /\bsdet\b/.test(lower)) {
       return 'Quality Assurance & Testing';
     }
-    if (lower.includes('software engineer') || lower.includes('software developer') || lower.includes('software development') || /\bsde\b/.test(lower) || /\bswe\b/.test(lower) || lower.includes('sde1') || lower.includes('sde2') || lower.includes('swe1') || lower.includes('swe2') || lower.includes('founding engineer') || lower.includes('engineer') || lower.includes('developer')) {
-      return 'Software Engineering';
+    if (lower.includes('devops') || lower.includes('dev ops') || lower.includes('cloud') || lower.includes('infrastructure') || lower.includes('devsecops') || lower.includes('site reliability') || lower.includes('microservice') || /\bsre\b/.test(lower)) {
+      return 'DevOps & Cloud';
     }
-    if (lower.includes('intern') || lower.includes('trainee') || lower.includes('graduate')) {
-      return 'Interns & Trainees';
+    // Explicitly keep these in Others — do NOT promote to Software Engineering
+    const keepInOthers = [
+      'java', 'shopify', 'risk', 'senior member', 'wordpress', 'php',
+      'angular', 'vue', 'flutter', 'kotlin', 'swift', 'android', 'ios',
+      'embedded', 'firmware', 'erp', 'sap', 'oracle', 'salesforce',
+      'founding', 'technical support', 'graduate engineer', 'engineering graduate',
+      'support engineer'
+    ];
+    if (keepInOthers.some(kw => lower.includes(kw))) {
+      return r; // return raw — will be grouped into "Others" by the top-N cap
+    }
+    if (lower.includes('software engineer') || lower.includes('software developer') || lower.includes('software development') || /\bsde\b/.test(lower) || /\bswe\b/.test(lower) || lower.includes('sde1') || lower.includes('sde2') || lower.includes('swe1') || lower.includes('swe2') || lower.includes('engineer') || lower.includes('developer')) {
+      return 'Software Engineering';
     }
     return r;
   };
