@@ -22,10 +22,16 @@ import {
   FileText,
   Clock,
   Play,
-  Square
+  Square,
+  Check,
+  List,
+  Layers,
+  Download
 } from 'lucide-react';
 import { useBulkAction } from '@/context/BulkActionContext';
 import { useAppStore } from '@/store/appStore';
+import AISelector from '@/components/AISelector';
+import CustomSelect from '@/components/CustomSelect';
 import ConfirmModal, { ModalIntent } from '@/components/ConfirmModal';
 import { gsap } from 'gsap';
 
@@ -41,7 +47,9 @@ interface Contact {
   body?: string;
   sentAt?: string;
   error?: string;
+  sendAttempts?: number;
   createdAt: string;
+  updatedAt: string;
 }
 
 function ContactsWorkspaceContent() {
@@ -81,8 +89,16 @@ function ContactsWorkspaceContent() {
   // Table Search, Filter, Sort States
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [sortField, setSortField] = useState<'company' | 'recruiter' | 'date'>('company');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+  const [sortField, setSortField] = useState<'company' | 'recruiter' | 'date'>('date');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+
+  // Advanced Filters State
+  const [isAdvancedFiltersOpen, setIsAdvancedFiltersOpen] = useState(false);
+  const [filterStartDate, setFilterStartDate] = useState('');
+  const [filterEndDate, setFilterEndDate] = useState('');
+  const [filterRoles, setFilterRoles] = useState<string[]>([]);
+  const [roleSearchQuery, setRoleSearchQuery] = useState('');
+  const [filterSendAttempts, setFilterSendAttempts] = useState<string>('all'); // 'all', '0', '1-3', '4+'
 
   // Active Selected Contact for split-screen email editor
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
@@ -136,7 +152,7 @@ function ContactsWorkspaceContent() {
         onComplete: () => {
           gsap.set(rightPanelRef.current, { display: "none" });
           setSelectedContact(null);
-          setComposerTab('edit');
+
         }
       });
       gsap.to(leftPanelRef.current, {
@@ -146,7 +162,7 @@ function ContactsWorkspaceContent() {
       });
     } else {
       setSelectedContact(null);
-      setComposerTab('edit');
+
     }
   };
 
@@ -156,7 +172,7 @@ function ContactsWorkspaceContent() {
   const [savingSingle, setSavingSingle] = useState(false);
   const [emailFields, setEmailFields] = useState({ subject: '', body: '' });
   const [feedbackMsg, setFeedbackMsg] = useState({ text: '', type: '' });
-  const [composerTab, setComposerTab] = useState<'edit' | 'preview'>('edit');
+
 
   // Bulk operation limits
   const [batchSize, setBatchSize] = useState<number>(10);
@@ -218,7 +234,7 @@ function ContactsWorkspaceContent() {
       body: contact.body || ''
     });
     setFeedbackMsg({ text: '', type: '' });
-    setComposerTab('edit');
+
   };
 
   // Add contact manually
@@ -363,7 +379,7 @@ function ContactsWorkspaceContent() {
         } else {
           setFeedbackMsg({ text: 'AI email draft generated successfully!', type: 'success' });
         }
-        
+
         // 1. Update side panel instantly
         setSelectedContact(data.contact);
         setEmailFields({
@@ -374,7 +390,7 @@ function ContactsWorkspaceContent() {
         // 2. Update the left side table instantly
         const updatedList = contacts.map(c => c._id === data.contact._id ? data.contact : c);
         syncContacts(updatedList);
-        
+
       } else {
         setFeedbackMsg({ text: data.error || 'Failed to generate email', type: 'error' });
       }
@@ -534,6 +550,41 @@ function ContactsWorkspaceContent() {
     );
   };
 
+  // Bulk operation retry failed sends
+  const handleBulkRetry = async () => {
+    // Only retry sending for contacts that have a body/subject (meaning AI generation succeeded but SMTP failed)
+    const draftsToRetry = contacts.filter(c => c.status === 'failed' && c.body && c.subject);
+    if (draftsToRetry.length === 0) {
+      showAlert('No Failed Sends', 'No failed emails ready to retry.');
+      return;
+    }
+
+    if (!resumeName) {
+      showAlert('Resume Missing', 'You have not uploaded a resume PDF in settings. Please upload one on the dashboard before sending cold emails.');
+      return;
+    }
+
+    const draftsToSend = draftsToRetry.slice(0, batchSize);
+
+    showConfirm(
+      'primary',
+      'Retry Failed Emails',
+      `Are you sure you want to RETRY sending a batch of ${draftsToSend.length} failed emails?\n\nThey will be sent with your resume attached, with a ${sendDelay}-second delay between each.`,
+      'Retry Emails',
+      async () => {
+        await bulkSendEmails(draftsToSend, sendDelay, async (processedCount: number) => {
+          useAppStore.getState().invalidateContacts();
+          await useAppStore.getState().loadContacts();
+          if (processedCount < draftsToSend.length) {
+            showAlert('Retry Stopped', `Stopped retrying batch. ${processedCount} out of ${draftsToSend.length} emails dispatched.`, 'alert');
+          } else {
+            showAlert('Retry Complete', `Batch of ${processedCount} failed emails dispatched successfully!`, 'success');
+          }
+        });
+      }
+    );
+  };
+
   // Status badges mapping helper
   const getStatusBadge = (status: string) => {
     const classes = {
@@ -587,7 +638,29 @@ function ContactsWorkspaceContent() {
         ? true
         : contact.status === statusFilter;
 
-    return matchesSearch && matchesStatus;
+    let matchesDate = true;
+    if (filterStartDate) {
+      matchesDate = matchesDate && new Date(contact.createdAt) >= new Date(filterStartDate);
+    }
+    if (filterEndDate) {
+      // Add 1 day to end date to include the entire end date day
+      const end = new Date(filterEndDate);
+      end.setDate(end.getDate() + 1);
+      matchesDate = matchesDate && new Date(contact.createdAt) < end;
+    }
+
+    let matchesRole = true;
+    if (filterRoles.length > 0) {
+      matchesRole = filterRoles.includes(contact.role || 'Unknown');
+    }
+
+    let matchesAttempts = true;
+    const attempts = contact.sendAttempts || 0;
+    if (filterSendAttempts === '0') matchesAttempts = attempts === 0;
+    else if (filterSendAttempts === '1-3') matchesAttempts = attempts >= 1 && attempts <= 3;
+    else if (filterSendAttempts === '4+') matchesAttempts = attempts >= 4;
+
+    return matchesSearch && matchesStatus && matchesDate && matchesRole && matchesAttempts;
   }).sort((a, b) => {
     if (sortField === 'company') {
       const compA = (a.company || '').toLowerCase();
@@ -619,44 +692,38 @@ function ContactsWorkspaceContent() {
 
         {/* Bulk controls toolbar */}
         <div className="flex flex-row flex-wrap items-center gap-3 shrink-0 w-full xl:w-auto">
-          
-          {/* Delay Selector Pill */}
-          <div className="flex items-center gap-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 px-3.5 py-1.5 rounded-xl shadow-sm shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
-            <Clock className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary transition-colors" />
-            <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Delay:</span>
-            <select
-              value={sendDelay}
-              onChange={(e) => setSendDelay(Number(e.target.value))}
-              disabled={bulkStatus.inProgress}
-              className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer ml-1"
-              style={{ colorScheme: 'dark' }}
-            >
-              <option value={2}>2s</option>
-              <option value={5}>5s</option>
-              <option value={10}>10s</option>
-              <option value={15}>15s</option>
-              <option value={30}>30s</option>
-            </select>
-          </div>
 
-          {/* Batch Selector Pill */}
-          <div className="flex items-center gap-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 px-3.5 py-1.5 rounded-xl shadow-sm shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
-            <Sparkles className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary transition-colors" />
-            <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Batch:</span>
-            <select
-              value={batchSize}
-              onChange={(e) => setBatchSize(Number(e.target.value))}
-              disabled={bulkStatus.inProgress}
-              className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer ml-1"
-              style={{ colorScheme: 'dark' }}
-            >
-              <option value={5}>5 leads</option>
-              <option value={10}>10 leads</option>
-              <option value={20}>20 leads</option>
-              <option value={50}>50 leads</option>
-              <option value={999}>All</option>
-            </select>
-          </div>
+          {/* Delay Selector */}
+          <CustomSelect
+            label="Delay"
+            icon={<Clock className="w-3.5 h-3.5" />}
+            value={sendDelay}
+            onChange={setSendDelay}
+            disabled={bulkStatus.inProgress}
+            options={[
+              { value: 2, label: '2s' },
+              { value: 5, label: '5s' },
+              { value: 10, label: '10s' },
+              { value: 15, label: '15s' },
+              { value: 30, label: '30s' },
+            ]}
+          />
+
+          {/* Batch Selector */}
+          <CustomSelect
+            label="Batch"
+            icon={<Layers className="w-3.5 h-3.5" />}
+            value={batchSize}
+            onChange={setBatchSize}
+            disabled={bulkStatus.inProgress}
+            options={[
+              { value: 5, label: '5 leads' },
+              { value: 10, label: '10 leads' },
+              { value: 20, label: '20 leads' },
+              { value: 50, label: '50 leads' },
+              { value: 999, label: 'All' },
+            ]}
+          />
 
           {bulkStatus.inProgress ? (
             <button
@@ -684,23 +751,21 @@ function ContactsWorkspaceContent() {
                 <Play className="w-3.5 h-3.5 text-white" />
                 Send Batch
               </button>
+              {contacts.some(c => c.status === 'failed' && c.body && c.subject) && (
+                <button
+                  onClick={handleBulkRetry}
+                  className="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
+                >
+                  <RotateCw className="w-3.5 h-3.5 text-amber-600" />
+                  Retry Failed
+                </button>
+              )}
             </>
           )}
 
           {/* Primary AI Toggle (Moved to the far right via ml-auto) */}
-          <div className="flex items-center bg-secondary/80 border border-card-border p-1 rounded-xl shadow-inner shrink-0 h-10 ml-auto">
-            <button
-              onClick={() => setPrimaryAI('gemini')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-card shadow-sm text-blue-600 ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
-            >
-              Gemini
-            </button>
-            <button
-              onClick={() => setPrimaryAI('mistral')}
-              className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-card shadow-sm text-[#EA580C] ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
-            >
-              Mistral
-            </button>
+          <div className="shrink-0 flex items-center ml-auto">
+            <AISelector className="h-10 [&>button]:h-10" />
           </div>
         </div>
       </div>
@@ -729,16 +794,32 @@ function ContactsWorkspaceContent() {
 
           {/* Table Actions Toolbar */}
           <div className="glass-panel rounded-2xl px-6 py-4 flex flex-row items-center justify-between gap-4 shrink-0 mb-4">
-            {/* Left: Search input */}
-            <div className={`relative flex-1 ${selectedContact ? 'max-w-35 sm:max-w-45 md:max-w-60' : 'md:w-96'} shrink-0`}>
-              <Search className="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search leads..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full glass-input pl-11 pr-4 py-2.5 rounded-xl text-sm"
-              />
+            {/* Left: Search input and Filter */}
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <div className={`relative flex-1 ${selectedContact ? 'max-w-35 sm:max-w-45 md:max-w-60' : 'md:w-96'} shrink-0`}>
+                <Search className="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search leads..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full glass-input pl-11 pr-4 py-2.5 rounded-xl text-sm"
+                />
+              </div>
+
+              <button
+                onClick={() => setIsAdvancedFiltersOpen(true)}
+                className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer
+                  ${(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all') 
+                    ? 'bg-primary text-white hover:bg-primary/95 border border-primary' 
+                    : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'}`}
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Advanced Filters</span>
+                {(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all') && (
+                  <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
+                )}
+              </button>
             </div>
 
             {/* Right: Actions */}
@@ -1043,108 +1124,35 @@ function ContactsWorkspaceContent() {
                 ) : (
                   /* Composer Inputs with Tab Controllers */
                   <div className="flex-1 flex flex-col min-h-0 space-y-3">
-                    {/* Tab Navigation Controllers */}
-                    <div className="flex items-center border border-card-border/60 bg-[#f5f2e5]/50 p-1 rounded-xl shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setComposerTab('edit')}
-                        className={`flex-1 text-center py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${composerTab === 'edit'
-                          ? 'bg-white text-stone-900 shadow-xs border border-card-border'
-                          : 'text-stone-400 hover:text-stone-200'
-                          }`}
-                      >
-                        Edit Draft
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setComposerTab('preview')}
-                        className={`flex-1 text-center py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${composerTab === 'preview'
-                          ? 'bg-white text-stone-900 shadow-xs border border-card-border'
-                          : 'text-stone-400 hover:text-stone-200'
-                          }`}
-                      >
-                        Preview Email
-                      </button>
-                    </div>
+                    {/* Edit Tab view */}
+                    <div className="space-y-3 flex-1 flex flex-col min-h-0 animate-fade-in">
+                      <div>
+                        <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">
+                          Subject Line
+                        </label>
+                        <input
+                          type="text"
+                          value={emailFields.subject}
+                          onChange={(e) => setEmailFields({ ...emailFields, subject: e.target.value })}
+                          className="w-full glass-input px-3.5 py-2.5 rounded-xl text-[14px]"
+                          placeholder="Subject Line"
+                        />
+                      </div>
 
-                    {composerTab === 'edit' ? (
-                      /* Edit Tab view */
-                      <div className="space-y-3 flex-1 flex flex-col min-h-0 animate-fade-in">
-                        <div>
-                          <label className="block text-[10px] font-bold text-muted uppercase tracking-wider mb-1.5">
-                            Subject Line
+                      <div className="flex-1 flex flex-col min-h-0">
+                        <div className="flex items-center justify-between mb-1.5 shrink-0">
+                          <label className="block text-[10px] font-bold text-muted uppercase tracking-wider">
+                            Email Body
                           </label>
-                          <input
-                            type="text"
-                            value={emailFields.subject}
-                            onChange={(e) => setEmailFields({ ...emailFields, subject: e.target.value })}
-                            className="w-full glass-input px-3.5 py-2.5 rounded-xl text-[14px]"
-                            placeholder="Subject Line"
-                          />
                         </div>
-
-                        <div className="flex-1 flex flex-col min-h-0">
-                          <div className="flex items-center justify-between mb-1.5 shrink-0">
-                            <label className="block text-[10px] font-bold text-muted uppercase tracking-wider">
-                              Email Body
-                            </label>
-                          </div>
-                          <textarea
-                            value={emailFields.body}
-                            onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
-                            className="flex-1 w-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto min-h-32"
-                            placeholder="Edit AI cold email draft..."
-                          />
-                          {selectedContact.status === 'sent' && selectedContact.sentAt && (
-                            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 select-none mt-2 px-1 shrink-0">
-                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                              <span>Sent on {formatSentAt(selectedContact.sentAt)}</span>
-                            </div>
-                          )}
-                        </div>
+                        <textarea
+                          value={emailFields.body}
+                          onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
+                          className="flex-1 w-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto min-h-32"
+                          placeholder="Edit AI cold email draft..."
+                        />
                       </div>
-                    ) : (
-                      /* Preview Tab view */
-                      <div className="flex-1 border border-card-border/60 bg-white rounded-2xl flex flex-col min-h-0 overflow-hidden shadow-xs animate-fade-in text-stone-800">
-                        {/* Simulated Email Browser Header panel */}
-                        <div className="bg-stone-50 border-b border-stone-200 p-4 space-y-2 shrink-0 text-xs">
-                          <div className="flex gap-2">
-                            <span className="text-stone-400 font-medium w-12 shrink-0">From:</span>
-                            <span className="font-semibold text-stone-700">{storeProfile?.email || 'your_email@gmail.com'}</span>
-                          </div>
-                          <div className="flex gap-2">
-                            <span className="text-stone-400 font-medium w-12 shrink-0">To:</span>
-                            <span className="font-semibold text-stone-700">{selectedContact.email}</span>
-                          </div>
-                          <div className="flex gap-2">
-                            <span className="text-stone-400 font-medium w-12 shrink-0">Subject:</span>
-                            <span className="font-bold text-stone-900">{emailFields.subject || '(No Subject)'}</span>
-                          </div>
-                          {resumeName && (
-                            <div className="flex gap-2 items-center pt-1">
-                              <span className="text-stone-400 font-medium w-12 shrink-0">Attach:</span>
-                              <div className="inline-flex items-center gap-1.5 bg-stone-100 border border-stone-200 px-2 py-0.5 rounded text-[10px] text-stone-600 font-bold">
-                                <FileText className="w-3.5 h-3.5 text-stone-500" />
-                                <span>{resumeName}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                        {/* Simulated Email Body text container */}
-                        <div className="flex-1 overflow-y-auto p-5 text-sm font-sans leading-relaxed whitespace-pre-wrap select-text bg-white wrap-break-word max-h-96 min-h-32">
-                          <div
-                            dangerouslySetInnerHTML={{
-                              __html: (emailFields.body || '')
-                                .replace(/&/g, '&amp;')
-                                .replace(/</g, '&lt;')
-                                .replace(/>/g, '&gt;')
-                                .replace(/\n/g, '<br />')
-                                .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" class="text-blue-600 underline hover:text-blue-800">$1</a>')
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )}
+                    </div>
                   </div>
                 )}
 
@@ -1162,10 +1170,15 @@ function ContactsWorkspaceContent() {
                     )}
 
                     {feedbackMsg.text && (
-                      <div className={`p-2.5 rounded-xl text-xs flex items-start gap-1.5
+                      <div className={`p-2.5 rounded-xl text-xs flex items-center justify-between gap-1.5
                       ${feedbackMsg.type === 'success' ? 'bg-success/10 text-success border border-success/20' : 'bg-error/10 text-error border border-error/20'}`}>
-                        {feedbackMsg.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                        <span>{feedbackMsg.text}</span>
+                        <div className="flex items-center gap-1.5">
+                          {feedbackMsg.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
+                          <span>{feedbackMsg.text}</span>
+                        </div>
+                        {feedbackMsg.type === 'success' && selectedContact.status === 'sent' && selectedContact.sentAt && (
+                          <span className="opacity-80 font-medium whitespace-nowrap">Sent on {formatSentAt(selectedContact.sentAt)}</span>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1246,6 +1259,147 @@ function ContactsWorkspaceContent() {
       )}
 
       {/* MODAL: ADD / EDIT LEAD */}
+      {/* Advanced Filters Modal */}
+      {isAdvancedFiltersOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-white/20 animate-slide-up">
+            <div className="px-6 py-5 border-b border-card-border/60 flex items-center justify-between bg-stone-50/50">
+              <h2 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">
+                <Filter className="w-5 h-5 text-primary" /> Advanced Filters
+              </h2>
+              <button
+                onClick={() => setIsAdvancedFiltersOpen(false)}
+                className="p-1.5 rounded-full hover:bg-stone-200 text-stone-500 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Target Roles (Multi-select simulation) */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-stone-800 uppercase tracking-wider">Target Roles</label>
+                  {filterRoles.length > 0 && (
+                    <button 
+                      onClick={() => setFilterRoles([])}
+                      className="text-[10px] font-bold text-primary hover:text-primary/80 uppercase tracking-wider"
+                    >
+                      Clear Selection
+                    </button>
+                  )}
+                </div>
+                
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search specific roles..."
+                    value={roleSearchQuery}
+                    onChange={(e) => setRoleSearchQuery(e.target.value)}
+                    className="w-full glass-input pl-9 pr-3 py-2 rounded-xl text-xs"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1 max-h-48 overflow-y-auto p-1 custom-scrollbar border border-stone-100 rounded-xl bg-stone-50/50">
+                  {Array.from(new Set(contacts.map(c => c.role || 'Unknown')))
+                    .filter(role => role.toLowerCase().includes(roleSearchQuery.toLowerCase()))
+                    .sort()
+                    .map(role => (
+                    <label
+                      key={role}
+                      className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white border border-transparent hover:border-stone-200 cursor-pointer transition-colors group"
+                    >
+                      <div className={`w-4 h-4 rounded-sm border flex items-center justify-center transition-colors ${filterRoles.includes(role) ? 'bg-primary border-primary' : 'border-stone-300 bg-white group-hover:border-primary'}`}>
+                        {filterRoles.includes(role) && <Check className="w-3 h-3 text-white" />}
+                      </div>
+                      <span className="text-xs font-semibold text-stone-700 select-none flex-1 truncate">{role}</span>
+                      <input
+                        type="checkbox"
+                        className="hidden"
+                        checked={filterRoles.includes(role)}
+                        onChange={() => {
+                          if (filterRoles.includes(role)) {
+                            setFilterRoles(filterRoles.filter(r => r !== role));
+                          } else {
+                            setFilterRoles([...filterRoles, role]);
+                          }
+                        }}
+                      />
+                    </label>
+                  ))}
+                  {contacts.length === 0 && <span className="text-xs text-stone-400 italic p-2">No roles available (list empty)</span>}
+                  {contacts.length > 0 && Array.from(new Set(contacts.map(c => c.role || 'Unknown'))).filter(role => role.toLowerCase().includes(roleSearchQuery.toLowerCase())).length === 0 && (
+                    <span className="text-xs text-stone-400 italic p-2">No roles match your search.</span>
+                  )}
+                </div>
+              </div>
+
+              {/* Date Range */}
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-stone-800 uppercase tracking-wider">Extraction Date Range</label>
+                <div className="flex items-center gap-3">
+                  <div className="flex-1 space-y-1">
+                    <span className="text-[10px] font-bold text-stone-500 uppercase">From</span>
+                    <input
+                      type="date"
+                      value={filterStartDate}
+                      onChange={e => setFilterStartDate(e.target.value)}
+                      className="w-full glass-input px-3 py-2 rounded-xl text-xs"
+                    />
+                  </div>
+                  <div className="flex-1 space-y-1">
+                    <span className="text-[10px] font-bold text-stone-500 uppercase">To</span>
+                    <input
+                      type="date"
+                      value={filterEndDate}
+                      onChange={e => setFilterEndDate(e.target.value)}
+                      className="w-full glass-input px-3 py-2 rounded-xl text-xs"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Send Attempts */}
+              <div className="space-y-3">
+                <label className="text-xs font-bold text-stone-800 uppercase tracking-wider">Send Attempts</label>
+                <div className="grid grid-cols-4 gap-2">
+                  {['all', '0', '1-3', '4+'].map(val => (
+                    <button
+                      key={val}
+                      onClick={() => setFilterSendAttempts(val)}
+                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${filterSendAttempts === val ? 'bg-primary border-primary text-white' : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100'}`}
+                    >
+                      {val === 'all' ? 'Any' : val}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-card-border/60 bg-stone-50 flex items-center justify-between gap-3">
+              <button
+                onClick={() => {
+                  setFilterStartDate('');
+                  setFilterEndDate('');
+                  setFilterRoles([]);
+                  setFilterSendAttempts('all');
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-800 transition-colors"
+              >
+                Clear Filters
+              </button>
+              <button
+                onClick={() => setIsAdvancedFiltersOpen(false)}
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-md shadow-primary/20 transition-all flex-1"
+              >
+                Apply Filters ({filteredContacts.length} results)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {(showAddModal || showEditModal) && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="glass-panel w-full max-w-md rounded-2xl overflow-hidden animate-scale-in">
@@ -1272,6 +1426,7 @@ function ContactsWorkspaceContent() {
                   </label>
                   <input
                     type="email"
+                    multiple
                     required
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}

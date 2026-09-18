@@ -111,7 +111,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
     let processed = 0;
     for (let i = 0; i < draftsToSend.length; i++) {
       if (abortProcess.current) break;
-      
+
       const item = draftsToSend[i];
       setBulkStatus(prev => ({
         ...prev,
@@ -119,14 +119,39 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
         message: `Sending email to ${item.email} (${i + 1}/${draftsToSend.length})...`
       }));
 
-      try {
-        await fetch('/api/send-email', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contactId: item._id })
-        });
-      } catch (err) {
-        console.error(`Failed to send email to ${item.email}`, err);
+      let attempt = 0;
+      const maxRetries = 3;
+      let success = false;
+
+      while (attempt < maxRetries && !success && !abortProcess.current) {
+        try {
+          const res = await fetch('/api/send-email', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contactId: item._id })
+          });
+          
+          if (res.ok) {
+            success = true;
+          } else {
+            // If it's a 500-level error, throw to trigger a retry. Otherwise, don't retry (e.g. 400 Bad Request).
+            if (res.status >= 500) {
+              throw new Error(`Server error: ${res.status}`);
+            } else {
+              console.error(`Client error for ${item.email}: ${res.status}`);
+              break; // Don't retry on 4xx errors
+            }
+          }
+        } catch (err) {
+          attempt++;
+          if (attempt >= maxRetries) {
+            console.error(`Failed to send email to ${item.email} after ${maxRetries} attempts`, err);
+          } else {
+            const backoffDelay = Math.pow(2, attempt - 1) * 1000;
+            console.warn(`Send attempt ${attempt} failed for ${item.email}. Retrying in ${backoffDelay}ms...`);
+            await new Promise(resolve => setTimeout(resolve, backoffDelay));
+          }
+        }
       }
 
       if (i < draftsToSend.length - 1 && !abortProcess.current) {

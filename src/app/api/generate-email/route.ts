@@ -36,7 +36,8 @@ export async function POST(req: NextRequest) {
 
     if (isRegeneration) {
       // RATE LIMIT CHECK
-      if (profile && profile.aiRegenerateCount >= 2 && profile.lastAiRegenerateAt) {
+      const isAdmin = profile?.email?.includes('mannatgupta');
+      if (!isAdmin && profile && profile.aiRegenerateCount >= 2 && profile.lastAiRegenerateAt) {
         const timeSinceLast = Date.now() - new Date(profile.lastAiRegenerateAt).getTime();
         if (timeSinceLast < 5 * 60 * 1000) {
           contact.status = 'generated'; // Revert status
@@ -82,7 +83,7 @@ YOUR TASKS:
    - CRITICAL REQUIREMENT FOR MULTIPLE RECIPIENTS: If there are multiple distinct emails present in "Target Email(s)" (more than 1 email address), do NOT use specific recruiter names in the greeting. Instead, address them generically as "Hiring Team" or "Hiring Manager".
    - CRITICAL COMPANY RULE: If the Company is 'Not provided' and cannot be found in the Context Block, DO NOT guess the company name from generic email domains (e.g., do not say 'at Gmail', 'at Yahoo', or 'at Hotmail'). If the true company is unknown, omit the company name entirely from the email (e.g., say "I am writing to express my interest in the [Target Role] position" instead of "at [Company]").
 2. If names are missing for a single recipient, also use "Hiring Team" or "Hiring Manager".
-3. Write a compelling, concise cold outreach email (120-160 words max) with these strict rules:
+3. Write a very short, punchy cold outreach email (50-80 words max) with these strict rules:
 
 WRITING RULES (follow exactly):
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
@@ -95,14 +96,13 @@ WRITING RULES (follow exactly):
 - Mention the company name naturally.
 - Briefly connect the candidate's background to the company's potential needs.
 - State that the resume is attached.
-- Keep it punchy and skimmable. No filler phrases.
+- Keep it extremely brief and skimmable. STRICT STRUCTURE: The email MUST follow this exact format: 1) A greeting (e.g., "Hi [Name],"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use proper double line breaks (\\n\\n) between all these sections. Do NOT write a long essay.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
-- Sign off with the candidate's real name: ${candidateName}
-- Make sure to format the signature and link block at the bottom purely as plain text (no HTML tags like <div>, <br>, <span>, or <a>):
-  
+- STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body with no modifications. Ensure it is plain text (no HTML tags like <div>, <br>, etc.):
+
   Best regards,
   ${candidateName}
-  ${candidateLinks.filter(l => l.url).length > 0 ? `${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n  ')}` : ''}
+  ${candidateLinks.filter(l => l.url).length > 0 ? `${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\\n')}` : ''}
 
 Return ONLY valid JSON in this exact format:
 {
@@ -110,7 +110,7 @@ Return ONLY valid JSON in this exact format:
   "company": "Company Name",
   "role": "Target Job Role (e.g. SDE, Frontend Engineer)",
   "subject": "Subject line for the cold email",
-  "body": "Full email body text only. (CRITICAL INSTRUCTION: You MUST escape all newlines in this string as \\n. NEVER use literal raw newlines inside the JSON string.)"
+  "body": "Full email body text only. (CRITICAL INSTRUCTION: You MUST use \\n\\n to separate paragraphs so the email is readable. Escape newlines properly for valid JSON.)"
 }`;
 
     const emailSchema = {
@@ -140,9 +140,9 @@ Return ONLY valid JSON in this exact format:
       const signatureLinks = candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n');
 
       aiResult = {
-        name: tplName,
-        company: tplCompany,
-        role: tplRole,
+        name: contact.name || '',
+        company: contact.company || '',
+        role: contact.role || '',
         subject: `Application for ${tplRole} position - ${candidateName}`,
         body: `Hi ${tplName},
 
@@ -166,7 +166,7 @@ ${signatureLinks}`
     if (aiResult.role) contact.role = aiResult.role;
     if (aiResult.subject) contact.subject = aiResult.subject;
     if (aiResult.body) contact.body = aiResult.body;
-    
+
     contact.status = 'generated';
     await contact.save();
 
@@ -177,7 +177,7 @@ ${signatureLinks}`
 
   } catch (error: any) {
     console.error('Error generating email:', error);
-    
+
     // Update contact status to failed if error occurred
     try {
       const body = await req.json().catch(() => ({}));

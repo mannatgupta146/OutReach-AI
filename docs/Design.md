@@ -29,7 +29,10 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 ### Action Colors (Brand & Semantic)
 - **Primary / Accent (`--primary`)**: `#1D4ED8` - Deeper, punchier royal blue accent. Used for primary call-to-action buttons (e.g., "Send Batch", "Save").
 - **Gemini Accent**: `text-blue-600` - Used to indicate Gemini AI is active.
-- **Mistral Accent**: `#EA580C` - Perfect Sunset Orange used to indicate Mistral AI is active.
+- **Groq Accent**: `#EA580C` - Perfect Sunset Orange used to indicate Groq AI is active.
+- **OpenRouter Accent**: `#CA8A04` - Yellow used to indicate OpenRouter AI is active.
+- **Mistral Accent**: `#3B82F6` - Sky Blue used to indicate Mistral AI is active.
+- **Gemini Accent**: `#10B981` - Emerald Green used to indicate Gemini AI is active.
 - **Success (`--success`)**: `#15803d` - Green text with `#f0fdf4` background for success badges.
 - **Warning (`--warning`)**: `#b45309` - Amber/Orange for warnings and duplicates.
 - **Error (`--error`)**: `#b91c1c` - Red text with `#fef2f2` background for failures or destructive actions.
@@ -70,7 +73,7 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 
 ### Custom Segmented Toggles & Toolbars
 - Found in the Contacts top header (Delay, Batch, Engine).
-- **AI Toggles**: Nested in an inner-shadowed container (`bg-secondary/80`). The active item illuminates distinctly (Gemini becomes Blue, Mistral becomes Orange).
+- **AI Toggles**: Nested in an inner-shadowed container (`bg-secondary/80`). The active item illuminates distinctly (Gemini becomes Green, Mistral becomes Blue, Groq becomes Orange, OpenRouter becomes Yellow).
 - **Individual Setting Pills**: Delay and Batch settings are split into their own distinct, fully interactive `bg-stone-100` pills (providing darker contrast against the white header). When hovered, the *entire pill* (icon, label, and selector) reacts seamlessly, transitioning the background to `bg-stone-200`. Native dropdowns are locked to `color-scheme: dark` to ensure a clean, opaque contrast against the light UI.
 
 ### Custom Scrollbar

@@ -1,10 +1,51 @@
 export async function generateText(prompt: string, fallbackToGemini = true): Promise<string> {
-  const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
   const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.6-flash').trim();
 
+  const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
+  const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
+
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  const groqModel = (process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
+
+  const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
+
   let lastError: Error | null = null;
+
+  if (openrouterKey && openrouterKey !== 'your_openrouter_api_key_here') {
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openrouterKey}`,
+          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+          'X-Title': 'JobReach AI'
+        },
+        body: JSON.stringify({
+          model: openrouterModel,
+          messages: [{ role: 'user', content: prompt }],
+          max_tokens: 2048
+        }),
+        signal: AbortSignal.timeout(10000)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`OpenRouter API Error: ${response.status} ${errText}`);
+      }
+
+      const data = await response.json();
+      return data.choices?.[0]?.message?.content || '';
+    } catch (e: any) {
+      console.error('OpenRouter text generation failed:', e.message);
+      lastError = e;
+      if (!fallbackToGemini || (!geminiKey || geminiKey === 'your_gemini_api_key_here')) {
+        throw e;
+      }
+    }
+  }
 
   if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
     try {
@@ -88,15 +129,22 @@ function cleanAndParseJSON(content: string): any {
 }
 
 export async function generateStructuredData(
-  prompt: string, 
-  fallbackToGemini = true, 
-  schema?: any, 
-  primaryAI: 'gemini' | 'mistral' = 'gemini'
+  prompt: string,
+  fallbackToGemini = true,
+  schema?: any,
+  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
 ): Promise<any> {
-  const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
   const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.6-flash').trim();
+
+  const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
+  const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
+
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  const groqModel = (process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
+
+  const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
 
   let lastError: Error | null = null;
 
@@ -124,12 +172,12 @@ export async function generateStructuredData(
       const data = await response.json();
       const parts = data.candidates?.[0]?.content?.parts || [];
       const content = parts.map((p: any) => p.text).join('');
-      
+
       const finishReason = data.candidates?.[0]?.finishReason;
       if (finishReason && finishReason !== 'STOP') {
         console.warn(`WARNING: Gemini API terminated early with finishReason: ${finishReason}. String length: ${content.length}`);
       }
-      
+
       if (content) return cleanAndParseJSON(content);
       return {};
     } catch (e: any) {
@@ -171,33 +219,112 @@ export async function generateStructuredData(
     }
   };
 
-  if (primaryAI === 'gemini') {
-    if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-      try { return await runGemini(); } catch (e) { /* ignore to fallback */ }
+  const runGroq = async () => {
+    try {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${groqKey}`
+        },
+        body: JSON.stringify({
+          model: groqModel,
+          messages: [{ role: 'user', content: prompt }],
+          response_format: { type: 'json_object' },
+          max_tokens: 8192
+        }),
+        signal: AbortSignal.timeout(15000)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Groq API Error: ${response.status} ${errText}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (content) return cleanAndParseJSON(content);
+      return {};
+    } catch (e: any) {
+      console.error('Groq structured generation failed:', e.message);
+      lastError = e;
+      throw e;
     }
-    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
-      try { return await runMistral(); } catch (e) { /* ignore to fallback */ }
+  };
+
+  const runOpenRouter = async () => {
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openrouterKey}`,
+          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+          'X-Title': 'JobReach AI'
+        },
+        body: JSON.stringify({
+          model: openrouterModel,
+          messages: [{ role: 'user', content: prompt }],
+          response_format: { type: 'json_object' },
+          max_tokens: 2048
+        }),
+        signal: AbortSignal.timeout(15000)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`OpenRouter API Error: ${response.status} ${errText}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (content) return cleanAndParseJSON(content);
+      return {};
+    } catch (e: any) {
+      console.error('OpenRouter structured generation failed:', e.message);
+      lastError = e;
+      throw e;
     }
-  } else {
-    if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
-      try { return await runMistral(); } catch (e) { /* ignore to fallback */ }
-    }
-    if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-      try { return await runGemini(); } catch (e) { /* ignore to fallback */ }
+  };
+
+  const attemptOrder = primaryAI === 'openrouter'
+    ? [{ run: runOpenRouter, key: openrouterKey }, { run: runGroq, key: groqKey }, { run: runGemini, key: geminiKey }, { run: runMistral, key: mistralKey }]
+    : primaryAI === 'groq'
+      ? [{ run: runGroq, key: groqKey }, { run: runOpenRouter, key: openrouterKey }, { run: runGemini, key: geminiKey }, { run: runMistral, key: mistralKey }]
+      : primaryAI === 'mistral'
+        ? [{ run: runMistral, key: mistralKey }, { run: runOpenRouter, key: openrouterKey }, { run: runGemini, key: geminiKey }, { run: runGroq, key: groqKey }]
+        : [{ run: runGemini, key: geminiKey }, { run: runOpenRouter, key: openrouterKey }, { run: runMistral, key: mistralKey }, { run: runGroq, key: groqKey }];
+
+  for (const attempt of attemptOrder) {
+    if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here') {
+      try { return await attempt.run(); } catch (e) { /* ignore to fallback */ }
     }
   }
 
   throw lastError || new Error('No valid AI API keys configured (MISTRAL_API_KEY or GEMINI_API_KEY)');
 }
 
-export async function extractFromImage(base64Image: string, mimeType: string, prompt: string, fallbackToGemini = true): Promise<any> {
-  const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
+export async function extractFromImage(
+  base64Image: string,
+  mimeType: string,
+  prompt: string,
+  fallbackToGemini = true,
+  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
+): Promise<any> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.6-flash').trim();
 
+  const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
+
+  const groqKey = (process.env.GROQ_API_KEY || '').trim();
+  const groqModel = (process.env.GROQ_VISION_MODEL || 'llama-3.2-11b-vision-preview').trim();
+
+  const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
+  const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
+
   let lastError: Error | null = null;
 
-  if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
+  const runMistral = async () => {
     try {
       const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
         method: 'POST',
@@ -233,13 +360,11 @@ export async function extractFromImage(base64Image: string, mimeType: string, pr
     } catch (e: any) {
       console.error('Mistral vision extraction failed:', e.message);
       lastError = e;
-      if (!fallbackToGemini || (!geminiKey || geminiKey === 'your_gemini_api_key_here')) {
-        throw e;
-      }
+      throw e;
     }
-  }
+  };
 
-  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
+  const runGemini = async () => {
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
         method: 'POST',
@@ -279,7 +404,104 @@ export async function extractFromImage(base64Image: string, mimeType: string, pr
       return {};
     } catch (e: any) {
       console.error('Gemini vision extraction failed:', e.message);
+      lastError = e;
       throw e;
+    }
+  };
+
+  const runGroq = async () => {
+    try {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${groqKey}`
+        },
+        body: JSON.stringify({
+          model: groqModel,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
+              ]
+            }
+          ],
+          response_format: { type: 'json_object' },
+          max_tokens: 8192
+        }),
+        signal: AbortSignal.timeout(45000)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`Groq Vision API Error: ${response.status} ${errText}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (content) return cleanAndParseJSON(content);
+      return {};
+    } catch (e: any) {
+      console.error('Groq vision extraction failed:', e.message);
+      lastError = e;
+      throw e;
+    }
+  };
+
+  const runOpenRouter = async () => {
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${openrouterKey}`,
+          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+          'X-Title': 'JobReach AI'
+        },
+        body: JSON.stringify({
+          model: openrouterModel,
+          messages: [
+            {
+              role: 'user',
+              content: [
+                { type: 'text', text: prompt },
+                { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
+              ]
+            }
+          ],
+          response_format: { type: 'json_object' },
+          max_tokens: 2048
+        }),
+        signal: AbortSignal.timeout(45000)
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        throw new Error(`OpenRouter Vision API Error: ${response.status} ${errText}`);
+      }
+
+      const data = await response.json();
+      const content = data.choices?.[0]?.message?.content;
+      if (content) return cleanAndParseJSON(content);
+      return {};
+    } catch (e: any) {
+      console.error('OpenRouter vision extraction failed:', e.message);
+      lastError = e;
+      throw e;
+    }
+  };
+
+  const attemptOrder = primaryAI === 'openrouter'
+    ? [{ run: runOpenRouter, key: openrouterKey }, { run: runGemini, key: geminiKey }, { run: runMistral, key: mistralKey }]
+    : primaryAI === 'mistral'
+      ? [{ run: runMistral, key: mistralKey }, { run: runOpenRouter, key: openrouterKey }, { run: runGemini, key: geminiKey }]
+      : [{ run: runGemini, key: geminiKey }, { run: runOpenRouter, key: openrouterKey }, { run: runMistral, key: mistralKey }];
+
+  for (const attempt of attemptOrder) {
+    if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here') {
+      try { return await attempt.run(); } catch (e) { /* fallback */ }
     }
   }
 

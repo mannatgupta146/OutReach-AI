@@ -44,10 +44,10 @@ OutReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 ## 5. Helper Engines & Libraries
 - **Mistral Vision API (Pixtral)**: Evaluated via standard `fetch` completions hitting the `pixtral-12b-2409` vision endpoint.
   - **Why?**: Handles base64 image strings directly, enabling high-performance visual OCR and context extraction from recruiter screenshots.
-- **Nodemailer (v6.x)**: Standard SMTP client for Node.js.
-  - **Why?**: Allows secure connections to mail exchange servers (such as Gmail's `smtp.gmail.com`) using custom port configurations, SSL/TLS, attachments, and simultaneous HTML + text rendering.
-- **Mistral Chat API**: Serves as the LLM engine for personalized cold email generation (`mistral-medium-latest` / `mistral-large-latest`).
-  - **Why?**: Zero external SDK package dependencies, keeping bundling and deployments fast.
+- **Nodemailer (v6.x) & Exponential Backoff**: Standard SMTP client for Node.js combined with a custom client-side exponential backoff loop.
+  - **Why?**: Allows secure connections to mail exchange servers (such as Gmail's `smtp.gmail.com`) using custom port configurations, SSL/TLS, attachments, and simultaneous HTML + text rendering. The backoff loop (1s, 2s, 4s) protects against intermittent socket drops or strict spam rate limits.
+- **Quadruple LLM Failover Engine (Gemini, Mistral, Groq, OpenRouter)**: Serves as the AI engine for personalized cold email generation (`gemini-3.6-flash`, `mistral-medium-latest`, `openai/gpt-oss-120b`, `openai/gpt-4o`).
+  - **Why?**: Bypasses free-tier rate limits and 429 Resource Exhausted errors. The system dynamically fails over between proxy endpoints to guarantee structured JSON delivery. Zero external SDK package dependencies, keeping bundling and deployments fast via native `fetch`.
 - **GSAP (GreenSock)**: Used for the split-screen panel animation in the Contacts workspace.
   - **Why?**: Provides smooth, physics-based `power4.out` easing for the contact editor slide-in panel that CSS transitions alone cannot achieve cleanly.
 

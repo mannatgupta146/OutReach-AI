@@ -57,7 +57,7 @@ flowchart TD
     %% AI Generation Flow
     Model_Profile -->|Read Candidate Bio| API_Generate
     Model_Contact -->|Read Raw Recruiter Context| API_Generate
-    API_Generate -->|Query prompt| LLM_Service[AI: Mistral]
+    API_Generate -->|Query prompt| LLM_Service[AI: Gemini / Mistral / Groq / OpenRouter]
     LLM_Service -->|Return structured JSON| API_Generate
     API_Generate -->|Save Subject, Body, Company & Role| Model_Contact
 
@@ -92,7 +92,7 @@ flowchart TD
    - The candidate's `Profile` details (name, email, and bio).
    - The `Contact` document (which contains the `rawContext` extracted from the PDF, or explicitly provided `role` and `company` from manual entry).
 3. The server builds a structured system prompt that orders the LLM to extract company details and write a cold email referencing the candidate's achievements.
-4. The LLM (Mistral primary, Gemini fallback with strict 15s timeouts and strict schema enforcement) parses the context and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
+4. The LLM (Gemini/Mistral/Groq/OpenRouter quadruple-failover with strict 45s timeouts and strict schema enforcement) parses the context and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
 5. If the AI APIs fail or timeout, the system instantly catches the error and generates an explicit bracketed fallback template (`[Job Title]`, `[Company Name]`) to guarantee the user always receives a working draft.
 6. The API route updates the contact in MongoDB and flags the status as `generated`.
 7. `syncContacts()` updates the Zustand store with the refreshed list to keep the dashboard stats current.
@@ -104,6 +104,8 @@ flowchart TD
 4. It sets up a Nodemailer transporter using credentials from `.env.local` (e.g. `SMTP_PASS` App Password).
 5. The transporter sends the email, automatically appending the resume buffer as an attachment.
 6. On success, the contact's status in MongoDB is updated to `sent` with a timestamp. On failure, it is marked as `failed` with the SMTP error log recorded.
+7. **Exponential Backoff:** If a server-level HTTP 500/504 error is encountered during the bulk send client loop, the engine automatically catches the error and retries the fetch up to 3 times, with exponentially increasing delays (1s, 2s, 4s).
+8. **Retry Recovery:** If an email fully fails after 3 attempts (e.g. credential mismatch or strict rate limit), users can seamlessly trigger a recovery using the "Retry Failed" UI button that isolates `failed` contacts that already have a `body` and pushes them through the dispatch loop again.
 
 ### D. Global State Cache Flow
 1. First page load → `loadProfile()` / `loadContacts()` fetch from DB and cache in Zustand.
@@ -121,7 +123,7 @@ The application utilizes Next.js Route Groups to separate the public-facing land
 |---|---|---|---|
 | `/` | `(marketing)` | Landing Page | Public-facing premium landing page with 3D WebGL background and animations. |
 | `/dashboard` | `(app)` | Dashboard | Main hub: Metrics stats, profile config, and leads uploader. Uses the `SidebarNav` layout. |
-| `/contacts` | `(app)` | Email & Leads | Contacts table, split-screen email editor, bulk generation/sending. |
+| `/contacts` | `(app)` | Email & Leads | Contacts table, split-screen email editor, bulk generation/sending, and Advanced Filters (Date/Role/Attempts). |
 | `/settings` | `(app)` | Settings | Profile wizard (name/bio/links), SMTP diagnostics. |
 | `/documentation` | `(app)` | Documentation | Setup guides, AI biography help, troubleshooting. |
 

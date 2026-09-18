@@ -22,9 +22,11 @@ export interface Contact {
   status: 'extracted' | 'generating' | 'generated' | 'sending' | 'sent' | 'failed';
   subject?: string;
   body?: string;
+  sendAttempts?: number;
   sentAt?: string;
   error?: string;
   createdAt: string;
+  updatedAt: string;
 }
 
 // ─── Store State ─────────────────────────────────────────────────────────────
@@ -39,8 +41,8 @@ interface AppState {
   contactsLoaded: boolean;
 
   // Setters (for after mutations)
-  primaryAI: 'gemini' | 'mistral';
-  setPrimaryAI: (ai: 'gemini' | 'mistral') => void;
+  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter';
+  setPrimaryAI: (ai: 'gemini' | 'mistral' | 'groq' | 'openrouter') => void;
   setProfile: (profile: Profile) => void;
   setContacts: (contacts: Contact[]) => void;
   invalidateContacts: () => void;

@@ -11,6 +11,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File;
+    const primaryAI = (formData.get('primaryAI') as 'gemini' | 'mistral' | 'groq' | 'openrouter') || 'gemini';
 
     if (!file) {
       return NextResponse.json({ error: 'No image file uploaded' }, { status: 400 });
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
     let parsed: any = {};
     try {
       const prompt = `Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, target job role the candidate is applying for, and any surrounding job description details). IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the image mentions MULTIPLE Target Job Roles, review the candidate's bio provided below and select the single Target Job Role that BEST MATCHES the candidate's experience. If the image only mentions the recruiter's title and no specific target role, leave the target role blank. Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string", "company": "string (optional)", "name": "string (optional)", "role": "string (Target Job Role, or empty string)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.\n\nCANDIDATE BIO FOR ROLE MATCHING:\n${candidateBio}`;
-      parsed = await extractFromImage(base64Image, mimeType, prompt);
+      parsed = await extractFromImage(base64Image, mimeType, prompt, true, primaryAI);
     } catch (e: any) {
       console.error('Vision extraction failed', e);
       return NextResponse.json({ error: e.message || 'Vision extraction failed' }, { status: 500 });

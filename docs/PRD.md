@@ -40,8 +40,10 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Split-Screen Console**: Scrollable contact sidebar list displaying status dots next to a full-featured text editor.
 - **Table Density & Tooltips**: Denser layouts with custom `group-hover` CSS tooltips to view truncated columns without native tooltip delay.
 - **Manual Adjustments**: Ability to edit the Subject line and Body content of the generated email and save it.
+- **Advanced Filters**: A robust modal containing multi-select target roles (extracted automatically from the DB), extraction date ranges, and send-attempt counters to efficiently segment and organize leads over 500+ records.
 - **Sequential SMTP Sender**: Sends emails to recruiters with the resume attached.
 - **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (e.g. 5 seconds) between dispatches to respect SMTP server spam rate limits.
+- **Fault-Tolerant Retry Engine**: Injects exponential backoff (1s, 2s, 4s) into the sending client loop to recover from temporary HTTP 500/504 errors, alongside a smart UI action button to selectively re-queue permanently failed sends without deleting their generated drafts.
 
 ### F. Integrations Diagnostics & Profile Links
 - **SMTP Tester**: Form showing loaded `.env` environment variables and a button to test transporter credentials in real-time, outputting connection results or debug error logs.

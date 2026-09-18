@@ -7,7 +7,7 @@ export async function GET() {
   try {
     await connectDB();
     let profile = await Profile.findOne({});
-    
+
     if (!profile) {
       profile = await Profile.create({ name: '', email: '', bio: '', links: [] });
     }

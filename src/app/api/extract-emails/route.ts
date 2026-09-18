@@ -12,6 +12,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File;
+    const primaryAI = (formData.get('primaryAI') as 'gemini' | 'mistral' | 'groq' | 'openrouter') || 'gemini';
 
     if (!file) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });
@@ -101,6 +102,7 @@ export async function POST(req: NextRequest) {
     }
 
     // BULK AI EXTRACTION OF NAMES AND COMPANIES
+    let aiFailed = false;
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
 IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
@@ -115,7 +117,7 @@ Return ONLY valid JSON in this exact format:
 DATA:
 ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawContext })), null, 2)}`;
 
-      const parsed = await generateStructuredData(prompt);
+      const parsed = await generateStructuredData(prompt, true, undefined, primaryAI);
       if (parsed.results && Array.isArray(parsed.results)) {
         for (const aiResult of parsed.results) {
           const target = extractionDataArray.find(d => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
@@ -128,19 +130,28 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
       }
     } catch (e) {
       console.error('AI bulk extraction failed during PDF upload, falling back to basic extraction.', e);
+      aiFailed = true;
     }
 
     const contactsCreatedOrUpdated = [];
     for (const data of extractionDataArray) {
-      const contact = await Contact.create({
-        email: data.email,
-        name: data.name,
-        company: data.company,
-        role: data.role,
-        rawContext: data.rawContext,
-        status: 'extracted'
-      });
-      contactsCreatedOrUpdated.push(contact);
+      try {
+        const contact = await Contact.create({
+          email: data.email,
+          name: data.name,
+          company: data.company,
+          role: data.role,
+          rawContext: data.rawContext,
+          status: 'extracted'
+        });
+        contactsCreatedOrUpdated.push(contact);
+      } catch (err: any) {
+        if (err.code === 11000) {
+          console.warn(`Skipping duplicate email during creation: ${data.email}`);
+        } else {
+          throw err;
+        }
+      }
     }
 
     // Update markdown status tracker
@@ -160,8 +171,10 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
     }
 
     return NextResponse.json({
-      message,
-      count: nonDuplicateEmails.length,
+      message: aiFailed 
+        ? `Extracted ${extractionDataArray.length} email(s) (AI parsing skipped)` 
+        : `Extracted ${extractionDataArray.length} email(s) successfully.`,
+      count: extractionDataArray.length,
       contacts: contactsCreatedOrUpdated
     });
 

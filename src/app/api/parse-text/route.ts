@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
     await connectDB();
 
     const body = await req.json();
-    const { text, manualEmail, jobDescription, name, role, company } = body;
+    const { text, manualEmail, jobDescription, name, company, role, combineEmails, primaryAI } = body;
 
     // ── Route A: single manual email entry ──────────────────────────────────
     if (manualEmail) {
@@ -111,7 +111,9 @@ export async function POST(req: NextRequest) {
 
     if (nonDuplicateEmails.length === 0) {
       return NextResponse.json({
-        message: 'All extracted email addresses already exist in your workspace (skipped duplicates).',
+        message: validEmails.length === 1 
+          ? 'This email address already exists in your workspace.'
+          : 'All extracted email addresses already exist in your workspace (skipped duplicates).',
         count: 0,
         contacts: [],
       });
@@ -126,32 +128,43 @@ export async function POST(req: NextRequest) {
 
     const extractionDataArray = [];
 
-    for (let i = 0; i < emailOccurrences.length; i++) {
-      const current = emailOccurrences[i];
-      const prev = i > 0 ? emailOccurrences[i - 1] : null;
-      const next = i < emailOccurrences.length - 1 ? emailOccurrences[i + 1] : null;
-
-      let start = prev ? prev.index + prev.email.length : 0;
-      let end = next ? next.index : text.length;
-
-      const boundedStart = Math.max(start, current.index - 300);
-      const boundedEnd = Math.min(end, current.index + current.email.length + 300);
-
-      let rawContext = text.substring(boundedStart, boundedEnd).trim();
-      if (!rawContext) rawContext = text.trim();
-
+    if (combineEmails && nonDuplicateEmails.length > 1) {
       extractionDataArray.push({
-        email: current.email,
-        rawContext,
+        email: nonDuplicateEmails.join(', '),
+        rawContext: text.trim(),
         name: '',
         company: '',
         role: ''
       });
+    } else {
+      for (let i = 0; i < emailOccurrences.length; i++) {
+        const current = emailOccurrences[i];
+        const prev = i > 0 ? emailOccurrences[i - 1] : null;
+        const next = i < emailOccurrences.length - 1 ? emailOccurrences[i + 1] : null;
+
+        let start = prev ? prev.index + prev.email.length : 0;
+        let end = next ? next.index : text.length;
+
+        const boundedStart = Math.max(start, current.index - 300);
+        const boundedEnd = Math.min(end, current.index + current.email.length + 300);
+
+        let rawContext = text.substring(boundedStart, boundedEnd).trim();
+        if (!rawContext) rawContext = text.trim();
+
+        extractionDataArray.push({
+          email: current.email,
+          rawContext,
+          name: '',
+          company: '',
+          role: ''
+        });
+      }
     }
 
     // BULK AI EXTRACTION OF NAMES AND COMPANIES
     const profile = await Profile.findOne({});
     const candidateBio = profile?.bio || 'Not available';
+    let aiFailed = false;
 
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
@@ -169,7 +182,7 @@ Return ONLY valid JSON in this exact format:
 
 DATA:
 ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawContext })), null, 2)}`;
-      const parsed = await generateStructuredData(prompt);
+      const parsed = await generateStructuredData(prompt, true, undefined, primaryAI || 'gemini');
       if (parsed.results && Array.isArray(parsed.results)) {
         for (const aiResult of parsed.results) {
           const target = extractionDataArray.find(d => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
@@ -182,19 +195,28 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
       }
     } catch (e) {
       console.error('AI bulk extraction failed during parse-text upload.', e);
+      aiFailed = true;
     }
 
     const contactsCreatedOrUpdated = [];
     for (const data of extractionDataArray) {
-      const contact = await Contact.create({
-        email: data.email,
-        name: data.name,
-        company: data.company,
-        role: data.role,
-        rawContext: data.rawContext,
-        status: 'extracted'
-      });
-      contactsCreatedOrUpdated.push(contact);
+      try {
+        const contact = await Contact.create({
+          email: data.email,
+          name: data.name,
+          company: data.company,
+          role: data.role,
+          rawContext: data.rawContext,
+          status: 'extracted'
+        });
+        contactsCreatedOrUpdated.push(contact);
+      } catch (err: any) {
+        if (err.code === 11000) {
+          console.warn(`Skipping duplicate email during creation: ${data.email}`);
+        } else {
+          throw err;
+        }
+      }
     }
 
     await updateOutboundStatusMarkdown();
@@ -213,7 +235,9 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
     }
 
     return NextResponse.json({
-      message,
+      message: aiFailed 
+        ? `Extracted ${extractionDataArray.length} email(s) (AI parsing skipped)` 
+        : message,
       count: nonDuplicateEmails.length,
       contacts: contactsCreatedOrUpdated,
       detectedEmails: nonDuplicateEmails,

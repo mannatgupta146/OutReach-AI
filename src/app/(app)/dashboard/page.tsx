@@ -20,6 +20,7 @@ import {
   Image,
   X
 } from 'lucide-react';
+import AISelector from '@/components/AISelector';
 import Link from 'next/link';
 import { useAppStore } from '@/store/appStore';
 
@@ -59,6 +60,7 @@ export default function Dashboard() {
   // Lead entry modes: 'upload' | 'paste' | 'manual'
   const [entryMode, setEntryMode] = useState<'upload' | 'paste' | 'manual'>('upload');
   const [pasteText, setPasteText] = useState('');
+  const [combineEmails, setCombineEmails] = useState(true);
   const [manualEmail, setManualEmail] = useState('');
   const [manualName, setManualName] = useState('');
   const [manualRole, setManualRole] = useState('');
@@ -90,6 +92,20 @@ export default function Dashboard() {
       });
     }
   }, [storeProfile]);
+
+  // Dynamically detect emails as the user types/pastes text
+  useEffect(() => {
+    if (entryMode === 'paste') {
+      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+      const matches = pasteText.match(emailRegex) || [];
+      const uniqueEmails = Array.from(new Set(matches.map(e => e.toLowerCase())));
+      setDetectedEmails(uniqueEmails);
+
+      if (pasteText.trim() === '') {
+        setUploadMessage({ text: '', type: '' });
+      }
+    }
+  }, [pasteText, entryMode]);
 
   // Handle Profile Update (Bio, Name, Email, Resume PDF)
   const handleProfileSave = async (e: React.FormEvent) => {
@@ -146,7 +162,7 @@ export default function Dashboard() {
     try {
       const payload =
         entryMode === 'paste'
-          ? { text: pasteText }
+          ? { text: pasteText, combineEmails, primaryAI }
           : { manualEmail: manualEmail.trim(), jobDescription: manualJobDesc, name: manualName, role: manualRole, company: manualCompany };
 
       const res = await fetch('/api/parse-text', {
@@ -198,6 +214,7 @@ export default function Dashboard() {
     try {
       const formData = new FormData();
       formData.append('file', leadsFile);
+      formData.append('primaryAI', primaryAI);
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -237,21 +254,7 @@ export default function Dashboard() {
           </p>
         </div>
 
-        {/* Primary AI Toggle */}
-        <div className="flex items-center bg-secondary/80 border border-card-border p-1 rounded-xl shadow-inner shrink-0 h-10">
-          <button
-            onClick={() => setPrimaryAI('gemini')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-card shadow-sm text-blue-600 ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
-          >
-            Gemini
-          </button>
-          <button
-            onClick={() => setPrimaryAI('mistral')}
-            className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-card shadow-sm text-[#EA580C] ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
-          >
-            Mistral
-          </button>
-        </div>
+
       </div>
 
       {/* Metrics Grid */}
@@ -318,11 +321,18 @@ export default function Dashboard() {
 
         {/* Column Left: Add Recruiter Leads Card */}
         <div className="glass-panel rounded-2xl p-6 flex flex-col space-y-5 min-h-145">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-              <Users className="w-4 h-4" />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+                <Users className="w-4 h-4" />
+              </div>
+              <h2 className="text-lg font-semibold text-stone-900">Add Recruiter Leads</h2>
             </div>
-            <h2 className="text-lg font-semibold text-stone-900">Add Recruiter Leads</h2>
+
+            {/* Primary AI Toggle */}
+            <div className="shrink-0 flex items-center">
+              <AISelector />
+            </div>
           </div>
 
           <p className="text-sm text-muted">
@@ -476,6 +486,20 @@ export default function Dashboard() {
                     className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none font-mono leading-relaxed"
                     required
                   />
+                  {detectedEmails.length > 1 && (
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="checkbox"
+                        id="combineEmails"
+                        checked={combineEmails}
+                        onChange={(e) => setCombineEmails(e.target.checked)}
+                        className="w-4 h-4 rounded border-stone-300 text-primary focus:ring-primary cursor-pointer"
+                      />
+                      <label htmlFor="combineEmails" className="text-xs text-stone-600 font-medium cursor-pointer">
+                        Treat as a single job application (combines multiple emails into one contact)
+                      </label>
+                    </div>
+                  )}
                   {detectedEmails.length > 0 && (
                     <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl">
                       <p className="text-xs font-semibold text-blue-700 mb-1.5">📧 Detected emails:</p>

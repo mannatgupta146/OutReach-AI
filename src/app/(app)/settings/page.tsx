@@ -136,7 +136,7 @@ export default function SettingsPage() {
   return (
     <div className="animate-fade-in pb-16">
       <form onSubmit={handleProfileSave} className="space-y-6">
-        
+
         {/* Page Header */}
         <div className="space-y-1.5 pb-4 border-b border-card-border/50">
           <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">Candidate Settings</h1>
@@ -162,21 +162,21 @@ export default function SettingsPage() {
 
         {/* Stepped Layout Container Card */}
         <div className="glass-panel rounded-2xl overflow-hidden flex flex-col">
-          
+
           {/* Step Progress Indicator Bar */}
           <div className="flex items-center justify-center border-b border-card-border bg-stone-50/20 px-6 py-6 shrink-0 select-none">
             <div className="relative w-full max-w-md flex items-center justify-between">
-              
+
               {/* Progress Line Background */}
               <div className="absolute left-4 right-4 top-4 h-0.5 bg-card-border -translate-y-1/2 z-0" />
-              
+
               {/* Active Progress Line */}
-              <div 
-                className="absolute left-4 top-4 h-0.5 bg-primary -translate-y-1/2 transition-all duration-300 z-0" 
-                style={{ 
+              <div
+                className="absolute left-4 top-4 h-0.5 bg-primary -translate-y-1/2 transition-all duration-300 z-0"
+                style={{
                   right: activeTab === 'links' ? '16px' : activeTab === 'bio' ? '50%' : '100%',
                   left: '16px'
-                }} 
+                }}
               />
 
               {/* Step 1 Trigger */}
@@ -253,7 +253,7 @@ export default function SettingsPage() {
 
           {/* Active Panel View Contents */}
           <div className="flex-1 p-6 lg:p-8 bg-transparent">
-            
+
             {/* Tab Panel 1: Profile & Resume */}
             {activeTab === 'profile' && (
               <div className="space-y-6 animate-fade-in">
@@ -261,7 +261,7 @@ export default function SettingsPage() {
                   <h2 className="text-[15px] font-extrabold text-stone-900 uppercase tracking-wider">Profile Details</h2>
                   <p className="text-[13px] text-stone-500 mt-1 font-normal">Configure your credentials and upload your recruiter-facing resume.</p>
                 </div>
-                
+
                 <div className="space-y-4 max-w-xl">
                   <div>
                     <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-2">
@@ -276,7 +276,7 @@ export default function SettingsPage() {
                       required
                     />
                   </div>
-                  
+
                   <div>
                     <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-2">
                       Primary Email (For signature references)
@@ -297,7 +297,7 @@ export default function SettingsPage() {
                     Resume Attachment
                   </label>
                   <p className="text-[13px] text-stone-500 mb-3 font-normal">Upload a PDF file. This is automatically attached to outgoing emails.</p>
-                  
+
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <div className="flex-1 border border-card-border rounded-xl px-4 py-3 text-sm bg-stone-50 text-stone-755 truncate flex items-center gap-2 shadow-2xs">
                       <FileText className="w-4 h-4 text-stone-600 shrink-0" />
@@ -334,7 +334,7 @@ export default function SettingsPage() {
                   </h2>
                   <p className="text-[13px] text-stone-500 mt-1 font-normal">Outline your skills, target job titles, and experiences. The copywriter uses this context to personalize outreach pitches.</p>
                 </div>
-                
+
                 <div className="flex-1 min-h-0 pt-2">
                   <textarea
                     value={profile.bio}

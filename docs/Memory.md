@@ -97,13 +97,27 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Restored the Google official `responseSchema` protocol while explicitly stripping `max_tokens`, expanded the `maxOutputTokens` to `8192`, increased the Gemini network timeout to 45 seconds, and integrated a frontend `primaryAI` state toggle (stored in `localStorage` via Zustand `persist` middleware).
 - **Rationale**: Proxy services running "Thinking" models (`gemini-3.6-flash`) take up to 25 seconds to process outputs, and consume thousands of internal tokens for "thoughts". Hardcoded 15-second limits caused false failures, and a 2048 token limit resulted in the API abruptly terminating mid-sentence with `finishReason: MAX_TOKENS` before writing the email body. Real Google APIs strictly rejected `max_tokens` (causing 400 Bad Request errors) and generated JSON with fatal unescaped newlines unless `responseSchema` was properly sent. 
 - **Bug Fix**: By combining `responseSchema`, an extended 45-second timeout, pushing the `maxOutputTokens` budget to `8192` to give the model room to think, and removing `max_tokens`, we natively force Gemini to escape literal `\n` characters in the JSON body, preventing `JSON.parse` crashes and truncation. In the event the API still halts mid-generation, the app securely rejects the corrupted JSON via the `/\{[\s\S]*\}/` regex guard.
-- **Dynamic Failover & UI Toggle**: Re-architected `ai.ts` to dynamically select the primary execution branch based on user selection (Gemini vs. Mistral), seamlessly failing over to the secondary engine if the primary proxy drops the connection. Added persistent segmented toggle switches in both the Contacts table header and Dashboard header, styled precisely to match the bulk controls toolbar.
+- **Quadruple Failover & UI Toggle**: Re-architected `ai.ts` to dynamically select the primary execution branch based on user selection (Gemini vs. Mistral vs. Groq vs. OpenRouter), seamlessly failing over to the secondary, tertiary, and quaternary engines if the primary provider drops the connection or hits a rate limit. Added persistent segmented toggle switches in both the Contacts table header and Dashboard header (styled with Green for Gemini, Blue for Mistral, Orange for Groq, and Yellow for OpenRouter).
 - **Template UX**: The fallback template was enhanced to inject explicit bracket placeholders (e.g. `[Job Title]`) when AI fails completely, enabling effortless manual editing for the user.
+
+### N. Real-time Email Paste Detection & Combine Logic
+- **Decision**: Added a "Combine Emails" feature for Paste text to treat multiple detected emails as a single job application.
+- **Rationale**: Recruiters often share multiple emails in one post. The UI dynamically detects the number of emails in real-time (`useEffect` with regex) and only shows the "Combine" checkbox if 2 or more emails are present.
+- **Bug Fix**: Catching E11000 (MongoDB Duplicate Key) errors gracefully. Previously, pasting a combined email that already existed caused a 500 fatal crash. Now, the `Contact.create` loop uses a `try/catch` to ignore E11000, skipping duplicates safely without halting the pipeline.
+
+### O. Admin Rate Limit Bypass
+- **Decision**: Bypassed the "2 regenerations per 5 minutes" limit for the platform admin.
+- **Rationale**: Added a simple check on `profile?.email?.includes('mannatgupta')` in `/api/generate-email/route.ts` so the system administrator can debug AI outputs without being locked out.
+
+### P. Groq Model Deprecation & JSON Payload Truncation
+- **Decision**: Updated Groq inference fallback to use `openai/gpt-oss-120b` and enforced `max_tokens: 8192` in generation requests.
+- **Rationale**: Groq aggressively deprecated older `llama-3.1` and `llama-3.3-70b-versatile` models. Additionally, when using `response_format: { type: 'json_object' }`, relying on default token limits resulted in truncation and `json_validate_failed` 400 errors.
+- **UI & Prompt Enhancements**: Strengthened the AI generation prompt to strictly enforce exactly two short paragraphs, a leading greeting, double newline (`\\n\\n`) separations, and forced verbatim appending of the user's `candidateLinks` signature block at the end (with fixed un-indented `\\n` joins). Relocated the "Sent on..." timestamp into the right-side flex-alignment of the success feedback banner to conserve screen real estate.
 
 ---
 
 ## 3. Future Development Notes & Reminders
-- **Transporter Timeout**: Google SMTP can occasionally drop socket connections. If implementing bulk lists of 100+ emails, look into reuse of SMTP connections using connection pooling configs in Nodemailer:
+- **Transporter Timeout & Retries**: Google SMTP can occasionally drop socket connections or issue temporary 504s during heavy bulk outreach. We have mitigated this by implementing an exponential backoff loop in the client context (`BulkActionContext`), which automatically retries failed fetch requests up to 3 times (1s, 2s, 4s). If you wish to fortify this further on the server side for lists of 100+ emails, look into connection pooling configs in Nodemailer:
   ```typescript
   const transporter = nodemailer.createTransport({
     pool: true, // Keep connection open
@@ -122,7 +136,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 3. **Outbound APIs**: Created backend routers for image parsing (`/api/extract-image`), text parsing (`/api/parse-text`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
 4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige screens:
    - **Dashboard**: Central metrics (derived from Zustand store), profile configs, and a unified uploader dropzone (accepts PDF, image, paste, and manual entry tabs).
-   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, clickable table header sorting, compact single-line rows with `group-hover` tooltips, and split-screen GSAP-animated email editor.
+   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, Advanced Filters modal (Date Range, Target Roles, Send Attempts), clickable table header sorting, compact single-line rows with `group-hover` tooltips, and split-screen GSAP-animated email editor.
    - **Settings Hub**: 3-step wizard (Profile → Biography → Links), masked environment variables panel, SMTP diagnostics, and dynamic profile links manager.
    - **Documentation**: Structured sidebar navigation with thematic section icons, in-page TOC, and detailed setup guides.
 5. **Global Background Context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.

@@ -9,6 +9,7 @@ export interface IContact extends Document {
   status: 'extracted' | 'generating' | 'generated' | 'sending' | 'sent' | 'failed';
   subject?: string;
   body?: string;
+  sendAttempts: number;
   sentAt?: Date;
   error?: string;
   createdAt: Date;
@@ -29,6 +30,7 @@ const ContactSchema: Schema = new Schema(
     },
     subject: { type: String, required: false },
     body: { type: String, required: false },
+    sendAttempts: { type: Number, default: 0 },
     sentAt: { type: Date, required: false },
     error: { type: String, required: false },
   },

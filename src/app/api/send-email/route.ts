@@ -28,8 +28,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'This email is currently being sent.' }, { status: 400 });
     }
 
-    // Set status to sending
+    // Set status to sending and increment attempts
     contact.status = 'sending';
+    contact.sendAttempts = (contact.sendAttempts || 0) + 1;
     await contact.save();
 
     // Fetch candidate profile to attach resume

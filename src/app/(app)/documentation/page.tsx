@@ -15,7 +15,10 @@ import {
   Cpu,
   Shield,
   FileText,
-  Code
+  Code,
+  Copy,
+  Check,
+  ChevronDown
 } from 'lucide-react';
 
 type SectionType = 'getting-started' | 'smtp-setup' | 'ai-personalization' | 'troubleshooting';
@@ -54,6 +57,8 @@ export default function DocsPage() {
 function DocsContent() {
   const searchParams = useSearchParams();
   const activeSection = (searchParams.get('section') as SectionType) || 'getting-started';
+
+  const [copiedEnv, setCopiedEnv] = useState(false);
 
   // SMTP settings status
   const [smtpStatus, setSmtpStatus] = useState<{
@@ -163,7 +168,7 @@ function DocsContent() {
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
-      
+
       {/* Dynamic Documentation Portal Header */}
       <div className="space-y-1.5 pb-4 border-b border-card-border/50">
         <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
@@ -176,13 +181,13 @@ function DocsContent() {
 
       {/* Main Content Reading Area */}
       <div className="glass-panel rounded-2xl p-6 lg:p-8 bg-white shadow-2xs w-full">
-        
+
         {/* Split Layout: Content on Left (Col-span 3), Table of Contents on Right (Col-span 1) */}
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-10 items-start">
-          
+
           {/* Left Column: Active Article View */}
           <div className="lg:col-span-3 space-y-6">
-            
+
             {/* Article 1: Getting Started */}
             {activeSection === 'getting-started' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
@@ -204,23 +209,67 @@ function DocsContent() {
                     Before launching the application, copy the environment template and configure your secrets inside a local file named <code className="bg-stone-100 border border-card-border px-1.5 py-0.5 rounded font-mono text-xs">.env.local</code> in the root directory:
                   </p>
 
-                  <div className="bg-stone-900 text-stone-100 p-5 rounded-xl font-mono text-[13px] overflow-x-auto shadow-sm select-all space-y-1">
-                    <div># MongoDB Database Connection</div>
-                    <div className="text-emerald-400">MONGODB_URI=<span className="text-stone-300">mongodb+srv://&lt;username&gt;:&lt;password&gt;@cluster0.mongodb.net/jobreach</span></div>
-                    <br />
-                    <div># SMTP Server Credentials</div>
-                    <div className="text-emerald-400">SMTP_HOST=<span className="text-stone-300">smtp.gmail.com</span></div>
-                    <div className="text-emerald-400">SMTP_PORT=<span className="text-stone-300">587</span></div>
-                    <div className="text-emerald-400">SMTP_SECURE=<span className="text-stone-300">false</span> # true for port 465, false for 587</div>
-                    <div className="text-emerald-400">SMTP_USER=<span className="text-stone-300">yourname@gmail.com</span></div>
-                    <div className="text-emerald-400">SMTP_PASS=<span className="text-stone-300">abcd efgh ijkl mnop</span> # 16-character App Password</div>
-                    <br />
-                    <div># AI API Keys</div>
-                    <div className="text-emerald-400">MISTRAL_API_KEY=<span className="text-stone-300">your_mistral_api_key_here</span></div>
-                    <div className="text-emerald-400">MISTRAL_MODEL=<span className="text-stone-300">mistral-large-latest</span></div>
-                    <div className="mt-2 text-stone-500"># Optional Fallback (Gemini)</div>
-                    <div className="text-emerald-400">GEMINI_API_KEY=<span className="text-stone-300">your_gemini_api_key_here</span></div>
-                    <div className="text-emerald-400">GEMINI_MODEL=<span className="text-stone-300">gemini-3.6-flash</span></div>
+                  <div className="relative group">
+                    <button
+                      onClick={() => {
+                        const envString = `# MongoDB Database Connection
+MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/jobreach
+
+# SMTP Server Credentials
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=yourname@gmail.com
+SMTP_PASS=abcd efgh ijkl mnop
+
+# AI API Keys
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-3.6-flash
+
+# Optional Fallback (Mistral)
+MISTRAL_API_KEY=your_mistral_api_key_here
+MISTRAL_MODEL=mistral-large-latest
+
+# Optional Fallback (Groq)
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-120b
+
+# Optional Fallback (OpenRouter)
+OPENROUTER_API_KEY=your_openrouter_api_key_here
+OPENROUTER_MODEL=openai/gpt-4o`;
+                        navigator.clipboard.writeText(envString);
+                        setCopiedEnv(true);
+                        setTimeout(() => setCopiedEnv(false), 2000);
+                      }}
+                      className="absolute top-3 right-3 p-1.5 rounded-lg bg-stone-800 text-stone-400 hover:text-white hover:bg-stone-700 transition-all opacity-0 group-hover:opacity-100"
+                      title="Copy to clipboard"
+                    >
+                      {copiedEnv ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                    </button>
+                    <div className="bg-stone-900 text-stone-100 p-5 rounded-xl font-mono text-[13px] overflow-x-auto shadow-sm select-all space-y-1">
+                      <div className="text-stone-500"># MongoDB Database Connection</div>
+                      <div className="text-emerald-400">MONGODB_URI=<span className="text-stone-300">mongodb+srv://&lt;username&gt;:&lt;password&gt;@cluster0.mongodb.net/jobreach</span></div>
+                      <br />
+                      <div className="text-stone-500"># SMTP Server Credentials</div>
+                      <div className="text-emerald-400">SMTP_HOST=<span className="text-stone-300">smtp.gmail.com</span></div>
+                      <div className="text-emerald-400">SMTP_PORT=<span className="text-stone-300">587</span></div>
+                      <div className="text-emerald-400">SMTP_SECURE=<span className="text-stone-300">false</span> <span className="text-stone-500"># true for port 465, false for 587</span></div>
+                      <div className="text-emerald-400">SMTP_USER=<span className="text-stone-300">yourname@gmail.com</span></div>
+                      <div className="text-emerald-400">SMTP_PASS=<span className="text-stone-300">abcd efgh ijkl mnop</span> <span className="text-stone-500"># 16-character App Password</span></div>
+                      <br />
+                      <div className="text-stone-500"># AI API Keys</div>
+                      <div className="text-emerald-400">GEMINI_API_KEY=<span className="text-stone-300">your_gemini_api_key_here</span></div>
+                      <div className="text-emerald-400">GEMINI_MODEL=<span className="text-stone-300">gemini-3.6-flash</span></div>
+                      <div className="mt-2 text-stone-500"># Optional Fallback (Mistral)</div>
+                      <div className="text-emerald-400">MISTRAL_API_KEY=<span className="text-stone-300">your_mistral_api_key_here</span></div>
+                      <div className="text-emerald-400">MISTRAL_MODEL=<span className="text-stone-300">mistral-large-latest</span></div>
+                      <div className="mt-2 text-stone-500"># Optional Fallback (Groq)</div>
+                      <div className="text-emerald-400">GROQ_API_KEY=<span className="text-stone-300">your_groq_api_key_here</span></div>
+                      <div className="text-emerald-400">GROQ_MODEL=<span className="text-stone-300">openai/gpt-oss-120b</span></div>
+                      <div className="mt-2 text-stone-500"># Optional Fallback (OpenRouter)</div>
+                      <div className="text-emerald-400">OPENROUTER_API_KEY=<span className="text-stone-300">your_openrouter_api_key_here</span></div>
+                      <div className="text-emerald-400">OPENROUTER_MODEL=<span className="text-stone-300">openai/gpt-4o</span></div>
+                    </div>
                   </div>
                   <ul className="space-y-2 mt-4 text-stone-600">
                     <li className="flex items-start gap-2">
@@ -233,7 +282,15 @@ function DocsContent() {
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>You can provide either key, or both! The system will automatically try Mistral first, and if it fails (e.g. rate limit), it will seamlessly fallback to Gemini. Both APIs are strictly limited to a 30-second timeout and 1024 output tokens to prevent generation hangs.</span>
+                      <span>Get your <strong>Groq API Key</strong> from <a href="https://console.groq.com/" target="_blank" className="text-indigo-600 hover:underline">Groq Console</a>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>Get your <strong>OpenRouter API Key</strong> from <a href="https://openrouter.ai/keys" target="_blank" className="text-indigo-600 hover:underline">OpenRouter</a>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>You can provide any keys you want! The system runs a <strong>Triple Failover Engine</strong>. It will automatically try your selected engine first, and if it fails (e.g. rate limits), it will seamlessly fallback through the remaining engines. All APIs are strictly limited to an extended 45-second timeout and 8192 output tokens to guarantee reliable delivery.</span>
                     </li>
                   </ul>
                 </div>
@@ -244,7 +301,7 @@ function DocsContent() {
                     Understanding the Pipeline
                   </div>
                   <p className="text-stone-600 leading-relaxed font-normal">
-                    When you select a recruiter lead, OutReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the Mistral API to generate a personalized email copy based on the job details, and caches the draft inside MongoDB. You can review, edit, and send it in a single click.
+                    When you select a recruiter lead, OutReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the AI failover engine (Mistral, Gemini, Groq, OpenRouter) to generate a personalized email copy based on the job details, and caches the draft inside MongoDB. You can review, edit, and send it in a single click.
                   </p>
                 </div>
               </div>
@@ -338,7 +395,7 @@ function DocsContent() {
                   <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Cpu className="w-5 h-5 text-stone-600" /> AI Biography</h3>
                   <div className="space-y-4">
                     <p className="text-base leading-relaxed font-normal text-stone-600">
-                      The cold email generator uses Mistral models to anchor outreach writing. The model matches recruiter context (Job description inputs, company profile) with your credentials. To ensure high-response conversion, structure your biography details.
+                      The cold email generator uses advanced LLMs (Mistral, Gemini, Groq, OpenRouter) to anchor outreach writing. The model matches recruiter context (Job description inputs, company profile) with your credentials. To ensure high-response conversion, structure your biography details.
                     </p>
                   </div>
 
@@ -399,35 +456,131 @@ function DocsContent() {
             {activeSection === 'troubleshooting' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div className="space-y-4">
-                  
-                  <div id="err-535" className="p-4 rounded-xl border border-card-border bg-stone-50/40 space-y-2 scroll-mt-20">
+
+                  <div id="err-535" className="p-4 rounded-xl border border-red-200 bg-red-50/40 scroll-mt-20">
                     <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
                       <AlertCircle className="w-4 h-4 text-red-500" />
-                      Error 535: Auth
+                      Auth Error (535)
                     </div>
-                    <p className="text-sm text-stone-600 leading-relaxed pl-6 font-normal">
-                      This indicates your SMTP username or App Password is incorrect. Double-check that your Gmail address matches your <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">SMTP_USER</code>, and that the 16-character Google App Password does not contain typos or spaces.
-                    </p>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          The app is trying to send emails, but Google is blocking it because your password is wrong.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Make sure your email address is correct in the settings. You cannot use your normal Google password here. You must use a special 16-letter "App Password" without any spaces.
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
-                  <div id="err-timeout" className="p-4 rounded-xl border border-card-border bg-stone-50/40 space-y-2 scroll-mt-20">
+                  <div id="err-timeout" className="p-4 rounded-xl border border-orange-200 bg-orange-50/40 scroll-mt-20">
                     <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-amber-500" />
-                      Error: Timeout
+                      <AlertCircle className="w-4 h-4 text-orange-500" />
+                      Network Timeout
                     </div>
-                    <p className="text-sm text-stone-600 leading-relaxed pl-6 font-normal">
-                      SMTP connections via port `587` can be blocked on some secure local networks or public Wi-Fi zones. Verify that your ISP allows connections to port `587`. If you are hosting on a cloud server, check if outbound traffic rules permit standard mail ports.
-                    </p>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Your internet connection or Wi-Fi network is blocking the app from sending emails. This often happens on school or public Wi-Fi.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Try connecting to a different Wi-Fi network or using a mobile hotspot. If you are using a work computer, their security rules might be blocking it.
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
-                  <div id="err-db" className="p-4 rounded-xl border border-card-border bg-stone-50/40 space-y-2 scroll-mt-20">
+                  <div id="err-db" className="p-4 rounded-xl border border-yellow-200 bg-yellow-50/40 scroll-mt-20">
                     <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-amber-500" />
-                      Error: Database
+                      <AlertCircle className="w-4 h-4 text-yellow-500" />
+                      Database Connection
                     </div>
-                    <p className="text-sm text-stone-600 leading-relaxed pl-6 font-normal">
-                      Confirm your MongoDB database URI is correct and includes your authentication credentials. If you are using MongoDB Atlas, check if your current local IP address has been whitelisted inside the MongoDB Network Access portal.
-                    </p>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          The app cannot connect to your online database where your contacts are saved.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Make sure your database link (URI) is copied correctly in the settings. If you are using MongoDB, you must allow your current Wi-Fi's IP address in their "Network Access" settings.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-duplicate" className="p-4 rounded-xl border border-red-200 bg-red-50/40 scroll-mt-20">
+                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                      <AlertCircle className="w-4 h-4 text-red-500" />
+                      Duplicate Key (E11000)
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          You are trying to save an email address that is already in your contacts list! The database does not allow exact duplicates.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Check your contacts list to make sure this person isn't already there. If you want to change their details, click on their existing profile instead of adding a new one.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-json" className="p-4 rounded-xl border border-orange-200 bg-orange-50/40 scroll-mt-20">
+                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                      <AlertCircle className="w-4 h-4 text-orange-500" />
+                      JSON Parsing Failed
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          The AI was in the middle of writing the email, but it ran out of allowed words before it could finish its thought.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Increase the <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">max_tokens</code> setting (we recommend 8192). This gives the AI a bigger word limit so it never gets cut off mid-sentence!
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-rate" className="p-4 rounded-xl border border-yellow-200 bg-yellow-50/40 scroll-mt-20">
+                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                      <AlertCircle className="w-4 h-4 text-yellow-500" />
+                      Rate Limit Exceeded (429)
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          You are asking the AI to write too many emails too fast, and they temporarily blocked you to prevent spam.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Don't worry! Our smart system will try to use a backup AI automatically. If that fails too, just take a short break and wait a few minutes before trying again.
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
                 </div>
@@ -496,17 +649,32 @@ function DocsContent() {
               <ul className="space-y-3 text-xs font-bold text-stone-500">
                 <li>
                   <button onClick={() => scrollToSection('err-535')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Error 535: Auth
+                    Auth Error (535)
                   </button>
                 </li>
                 <li>
                   <button onClick={() => scrollToSection('err-timeout')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Error: Timeout
+                    Network Timeout
                   </button>
                 </li>
                 <li>
                   <button onClick={() => scrollToSection('err-db')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Error: Database
+                    Database Connection
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => scrollToSection('err-duplicate')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
+                    Duplicate Key (E11000)
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => scrollToSection('err-json')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
+                    JSON Parsing Failed
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => scrollToSection('err-rate')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
+                    Rate Limit Exceeded (429)
                   </button>
                 </li>
               </ul>

@@ -4,7 +4,7 @@
 OutReach AI is developed as a showcase portfolio application to demonstrate:
 1. **Full-stack Node.js/Next.js Proficiency**: Utilizing Serverless API routing alongside React state management.
 2. **AI Agent Integration**: Formatting system prompts, parsing LLM JSON schema outputs, and using AI for hyper-personalized messaging.
-3. **Outbound Operations**: Managing background database streams and connecting to standard mail transfer protocols (SMTP).
+3. **Outbound Operations**: Managing background database streams, network fault tolerance (exponential backoff), and connecting to standard mail transfer protocols (SMTP).
 
 ---
 
@@ -38,5 +38,5 @@ For users connecting via Gmail, standard passwords are not accepted. Users must 
 ## 4. Privacy & Data Ownership
 Unlike cloud-hosted SaaS tools, OutReach AI is designed to run locally:
 - **Local Database**: Candidate profiles, resumes, and contacts are stored in the user's own MongoDB database, ensuring total control over personal data.
-- **Direct API Keys**: The user connects directly to Gemini/Mistral using their own API keys, preventing third parties from harvesting or training models on their resumes.
+- **Direct API Keys**: The user connects directly to Gemini/Mistral/Groq/OpenRouter using their own API keys, preventing third parties from harvesting or training models on their resumes.
 - **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.
