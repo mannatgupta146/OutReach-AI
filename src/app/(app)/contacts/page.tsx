@@ -50,6 +50,9 @@ interface Contact {
   sendAttempts?: number;
   createdAt: string;
   updatedAt: string;
+  openedAt?: string;
+  bouncedAt?: string;
+  repliedAt?: string;
 }
 
 function ContactsWorkspaceContent() {
@@ -117,14 +120,16 @@ function ContactsWorkspaceContent() {
         gsap.killTweensOf(rightPanelRef.current);
         if (!isComposerOpenRef.current) {
           isComposerOpenRef.current = true;
+          // When mounting from localStorage, jump straight to layout instead of sweeping from right
+          const isRestored = rightPanelRef.current.style.display === "none" || !rightPanelRef.current.style.display;
           gsap.fromTo(
             rightPanelRef.current,
-            { display: "flex", width: "0%", opacity: 0, x: 40 },
+            { display: "flex", width: isRestored ? (window.innerWidth >= 1024 ? "55%" : "100%") : "0%", opacity: isRestored ? 1 : 0, x: isRestored ? 0 : 40 },
             {
               width: window.innerWidth >= 1024 ? "55%" : "100%",
               opacity: 1,
               x: 0,
-              duration: 0.55,
+              duration: isRestored ? 0 : 0.55,
               ease: "power4.out",
             }
           );
@@ -152,7 +157,7 @@ function ContactsWorkspaceContent() {
         onComplete: () => {
           gsap.set(rightPanelRef.current, { display: "none" });
           setSelectedContact(null);
-
+          localStorage.removeItem('jobreach_contacts_selected');
         }
       });
       gsap.to(leftPanelRef.current, {
@@ -162,7 +167,7 @@ function ContactsWorkspaceContent() {
       });
     } else {
       setSelectedContact(null);
-
+      localStorage.removeItem('jobreach_contacts_selected');
     }
   };
 
@@ -204,8 +209,17 @@ function ContactsWorkspaceContent() {
 
       // Check URL search parameters for initial status filter
       const statusParam = searchParams.get('status');
+      const savedStatus = localStorage.getItem('jobreach_contacts_status');
       if (statusParam) {
         setStatusFilter(statusParam);
+        localStorage.setItem('jobreach_contacts_status', statusParam);
+      } else if (savedStatus) {
+        setStatusFilter(savedStatus);
+      }
+
+      const searchParam = searchParams.get('search');
+      if (searchParam) {
+        setSearchQuery(searchParam);
       }
     };
     init();
@@ -225,17 +239,43 @@ function ContactsWorkspaceContent() {
     }
   }, [storeProfile]);
 
+  // Sync filter to localStorage
+  useEffect(() => {
+    localStorage.setItem('jobreach_contacts_status', statusFilter);
+  }, [statusFilter]);
+
   // Handle contact selection for editor
   const handleSelectContact = (contact: Contact) => {
     if (bulkStatus.inProgress) return;
     setSelectedContact(contact);
+    localStorage.setItem('jobreach_contacts_selected', contact._id);
     setEmailFields({
       subject: contact.subject || '',
       body: contact.body || ''
     });
     setFeedbackMsg({ text: '', type: '' });
-
   };
+
+
+
+  // Restore selected contact on mount once contacts are loaded
+  useEffect(() => {
+    if (contactsLoaded && storeContacts.length > 0 && !selectedContact) {
+      const savedId = localStorage.getItem('jobreach_contacts_selected');
+      if (savedId) {
+        const found = storeContacts.find((c: any) => c._id === savedId);
+        if (found) {
+          handleSelectContact(found as Contact);
+          setTimeout(() => {
+            const row = document.getElementById(`contact-row-${savedId}`);
+            if (row) {
+              row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 300);
+        }
+      }
+    }
+  }, [contactsLoaded, storeContacts]);
 
   // Add contact manually
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -815,7 +855,7 @@ function ContactsWorkspaceContent() {
                     : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'}`}
               >
                 <Filter className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Advanced Filters</span>
+                <span className={`hidden ${selectedContact ? '' : 'sm:inline'}`}>Advanced Filters</span>
                 {(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all') && (
                   <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
                 )}
@@ -828,9 +868,11 @@ function ContactsWorkspaceContent() {
               {contacts.length > 0 && (
                 <button
                   onClick={handleClearAll}
-                  className="px-3 py-2 rounded-lg border border-error/30 text-error hover:bg-error/5 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+                  title="Clear All Contacts"
+                  className="px-3 py-2 rounded-lg border border-error/30 text-error hover:bg-error/5 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
                 >
-                  Clear All
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className={`hidden ${selectedContact ? '' : 'sm:inline'}`}>Clear All</span>
                 </button>
               )}
               <button
@@ -839,10 +881,11 @@ function ContactsWorkspaceContent() {
                   setModalMessage({ text: '', type: '' });
                   setShowAddModal(true);
                 }}
+                title="Add Contact"
                 className="px-3 py-2 rounded-lg bg-primary hover:bg-primary/95 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Contact
+                <span className={`hidden ${selectedContact ? '' : 'sm:inline'}`}>Add Contact</span>
               </button>
             </div>
           </div>
@@ -923,16 +966,17 @@ function ContactsWorkspaceContent() {
                         <th className="p-3 text-right pr-4 whitespace-nowrap">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-card-border/40 text-sm">
+                    <tbody className="divide-y divide-stone-200 text-sm">
                       {filteredContacts.map((contact) => (
                         <tr
+                          id={`contact-row-${contact._id}`}
                           key={contact._id}
                           onClick={() => handleSelectContact(contact)}
                           className={`transition-colors cursor-pointer hover:bg-white/5
                           ${selectedContact?._id === contact._id ? 'bg-primary/10 border-l-2 border-primary' : ''}`}
                         >
                           {/* Company */}
-                          <td className="py-2 px-3 pl-6 font-semibold text-stone-900 max-w-36">
+                          <td className="py-4 px-3 pl-6 font-semibold text-stone-900 max-w-36">
                             <div className="relative group cursor-default">
                               <span className="block truncate">{contact.company || '-'}</span>
                               {contact.company && (
@@ -944,7 +988,7 @@ function ContactsWorkspaceContent() {
                           </td>
 
                           {/* Recruiter */}
-                          <td className="py-2 px-3 text-stone-700 max-w-28">
+                          <td className="py-4 px-3 text-stone-700 max-w-28">
                             <div className="relative group cursor-default">
                               <span className="block truncate">{contact.name || '-'}</span>
                               {contact.name && (
@@ -956,7 +1000,7 @@ function ContactsWorkspaceContent() {
                           </td>
 
                           {/* Role */}
-                          <td className="py-2 px-3 text-stone-600 font-medium max-w-42">
+                          <td className="py-4 px-3 text-stone-600 font-medium max-w-42">
                             <div className="relative group cursor-default">
                               <span className="block truncate">{contact.role || '-'}</span>
                               {contact.role && (
@@ -968,22 +1012,37 @@ function ContactsWorkspaceContent() {
                           </td>
 
                           {/* Email */}
-                          <td className="py-2 px-3 font-mono text-xs text-stone-500 max-w-64">
-                            <div className="relative group cursor-default">
-                              <span className="block truncate">{contact.email}</span>
+                          <td className="py-4 px-3 font-mono text-xs text-stone-500 max-w-64">
+                            <div className="relative group cursor-default flex flex-col gap-0.5">
+                              {contact.email.split(',').map((email: string, i: number) => (
+                                <span key={i} className="block truncate">{email.trim()}</span>
+                              ))}
                               <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
-                                <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg font-mono">{contact.email}</span>
+                                <div className="bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1.5 rounded-md shadow-lg font-mono flex flex-col gap-0.5 whitespace-nowrap">
+                                  {contact.email.split(',').map((email: string, i: number) => (
+                                    <span key={i}>{email.trim()}</span>
+                                  ))}
+                                </div>
                               </div>
                             </div>
                           </td>
 
                           {/* Status Badge */}
-                          <td className="p-3" title={contact.sentAt ? `Sent on ${formatSentAt(contact.sentAt)}` : undefined}>
-                            {getStatusBadge(contact.status)}
+                          <td className="py-4 px-3" title={contact.sentAt ? `Sent on ${formatSentAt(contact.sentAt)}` : undefined}>
+                            <div className="flex flex-col items-start gap-1.5">
+                              {contact.status === 'sent' ? (
+                                <span className="flex w-fit items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-stone-700 bg-emerald-50/50 border border-emerald-500/30 rounded-full whitespace-nowrap shadow-sm">
+                                  {contact.sentAt || contact.updatedAt ? formatSentAt((contact.sentAt || contact.updatedAt) as string).split(' at ')[0] : 'Sent'}
+                                  <Check className="w-3 h-3 text-emerald-600 stroke-3" />
+                                </span>
+                              ) : (
+                                getStatusBadge(contact.status)
+                              )}
+                            </div>
                           </td>
 
                           {/* Actions */}
-                          <td className="p-3 text-right pr-4 space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <td className="py-4 px-3 text-right pr-4 space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                             {contact.rawContext && (
                               <button
                                 onClick={() => setViewingContext(contact.rawContext || null)}
@@ -1030,7 +1089,7 @@ function ContactsWorkspaceContent() {
               <div className="p-4 border-b border-card-border flex items-center justify-between shrink-0 bg-black/10">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2.5">
-                    <h3 className="text-base font-extrabold text-white truncate">
+                    <h3 className="text-base font-extrabold text-stone-900 truncate">
                       {selectedContact.company || 'Email Draft'}
                     </h3>
                     <span className={`text-[11px] font-bold capitalize px-2 py-0.5 rounded border 
@@ -1043,16 +1102,20 @@ function ContactsWorkspaceContent() {
                             : 'bg-white/5 border-card-border text-white'}`}>
                       {selectedContact.status}
                     </span>
+
                   </div>
-                  <p className="text-xs text-stone-400 mt-1 font-mono wrap-break-word">
+                  <p className="text-xs text-stone-500 mt-1 font-mono wrap-break-word">
                     {selectedContact.email}
                   </p>
-                  {resumeName && (
-                    <div className="flex items-center gap-1.5 mt-2 text-stone-855 text-[10px] font-bold w-fit select-none bg-[#f5f2e5] border border-[#e6e2d3] px-2 py-0.5 rounded">
-                      <FileText className="w-3 h-3 text-stone-500" />
-                      <span>Resume: {resumeName}</span>
-                    </div>
-                  )}
+                  <div className="flex items-center flex-wrap gap-2 mt-2">
+                    {resumeName && (
+                      <div className="flex items-center gap-1.5 text-stone-855 text-[10px] font-bold w-fit select-none bg-[#f5f2e5] border border-[#e6e2d3] px-2 py-0.5 rounded">
+                        <FileText className="w-3 h-3 text-stone-500" />
+                        <span>Resume: {resumeName}</span>
+                      </div>
+                    )}
+
+                  </div>
                 </div>
 
                 {/* Actions Header (Close editor, Edit Lead, View Context) */}
@@ -1157,7 +1220,7 @@ function ContactsWorkspaceContent() {
                 )}
 
                 {/* Warnings and messages */}
-                {((selectedContact.status === 'failed' && selectedContact.error) || feedbackMsg.text) && (
+                {((selectedContact.status === 'failed' && selectedContact.error) || feedbackMsg.text || selectedContact.status === 'sent') && (
                   <div className="mt-4 shrink-0 space-y-2">
                     {selectedContact.status === 'failed' && selectedContact.error && (
                       <div className="p-2.5 bg-error/10 text-error border border-error/20 rounded-xl flex items-start gap-1.5 text-xs">
@@ -1177,7 +1240,19 @@ function ContactsWorkspaceContent() {
                           <span>{feedbackMsg.text}</span>
                         </div>
                         {feedbackMsg.type === 'success' && selectedContact.status === 'sent' && selectedContact.sentAt && (
-                          <span className="opacity-80 font-medium whitespace-nowrap">Sent on {formatSentAt(selectedContact.sentAt)}</span>
+                          <span className="opacity-80 font-medium whitespace-nowrap">{formatSentAt(selectedContact.sentAt)}</span>
+                        )}
+                      </div>
+                    )}
+
+                    {selectedContact.status === 'sent' && !feedbackMsg.text && (
+                      <div className="p-2.5 bg-success/10 text-success border border-success/20 rounded-xl flex items-center justify-between gap-1.5 text-xs">
+                        <div className="flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span className="font-semibold">Successfully Sent</span>
+                        </div>
+                        {(selectedContact.sentAt || selectedContact.updatedAt) && (
+                          <span className="opacity-80 font-medium whitespace-nowrap">{formatSentAt((selectedContact.sentAt || selectedContact.updatedAt) as string)}</span>
                         )}
                       </div>
                     )}

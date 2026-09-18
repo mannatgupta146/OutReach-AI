@@ -1,0 +1,718 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import {
+  BarChart3,
+  Mail,
+  Eye,
+  XCircle,
+  MessageCircle,
+  MousePointerClick,
+  Activity,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  PieChart as PieChartIcon,
+  Info
+} from 'lucide-react';
+import Link from 'next/link';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
+import { useAppStore } from '@/store/appStore';
+
+export default function AnalyticsDashboard() {
+  const { contacts, contactsLoaded, loadContacts } = useAppStore();
+  const [activeTab, setActiveTab] = useState<'sending' | 'roles'>('sending');
+  const [loading, setLoading] = useState(!contactsLoaded);
+  const [timeView, setTimeView] = useState<'day' | 'week' | 'month'>('day');
+  const [offset, setOffset] = useState(0);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [selectedRoleKey, setSelectedRoleKey] = useState<string | null>(null);
+  const roleContactsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selectedRoleKey && roleContactsRef.current) {
+      setTimeout(() => {
+        roleContactsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+    }
+  }, [selectedRoleKey]);
+
+  // Restore tab from localStorage on mount
+  useEffect(() => {
+    const savedTab = localStorage.getItem('jobreach_analytics_tab');
+    if (savedTab === 'sending' || savedTab === 'roles') {
+      setActiveTab(savedTab);
+    }
+  }, []);
+
+  const handleTabChange = (tab: 'sending' | 'roles') => {
+    setActiveTab(tab);
+    localStorage.setItem('jobreach_analytics_tab', tab);
+  };
+
+  useEffect(() => {
+    setOffset(0);
+    setSelectedKey(null);
+  }, [timeView]);
+
+  useEffect(() => {
+    async function init() {
+      if (!contactsLoaded) {
+        await loadContacts();
+      }
+      setLoading(false);
+    }
+    init();
+  }, [contactsLoaded, loadContacts]);
+
+  // Derive stats from cached contacts
+  const totalLeads = contacts.length;
+  const sentEmails = contacts.filter(c => c.status === 'sent').length;
+  const openedEmails = contacts.filter(c => c.status === 'sent' && c.openedAt).length;
+  const bouncedEmails = contacts.filter(c => c.status === 'sent' && c.bouncedAt).length;
+  const repliedEmails = contacts.filter(c => c.status === 'sent' && c.repliedAt).length;
+  const failedEmails = contacts.filter(c => c.status === 'failed').length;
+
+  const openRate = sentEmails > 0 ? Math.round((openedEmails / sentEmails) * 100) : 0;
+  const bounceRate = sentEmails > 0 ? Math.round((bouncedEmails / sentEmails) * 100) : 0;
+  const replyRate = sentEmails > 0 ? Math.round((repliedEmails / sentEmails) * 100) : 0;
+
+  // Calculate Weekly Stats relative to today so the graph is always anchored to the current date
+  const sentContactsList = contacts.filter(c => c.status === 'sent' && c.updatedAt);
+  const latestDate = new Date();
+  const oldestDate = sentContactsList.length > 0
+    ? new Date(Math.min(...sentContactsList.map(c => new Date(c.updatedAt).getTime())))
+    : new Date();
+
+  const oneDayAgo = new Date(latestDate);
+  oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+
+  const oneWeekAgo = new Date(latestDate);
+  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+
+  const oneMonthAgo = new Date(latestDate);
+  oneMonthAgo.setDate(oneMonthAgo.getDate() - 30);
+
+  const sentToday = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) > oneDayAgo).length;
+  const sentThisWeek = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) > oneWeekAgo).length;
+  const sentThisMonth = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) > oneMonthAgo).length;
+
+  // Compute Time-Series Data (Emails Sent per view)
+  const maxItems = 12;
+  const buckets: { key: string; date: string; count: number; contacts: any[] }[] = [];
+
+  const graphEndDate = new Date(latestDate);
+  if (timeView === 'day') {
+    graphEndDate.setDate(graphEndDate.getDate() - (offset * maxItems));
+  } else if (timeView === 'week') {
+    graphEndDate.setDate(graphEndDate.getDate() - (offset * maxItems * 7));
+  } else if (timeView === 'month') {
+    graphEndDate.setMonth(graphEndDate.getMonth() - (offset * maxItems));
+  }
+
+  if (timeView === 'day') {
+    for (let i = maxItems - 1; i >= 0; i--) {
+      const d = new Date(graphEndDate);
+      d.setDate(graphEndDate.getDate() - i);
+      buckets.push({
+        key: d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
+        date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        count: 0,
+        contacts: []
+      });
+    }
+  } else if (timeView === 'week') {
+    for (let i = maxItems - 1; i >= 0; i--) {
+      const d = new Date(graphEndDate);
+      d.setDate(graphEndDate.getDate() - (i * 7));
+      const firstDayOfWeek = new Date(d);
+      firstDayOfWeek.setDate(d.getDate() - d.getDay());
+      buckets.push({
+        key: firstDayOfWeek.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
+        date: firstDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        count: 0,
+        contacts: []
+      });
+    }
+  } else if (timeView === 'month') {
+    for (let i = maxItems - 1; i >= 0; i--) {
+      const d = new Date(graphEndDate);
+      d.setMonth(graphEndDate.getMonth() - i);
+      buckets.push({
+        key: d.toLocaleDateString('en-US', { year: 'numeric', month: 'short' }),
+        date: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
+        count: 0,
+        contacts: []
+      });
+    }
+  }
+
+  contacts
+    .filter(c => c.status === 'sent' && c.updatedAt)
+    .forEach(contact => {
+      const date = new Date(contact.updatedAt);
+      let keyStr = '';
+      if (timeView === 'day') {
+        keyStr = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      } else if (timeView === 'week') {
+        const firstDayOfWeek = new Date(date);
+        firstDayOfWeek.setDate(date.getDate() - date.getDay());
+        keyStr = firstDayOfWeek.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+      } else if (timeView === 'month') {
+        keyStr = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
+      }
+
+      const bucket = buckets.find(b => b.key === keyStr);
+      if (bucket) {
+        bucket.count += 1;
+        bucket.contacts.push(contact);
+      }
+    });
+
+  let canGoOlder = false;
+  if (buckets.length > 0) {
+    const oldestVisibleDate = new Date(buckets[0].key);
+    canGoOlder = oldestVisibleDate > oldestDate;
+  }
+
+  const chartData = buckets;
+
+  const maxCount = Math.max(...chartData.map(d => d.count), 1);
+
+  // Normalize roles helper
+  const normalizeRole = (rawRole: string | undefined) => {
+    if (!rawRole) return 'Unknown';
+    const r = rawRole.trim();
+    const lower = r.toLowerCase();
+    if (/\bhr\b/.test(lower) || lower.includes('human resource') || lower.includes('talent') || lower.includes('recruit') || lower.includes('people') || lower.includes('hiring') || lower.includes('staffing') || lower.includes('employee benefits')) {
+      return 'Human Resources & Recruiting';
+    }
+    if (lower.includes('ui/ux') || lower.includes('design') || lower.includes('graphic')) {
+      return 'Design & UI/UX';
+    }
+    if (lower.includes('mern') || lower.includes('node.js') || lower.includes('react') || lower.includes('node ') || lower.includes('mongo') || lower.includes('express')) {
+      return 'MERN Stack Engineering';
+    }
+    if (lower.includes('frontend') || lower.includes('front-end') || lower.includes('front end')) {
+      return 'Frontend Engineering';
+    }
+    if (/\bai\b/.test(lower) || /\bml\b/.test(lower) || lower.includes('artificial intelligence') || lower.includes('machine learning') || lower.includes('data scien') || lower.includes('deep learning') || /\bnlp\b/.test(lower) || /\bllm\b/.test(lower) || lower.includes('genai') || lower.includes('generative ai')) {
+      return 'AI & Machine Learning';
+    }
+    if (lower.includes('backend') || lower.includes('back-end') || lower.includes('back end') || lower.includes('ruby') || lower.includes('rails')) {
+      return 'Backend Engineering';
+    }
+    if (lower.includes('fullstack') || lower.includes('full-stack') || lower.includes('full stack')) {
+      return 'Fullstack Engineering';
+    }
+    if (/\bqa\b/.test(lower) || lower.includes('test') || lower.includes('quality') || /\bsdet\b/.test(lower)) {
+      return 'Quality Assurance & Testing';
+    }
+    if (lower.includes('software engineer') || lower.includes('software developer') || lower.includes('software development') || /\bsde\b/.test(lower) || /\bswe\b/.test(lower) || lower.includes('sde1') || lower.includes('sde2') || lower.includes('swe1') || lower.includes('swe2') || lower.includes('founding engineer') || lower.includes('engineer') || lower.includes('developer')) {
+      return 'Software Engineering';
+    }
+    if (lower.includes('intern') || lower.includes('trainee') || lower.includes('graduate')) {
+      return 'Interns & Trainees';
+    }
+    return r;
+  };
+
+  // Calculate Role Distribution
+  const roleDataMap = new Map<string, number>();
+  contacts.filter(c => c.status === 'sent').forEach(c => {
+    const role = normalizeRole(c.role);
+    roleDataMap.set(role, (roleDataMap.get(role) || 0) + 1);
+  });
+  type RoleEntry = { name: string; value: number; subRoles?: string };
+  let sortedRoles: RoleEntry[] = Array.from(roleDataMap.entries())
+    .map(([name, value]) => ({ name, value }))
+    .sort((a, b) => b.value - a.value);
+
+  let topRoleNames: string[] = sortedRoles.map(r => r.name);
+  if (sortedRoles.length > 10) {
+    const topRoles = sortedRoles.slice(0, 10);
+    topRoleNames = topRoles.map(r => r.name);
+    const otherRoles = sortedRoles.slice(10);
+    const otherCount = otherRoles.reduce((sum, role) => sum + role.value, 0);
+    const otherNames = otherRoles.map(r => `${r.name} (${r.value})`).join(', ');
+    topRoles.push({ name: 'Other Roles', value: otherCount, subRoles: otherNames });
+    sortedRoles = topRoles;
+  }
+
+  const roleData = sortedRoles;
+
+  let selectedRoleContacts: typeof contacts = [];
+  if (selectedRoleKey) {
+    if (selectedRoleKey === 'Other Roles') {
+      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && c.role && !topRoleNames.includes(normalizeRole(c.role)));
+    } else {
+      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && c.role && normalizeRole(c.role) === selectedRoleKey);
+    }
+  }
+
+  const COLORS = ['#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#f59e0b', '#ef4444', '#10b981'];
+
+  if (loading) {
+    return (
+      <div className="flex-1 flex items-center justify-center min-h-[50vh]">
+        <div className="flex flex-col items-center justify-center space-y-4">
+          <div className="w-8 h-8 border-4 border-primary/30 border-t-primary rounded-full animate-spin"></div>
+          <p className="text-sm font-semibold text-stone-500 animate-pulse uppercase tracking-widest">Loading Analytics...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8 animate-fade-in pb-12 [&_.recharts-wrapper]:outline-none! [&_.recharts-surface]:outline-none! [&_svg]:outline-none! [&_path]:outline-none! [&_rect]:outline-none! [&_g]:outline-none!">
+      {/* Header section */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-card-border/50">
+        <div className="flex-1 min-w-0 pr-4 space-y-1.5">
+          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 truncate">
+            Analytics Dashboard
+          </h1>
+          <p className="text-sm text-stone-500 mt-1.5">
+            Track your campaign success, open rates, and deliverability metrics in real-time using our embedded pixel tracking technology.
+          </p>
+        </div>
+      </div>
+
+      {/* Tab Navigation */}
+      <div className="flex items-center gap-6 border-b border-stone-200/60 mt-2">
+        <button
+          onClick={() => handleTabChange('sending')}
+          className={`pb-3 text-sm font-bold border-b-2 transition-colors ${
+            activeTab === 'sending' 
+              ? 'border-primary text-stone-900' 
+              : 'border-transparent text-stone-400 hover:text-stone-700 hover:border-stone-300'
+          }`}
+        >
+          Sending Progress
+        </button>
+        <button
+          onClick={() => handleTabChange('roles')}
+          className={`pb-3 text-sm font-bold border-b-2 transition-colors ${
+            activeTab === 'roles' 
+              ? 'border-primary text-stone-900' 
+              : 'border-transparent text-stone-400 hover:text-stone-700 hover:border-stone-300'
+          }`}
+        >
+          Role Distribution
+        </button>
+      </div>
+
+      {activeTab === 'sending' ? (
+        <div className="space-y-6 animate-fade-in">
+
+        {/* KPI CARDS */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+          {/* Metric 1 */}
+          <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted font-medium uppercase tracking-wider">Today Sent</p>
+              <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+                <Mail className="w-4 h-4" />
+              </div>
+            </div>
+            <h3 className="text-3xl font-bold mt-2 text-stone-900">
+              {sentToday}
+            </h3>
+            <p className="text-xs text-muted mt-2">Emails dispatched in the last 24 hours</p>
+          </div>
+
+          {/* Metric 2 */}
+          <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted font-medium uppercase tracking-wider">Weekly Sent</p>
+              <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
+                <Activity className="w-4 h-4" />
+              </div>
+            </div>
+            <h3 className="text-3xl font-bold mt-2 text-stone-900">
+              {sentThisWeek}
+            </h3>
+            <p className="text-xs text-muted mt-2">Emails dispatched in the last 7 days</p>
+          </div>
+
+          {/* Metric 3 */}
+          <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+            <div className="flex items-center justify-between">
+              <p className="text-xs text-muted font-medium uppercase tracking-wider">Monthly Sent</p>
+              <div className="w-8 h-8 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center border border-orange-100">
+                <BarChart3 className="w-4 h-4" />
+              </div>
+            </div>
+            <h3 className="text-3xl font-bold mt-2 text-stone-900">
+              {sentThisMonth}
+            </h3>
+            <p className="text-xs text-muted mt-2">Emails dispatched in the last 30 days</p>
+          </div>
+
+        </div>
+
+        {/* TIME-SERIES BAR CHART */}
+        <div className="glass-panel p-6 rounded-2xl mt-6 relative overflow-hidden">
+          <div className="flex items-center justify-between mb-8">
+            <div>
+              <h2 className="text-lg font-bold text-stone-900 flex items-center gap-2">
+                <Activity className="w-5 h-5 text-primary" /> Sending Velocity
+              </h2>
+              <p className="text-xs text-muted mt-1">Emails dispatched over the last 12 {timeView === 'day' ? 'days' : timeView === 'week' ? 'weeks' : 'months'}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex bg-stone-100 p-1 rounded-xl shadow-inner border border-stone-200/60">
+                <button
+                  onClick={() => setTimeView('day')}
+                  className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all ${timeView === 'day' ? 'bg-white text-stone-900 shadow-sm border border-stone-200/60' : 'text-stone-500 hover:text-stone-700'}`}
+                >
+                  Day
+                </button>
+                <button
+                  onClick={() => setTimeView('week')}
+                  className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all ${timeView === 'week' ? 'bg-white text-stone-900 shadow-sm border border-stone-200/60' : 'text-stone-500 hover:text-stone-700'}`}
+                >
+                  Week
+                </button>
+                <button
+                  onClick={() => setTimeView('month')}
+                  className={`px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all ${timeView === 'month' ? 'bg-white text-stone-900 shadow-sm border border-stone-200/60' : 'text-stone-500 hover:text-stone-700'}`}
+                >
+                  Month
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4 mt-4">
+            {/* Left Button */}
+            <button
+              onClick={() => setOffset(o => o + 1)}
+              disabled={!canGoOlder}
+              className={`shrink-0 p-2 bg-white rounded-full shadow-sm border border-stone-200 transition-all ${!canGoOlder ? 'text-stone-300 opacity-40 cursor-not-allowed shadow-none' : 'text-stone-500 hover:text-stone-900 hover:bg-stone-50'}`}
+              title="Older"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-end justify-between w-full h-52 pb-4 px-2">
+              {chartData.length === 0 ? (
+                <div className="w-full h-full flex items-center justify-center text-sm font-medium text-stone-400">
+                  No email sending data available yet.
+                </div>
+              ) : (
+                chartData.map((data, idx) => {
+                  const heightPercentage = (data.count / maxCount) * 100;
+                  return (
+                    <div
+                      key={idx}
+                      onClick={() => data.count > 0 && setSelectedKey(selectedKey === data.key ? null : data.key)}
+                      className={`flex flex-col items-center flex-1 max-w-12 gap-2 group h-full justify-end ${data.count > 0 ? 'cursor-pointer' : 'cursor-default'}`}
+                    >
+                      {/* Tooltip on Hover or Active Data */}
+                      <div className={`transition-all duration-200 text-[11px] font-extrabold shadow-md border px-2.5 py-1 rounded-lg mb-1 pointer-events-none z-10 whitespace-nowrap ${data.count > 0 ? 'opacity-100 translate-y-0' : 'opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0'} ${selectedKey === data.key ? 'bg-primary text-white border-primary shadow-primary/30 scale-110' : 'bg-white text-stone-700 border-stone-200'} ${selectedKey && data.key !== selectedKey && data.count > 0 ? 'opacity-30' : ''}`}>
+                        {data.count} sent
+                      </div>
+                      {/* The Bar */}
+                      <div
+                        className={`w-full bg-primary/80 rounded-t-xl transition-all duration-300 ease-out shadow-sm shadow-primary/20 ${data.count > 0 ? 'group-hover:bg-primary group-hover:-translate-y-0.5' : ''} ${selectedKey === data.key ? 'bg-primary shadow-lg shadow-primary/40 -translate-y-1' : ''} ${selectedKey && data.key !== selectedKey ? 'opacity-30' : ''}`}
+                        style={{ height: `${Math.max(heightPercentage, 2)}%`, minHeight: '4px' }}
+                      ></div>
+                      {/* The Label */}
+                      <div className="text-[10px] font-bold text-stone-500 whitespace-nowrap w-full text-center pt-1 pb-0.5">
+                        {data.date}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Right Button */}
+            <button
+              onClick={() => setOffset(o => Math.max(0, o - 1))}
+              disabled={offset === 0}
+              className={`shrink-0 p-2 bg-white rounded-full shadow-sm border border-stone-200 text-stone-500 transition-all ${offset === 0 ? 'opacity-40 cursor-not-allowed shadow-none' : 'hover:text-stone-900 hover:bg-stone-50'}`}
+              title="Newer"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {selectedKey && (
+          <div className="glass-panel p-6 rounded-2xl mt-6 animate-scale-in">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-lg font-bold text-stone-900 flex items-center gap-2">
+                  <Mail className="w-5 h-5 text-primary" /> Emails Sent
+                </h3>
+                <p className="text-xs text-stone-500 mt-1">
+                  A total of <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.count} emails</span> were dispatched on <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.date}</span>.
+                </p>
+              </div>
+              <button
+                onClick={() => setSelectedKey(null)}
+                className="p-2 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-all"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 max-h-100 overflow-y-auto custom-scrollbar pr-2">
+              {[...(buckets.find(b => b.key === selectedKey)?.contacts || [])]
+                .sort((a, b) => new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime())
+                .map((contact, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-4 rounded-xl border border-stone-200/60 bg-stone-50/50 hover:bg-white hover:shadow-sm transition-all group">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center flex-1 pr-6">
+
+                      {/* 1. Company & Email */}
+                      <div className="flex flex-col sm:col-span-4 min-w-0">
+                        <span className="text-sm font-bold text-primary truncate">{contact.company || 'No Company'}</span>
+                        <div className="flex flex-col mt-0.5 gap-0.5">
+                          {contact.email.split(',').map((email: string, i: number) => (
+                            <span key={i} className="text-xs font-mono text-stone-500 truncate">
+                              {email.trim()}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 2. Role */}
+                      <div className="flex flex-col sm:col-span-4">
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Role</span>
+                        <span className="text-sm font-medium text-stone-700 truncate">{contact.role || 'No Role'}</span>
+                      </div>
+
+                      {/* 3. Recruiter */}
+                      <div className="flex flex-col sm:col-span-2">
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Recruiter</span>
+                        <span className="text-sm font-medium text-stone-900 truncate">{contact.name || 'Unknown'}</span>
+                      </div>
+
+                      {/* 4. Time */}
+                      <div className="flex flex-col sm:col-span-2 sm:items-end">
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Time</span>
+                        <span className="text-sm font-bold text-stone-500">
+                          {contact.updatedAt ? new Date(contact.updatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '-'}
+                        </span>
+                      </div>
+
+                    </div>
+                    <Link
+                      href={`/contacts?search=${encodeURIComponent(contact.email)}`}
+                      className="p-2 shrink-0 bg-white border border-stone-200 rounded-lg text-stone-500 hover:text-primary hover:border-primary/30 shadow-sm opacity-0 group-hover:opacity-100 transition-all"
+                      title="View Contact"
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
+      </div>
+      ) : (
+        <div className="animate-fade-in">
+
+      {/* ROLE DISTRIBUTION PIE CHART */}
+      <div className="glass-panel p-6 rounded-2xl relative flex flex-col">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+              <h2 className="text-xl font-bold text-stone-900 tracking-tight flex items-center gap-2">
+                <PieChartIcon className="w-6 h-6 text-indigo-500" />
+                Recipient Job Titles
+                <span className="text-sm font-bold bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full ml-2">
+                  Total: {contacts.filter(c => c.status === 'sent').length}
+                </span>
+              </h2>
+              <p className="text-sm text-stone-500 mt-1 max-w-xl leading-relaxed">
+                Breakdown of the job titles of the people receiving your emails. Click any slice to view corresponding contacts.
+              </p>
+          </div>
+        </div>
+        {roleData.length === 0 ? (
+          <div className="w-full h-100 flex items-center justify-center text-sm font-medium text-stone-400">
+            No role data available yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start mt-4">
+
+            {/* PIE CHART (LEFT) */}
+            <div className="relative w-full flex justify-center [&_.recharts-wrapper]:outline-none! focus:outline-none" style={{ height: '400px' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart className="focus:outline-none" style={{ outline: 'none' }}>
+                  <Pie
+                    data={roleData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={100}
+                    outerRadius={140}
+                    paddingAngle={5}
+                    dataKey="value"
+                    stroke="none"
+                    style={{ outline: 'none' }}
+                  >
+                    {roleData.map((entry, index) => (
+                      <Cell 
+                        key={`cell-${index}`} 
+                        fill={COLORS[index % COLORS.length]} 
+                        style={{ outline: 'none' }} 
+                        className="focus:outline-none cursor-pointer hover:opacity-80 transition-opacity" 
+                        onClick={() => setSelectedRoleKey(entry.name === selectedRoleKey ? null : entry.name)}
+                      />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip
+                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)' }}
+                    itemStyle={{ color: '#1c1917', fontWeight: 600 }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+
+            {/* CUSTOM LEGEND TABLE (RIGHT) */}
+            <div className="w-full h-full pr-2">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-stone-200/60">
+                    <th className="pb-3 text-xs font-bold text-stone-400 uppercase tracking-wider">Role</th>
+                    <th className="pb-3 text-xs font-bold text-stone-400 uppercase tracking-wider text-right">Count</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-200/60">
+                  {roleData.map((entry, index) => (
+                    <tr 
+                      key={index} 
+                      className={`hover:bg-stone-50/50 transition-colors cursor-pointer ${selectedRoleKey === entry.name ? 'bg-stone-50/80' : ''}`}
+                      onClick={() => setSelectedRoleKey(entry.name === selectedRoleKey ? null : entry.name)}
+                    >
+                      <td className="py-2 px-2">
+                        <div className="flex items-start gap-2.5">
+                          <div
+                            className="w-2.5 h-2.5 rounded-full shrink-0 mt-0.5"
+                            style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                          />
+                          <div className="flex flex-col min-w-0">
+                            <div className="flex items-center gap-1.5 max-w-50 lg:max-w-70" title={entry.name}>
+                              <span className="text-xs font-semibold text-stone-700 truncate">
+                                {entry.name}
+                              </span>
+                              {entry.name === 'Human Resources & Recruiting' && (
+                                <div className="group/hr relative flex items-center shrink-0">
+                                  <Info className="w-3.5 h-3.5 text-stone-400 hover:text-indigo-500 transition-colors cursor-help" />
+                                  <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-48 p-2 bg-stone-900 text-white text-[10px] font-medium rounded-lg opacity-0 group-hover/hr:opacity-100 pointer-events-none transition-all duration-200 shadow-xl z-50 text-center leading-relaxed translate-y-1 group-hover/hr:translate-y-0 whitespace-normal">
+                                    These are the recruiters you emailed, not the jobs you applied for.
+                                    <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-stone-900 rotate-45"></div>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                            {entry.subRoles && (
+                              <span className="text-[10px] text-stone-400 mt-0.5 line-clamp-2 max-w-50 lg:max-w-70" title={entry.subRoles}>
+                                Includes: {entry.subRoles}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2 px-2 text-right">
+                        <span className="text-xs font-bold text-stone-900 bg-stone-100 px-1.5 py-0.5 rounded-md">
+                          {entry.value}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+        )}
+      </div>
+
+        {selectedRoleKey && (
+          <div ref={roleContactsRef} className="glass-panel p-6 rounded-2xl mt-6 animate-scale-in">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h3 className="text-lg font-bold text-stone-900 flex items-center gap-2">
+                  <PieChartIcon className="w-5 h-5 text-indigo-500" /> Contacts in Role
+                </h3>
+                <p className="text-xs text-stone-500 mt-1">
+                  Showing <span className="font-bold text-stone-700">{selectedRoleContacts.length} recipients</span> with a job title in <span className="font-bold text-stone-700">{selectedRoleKey}</span>.
+                </p>
+                {selectedRoleKey === 'Human Resources & Recruiting' && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 text-xs font-medium px-2.5 py-1.5 rounded-md border border-amber-200">
+                    <Info className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Note: These are the recruiters you emailed, not the jobs you applied for.</span>
+                  </div>
+                )}
+              </div>
+              <button
+                onClick={() => setSelectedRoleKey(null)}
+                className="p-2 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-all"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 max-h-100 overflow-y-auto custom-scrollbar pr-2">
+              {[...selectedRoleContacts]
+                .sort((a, b) => new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime())
+                .map((contact, idx) => (
+                  <div key={idx} className="flex items-center justify-between p-4 rounded-xl border border-stone-200/60 bg-stone-50/50 hover:bg-white hover:shadow-sm transition-all group">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center flex-1 pr-6">
+
+                      {/* 1. Company & Email */}
+                      <div className="flex flex-col sm:col-span-4 min-w-0">
+                        <span className="text-sm font-bold text-primary truncate">{contact.company || 'No Company'}</span>
+                        <div className="flex flex-col mt-0.5 gap-0.5">
+                          {contact.email.split(',').map((email: string, i: number) => (
+                            <span key={i} className="text-xs font-mono text-stone-500 truncate">
+                              {email.trim()}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* 2. Role */}
+                      <div className="flex flex-col sm:col-span-4">
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Role</span>
+                        <span className="text-sm font-medium text-stone-700 truncate">{contact.role || 'No Role'}</span>
+                      </div>
+
+                      {/* 3. Recruiter */}
+                      <div className="flex flex-col sm:col-span-2">
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Recruiter</span>
+                        <span className="text-sm font-medium text-stone-900 truncate">{contact.name || 'Unknown'}</span>
+                      </div>
+
+                      {/* 4. Time */}
+                      <div className="flex flex-col sm:col-span-2 sm:items-end">
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Time</span>
+                        <span className="text-sm font-bold text-stone-500">
+                          {contact.updatedAt ? new Date(contact.updatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '-'}
+                        </span>
+                      </div>
+
+                    </div>
+                    <Link
+                      href={`/contacts?search=${encodeURIComponent(contact.email)}`}
+                      className="p-2 shrink-0 bg-white border border-stone-200 rounded-lg text-stone-500 hover:text-primary hover:border-primary/30 shadow-sm opacity-0 group-hover:opacity-100 transition-all"
+                      title="View Contact"
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
+    </div>
+      )}
+
+    </div>
+  );
+}

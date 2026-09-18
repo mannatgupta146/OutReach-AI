@@ -56,7 +56,19 @@ export default function DocsPage() {
 
 function DocsContent() {
   const searchParams = useSearchParams();
-  const activeSection = (searchParams.get('section') as SectionType) || 'getting-started';
+  const [activeSection, setActiveSection] = useState<SectionType>('getting-started');
+
+  useEffect(() => {
+    const sectionFromUrl = searchParams.get('section') as SectionType;
+    const savedSection = localStorage.getItem('jobreach_docs_section') as SectionType;
+
+    if (sectionFromUrl) {
+      setActiveSection(sectionFromUrl);
+      localStorage.setItem('jobreach_docs_section', sectionFromUrl);
+    } else if (savedSection) {
+      setActiveSection(savedSection);
+    }
+  }, [searchParams]);
 
   const [copiedEnv, setCopiedEnv] = useState(false);
 

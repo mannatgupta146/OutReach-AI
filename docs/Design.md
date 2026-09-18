@@ -76,6 +76,9 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 - **AI Toggles**: Nested in an inner-shadowed container (`bg-secondary/80`). The active item illuminates distinctly (Gemini becomes Green, Mistral becomes Blue, Groq becomes Orange, OpenRouter becomes Yellow).
 - **Individual Setting Pills**: Delay and Batch settings are split into their own distinct, fully interactive `bg-stone-100` pills (providing darker contrast against the white header). When hovered, the *entire pill* (icon, label, and selector) reacts seamlessly, transitioning the background to `bg-stone-200`. Native dropdowns are locked to `color-scheme: dark` to ensure a clean, opaque contrast against the light UI.
 
+### Dynamic Screen-Responsive Toolbars
+- To preserve strict horizontal spacing when the split-screen GSAP email composer is active, the left-hand toolbar buttons (e.g., "Advanced Filters", "Clear All", "Add Contact") dynamically hide their text strings (`hidden sm:inline` collapses completely via `selectedContact ? 'hidden' : 'sm:inline'`) leaving only their raw icons.
+
 ### Custom Scrollbar
 - Minimalist 6px wide scrollbar.
 - Track matches the background (`#FCFBF8`).
@@ -94,9 +97,10 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 
 Smooth micro-interactions are crucial for a premium feel.
 - **Fade In**: Base views utilize an `.animate-fade-in` utility.
-- **Scale / Slide In**: Side panels and modals slide in from the right with a smooth bezier curve (`.animate-scale-in`).
+- **Scale / Slide In**: Side panels and modals slide in from the right with a smooth bezier curve (`.animate-scale-in`). When panels mount instantly from cached `localStorage` state on page reload, animation durations dynamically skip (`duration: 0`) to prevent jarring slide-ins upon refresh.
 - **Subtle Pulse**: Used for loading states or AI generation indicators (`.animate-pulse-subtle` - 3s ease-in-out).
 - **Universal Transitions**: Hover effects on buttons, cards, and borders use `transition-all 0.25s cubic-bezier(0.16, 1, 0.3, 1)`.
+- **Dynamic Auto-Scroll**: Heavy data views (Pie Charts, Deep Table Restorations) execute 300ms delayed `scrollIntoView({ behavior: 'smooth', block: 'center' })` triggers. This algorithmically sweeps the user's viewport directly down to actively opened table rows or analytics panels upon click/reload, removing manual scrolling friction.
 
 ### Premium Landing Page Immersions
 - **Lenis Smooth Scroll**: Overrides the browser's native rigid scroll with physics-based buttery easing.

@@ -14,6 +14,9 @@ export interface IContact extends Document {
   error?: string;
   createdAt: Date;
   updatedAt: Date;
+  openedAt?: Date;
+  bouncedAt?: Date;
+  repliedAt?: Date;
 }
 
 const ContactSchema: Schema = new Schema(
@@ -33,6 +36,9 @@ const ContactSchema: Schema = new Schema(
     sendAttempts: { type: Number, default: 0 },
     sentAt: { type: Date, required: false },
     error: { type: String, required: false },
+    openedAt: { type: Date, required: false },
+    bouncedAt: { type: Date, required: false },
+    repliedAt: { type: Date, required: false },
   },
   {
     timestamps: true,

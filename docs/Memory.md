@@ -46,6 +46,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Replaced native `title={}` attribute on truncated table cells with a Tailwind `relative group` + `group-hover:block` tooltip div pattern.
 - **Rationale**: The native browser `title` attribute has a ~1 second delay, does not show on touch devices, and behaves inconsistently across browsers. More critically, `overflow: hidden` (applied via Tailwind's `truncate` class on `<td>`) clips any CSS `::after` pseudo-element tooltip, making it invisible. Wrapping cell content in a `<div class="relative group">` moves the tooltip context out of the `td` overflow scope, allowing the absolutely positioned tooltip div to render above the row correctly.
 
+### J. Local Storage Context Restoration
+- **Decision**: Implemented `localStorage` bounds across the Analytics tab (`jobreach_analytics_tab`), Documentation sections (`jobreach_docs_section`), and Contacts dashboard (`jobreach_contacts_status`, `jobreach_contacts_selected`).
+- **Rationale**: Next.js App Router resets local page state hooks on hard refreshes or direct navigations. Standardizing on `localStorage` hooks allows the UI to automatically restore the user's active table filters, currently viewed graphs, and actively opened GSAP side-panel email composers without relying strictly on URL query parameters.
+
 ---
 
 ## 2. Bug History & Resolutions
@@ -112,7 +116,11 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 ### P. Groq Model Deprecation & JSON Payload Truncation
 - **Decision**: Updated Groq inference fallback to use `openai/gpt-oss-120b` and enforced `max_tokens: 8192` in generation requests.
 - **Rationale**: Groq aggressively deprecated older `llama-3.1` and `llama-3.3-70b-versatile` models. Additionally, when using `response_format: { type: 'json_object' }`, relying on default token limits resulted in truncation and `json_validate_failed` 400 errors.
-- **UI & Prompt Enhancements**: Strengthened the AI generation prompt to strictly enforce exactly two short paragraphs, a leading greeting, double newline (`\\n\\n`) separations, and forced verbatim appending of the user's `candidateLinks` signature block at the end (with fixed un-indented `\\n` joins). Relocated the "Sent on..." timestamp into the right-side flex-alignment of the success feedback banner to conserve screen real estate.
+- **UI & Prompt Enhancements**: Strengthened the AI generation prompt to strictly enforce exactly two short paragraphs, a leading greeting, double newline (`\n\n`) separations, and forced verbatim appending of the user's `candidateLinks` signature block at the end (with fixed un-indented `\n` joins). Relocated the "Sent on..." timestamp into the right-side flex-alignment of the success feedback banner to conserve screen real estate.
+
+### Q. Role Distribution Pie Chart Saturation
+- **Symptom**: The "Recipient Job Titles" pie chart in the Analytics tab became unreadable when rendering hundreds of distinct, raw scraped job titles from PDFs.
+- **Resolution**: Implemented a string-matching normalization algorithm to group similar job titles (e.g. "Director HR", "CHRO", "Recruiter") into 10 unified, high-level buckets. Added a hard cap limit of 10 chart slices, aggregating the remaining long-tail roles into a single "Other Roles" slice. Integrated comprehensive `overflow` and CSS visibility fixes for tooltips and contextual alerts to explicitly inform candidates that the chart tracks Recipient titles, not the applied-for job.
 
 ---
 

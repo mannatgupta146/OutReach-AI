@@ -113,6 +113,14 @@ flowchart TD
 3. After any mutation (edit contact, save settings, delete) → `setProfile()` / `syncContacts()` update the store directly.
 4. After bulk upload of new leads → `invalidateContacts()` marks cache stale → next visit to Contacts re-fetches fresh.
 
+### E. Persistent UI & Navigation State
+To improve UX across hard page reloads and external links, the front-end relies on dual persistence systems:
+1. **Search Parameters (`useSearchParams`)**: Used natively for declarative linking (e.g. `?status=extracted` or `?section=smtp-setup`) allowing users to share direct sub-view links.
+2. **Local Storage (`localStorage`)**: Injected into `useEffect` hooks across Analytics, Contacts, and Documentation routes. It creates sticky states for:
+   - Active data tabs (e.g., "Extracted" vs "Sending Progress").
+   - Expanded GSAP split-screen side panels (saves `selectedContact._id` and restores it automatically, utilizing `scrollIntoView` to jump down the table on mount).
+   - Documentation scroll anchors (saves the last viewed article section).
+
 ---
 
 ## 3. Application Routes (App Router)

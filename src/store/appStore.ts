@@ -27,6 +27,9 @@ export interface Contact {
   error?: string;
   createdAt: string;
   updatedAt: string;
+  openedAt?: string;
+  bouncedAt?: string;
+  repliedAt?: string;
 }
 
 // ─── Store State ─────────────────────────────────────────────────────────────

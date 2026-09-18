@@ -9,7 +9,8 @@ import {
   Settings,
   User,
   Send,
-  BookOpen
+  BookOpen,
+  BarChart3
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
@@ -53,6 +54,7 @@ export default function SidebarNav() {
   const navItems = [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Email & Leads', href: '/contacts', icon: Mail },
+    { name: 'Analytics', href: '/analytics', icon: BarChart3 },
     { name: 'Settings', href: '/settings', icon: Settings },
     { name: 'Documentation', href: '/documentation', icon: BookOpen },
   ];

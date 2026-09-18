@@ -77,12 +77,17 @@ export async function POST(req: NextRequest) {
       // Simple regex replacement to find http/https URLs and wrap them in <a> tags
       .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color: #2563eb; text-decoration: none;">$1</a>');
 
+    // Generate tracking pixel URL
+    const appUrl = req.nextUrl.origin || 'http://localhost:3000';
+    const trackingPixelUrl = `${appUrl}/api/track?id=${contact._id}`;
+    const trackingHtml = `<img src="${trackingPixelUrl}" width="1" height="1" style="display:none;" />`;
+
     const mailOptions = {
       from: `"${senderName}" <${senderEmail}>`,
       to: contact.email,
       subject: contact.subject,
       text: contact.body, // Plain text fallback
-      html: `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.6; color: #1e293b;">${bodyHtml}</div>`,
+      html: `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.6; color: #1e293b;">${bodyHtml}${trackingHtml}</div>`,
       attachments: attachments,
     };
 
