@@ -84,18 +84,18 @@ export default function AnalyticsDashboard() {
     ? new Date(Math.min(...sentContactsList.map(c => new Date(c.updatedAt).getTime())))
     : new Date();
 
-  const oneDayAgo = new Date(latestDate);
-  oneDayAgo.setDate(oneDayAgo.getDate() - 1);
+  const startOfToday = new Date(latestDate);
+  startOfToday.setHours(0, 0, 0, 0);
 
-  const oneWeekAgo = new Date(latestDate);
-  oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+  const startOfWeek = new Date(startOfToday);
+  startOfWeek.setDate(startOfWeek.getDate() - 6);
 
-  const oneMonthAgo = new Date(latestDate);
-  oneMonthAgo.setDate(oneMonthAgo.getDate() - 30);
+  const startOfMonth = new Date(startOfToday);
+  startOfMonth.setDate(startOfMonth.getDate() - 29);
 
-  const sentToday = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) > oneDayAgo).length;
-  const sentThisWeek = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) > oneWeekAgo).length;
-  const sentThisMonth = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) > oneMonthAgo).length;
+  const sentToday = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfToday).length;
+  const sentThisWeek = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfWeek).length;
+  const sentThisMonth = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfMonth).length;
 
   // Compute Time-Series Data (Emails Sent per view)
   const maxItems = 12;
@@ -318,7 +318,7 @@ export default function AnalyticsDashboard() {
             <h3 className="text-3xl font-bold mt-2 text-stone-900">
               {sentToday}
             </h3>
-            <p className="text-xs text-muted mt-2">Emails dispatched in the last 24 hours</p>
+            <p className="text-xs text-muted mt-2">Emails dispatched since midnight today</p>
           </div>
 
           {/* Metric 2 */}
@@ -688,11 +688,11 @@ export default function AnalyticsDashboard() {
                         <span className="text-sm font-medium text-stone-900 truncate">{contact.name || 'Unknown'}</span>
                       </div>
 
-                      {/* 4. Time */}
+                      {/* 4. Date */}
                       <div className="flex flex-col sm:col-span-2 sm:items-end">
-                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Time</span>
+                        <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Date</span>
                         <span className="text-sm font-bold text-stone-500">
-                          {contact.updatedAt ? new Date(contact.updatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '-'}
+                          {contact.updatedAt ? new Date(contact.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'}
                         </span>
                       </div>
 
