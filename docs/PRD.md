@@ -45,7 +45,13 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (e.g. 5 seconds) between dispatches to respect SMTP server spam rate limits.
 - **Fault-Tolerant Retry Engine**: Injects exponential backoff (1s, 2s, 4s) into the sending client loop to recover from temporary HTTP 500/504 errors, alongside a smart UI action button to selectively re-queue permanently failed sends without deleting their generated drafts.
 
-### F. Integrations Diagnostics & Profile Links
+### F. Analytics & Reporting
+- **Campaign KPIs**: Unified view of Total Leads, Emails Sent, Delivery Failures, and sending velocity metrics over different timeframes (Today, Weekly, Monthly).
+- **Engagement Metrics**: Visual progress bars tracking Open Rate, Reply Rate, Bounce Rate, and Delivery Rate.
+- **Recipient Role Distribution**: Aggregates extracted job titles into unified buckets, capping at the top 10 to avoid noise, presented via dynamic pie chart and detailed table.
+- **Interactive Reports**: Both sending velocity and role distribution charts serve as interactive filters, allowing users to instantly view the corresponding contacts. Includes a highly polished 2-page PDF export for offline review.
+
+### G. Integrations Diagnostics & Profile Links
 - **SMTP Tester**: Form showing loaded `.env` environment variables and a button to test transporter credentials in real-time, outputting connection results or debug error logs.
 - **Dynamic Links Manager**: Manage optional profile links (such as GitHub, LinkedIn, Portfolio, or custom names) with quick toggle presets or manual custom link fields in Settings. Links automatically parse and append dynamically as a footer to generated emails, and render as clickable HTML links when delivered.
 
@@ -60,7 +66,6 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 ---
 
 ## 6. Future Expansion Roadmap
-1. **Analytics Dashboard**: Track email opens, clicks, and response rates.
-2. **AI Follow-up Agents**: Automatically draft and send polite follow-up messages if no response is detected after 3-5 days.
-3. **IMAP Reply Monitor**: Scan the candidate's inbox for incoming recruiter replies and alert them.
+1. **AI Follow-up Agents**: Automatically draft and send polite follow-up messages if no response is detected after 3-5 days.
+2. **IMAP Reply Monitor**: Scan the candidate's inbox for incoming recruiter replies and alert them.
 4. **Browser Extension**: A Chrome extension to clip recruiter emails and job postings straight from LinkedIn or Indeed into OutReach AI.

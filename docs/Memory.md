@@ -118,9 +118,16 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Rationale**: Groq aggressively deprecated older `llama-3.1` and `llama-3.3-70b-versatile` models. Additionally, when using `response_format: { type: 'json_object' }`, relying on default token limits resulted in truncation and `json_validate_failed` 400 errors.
 - **UI & Prompt Enhancements**: Strengthened the AI generation prompt to strictly enforce exactly two short paragraphs, a leading greeting, double newline (`\n\n`) separations, and forced verbatim appending of the user's `candidateLinks` signature block at the end (with fixed un-indented `\n` joins). Relocated the "Sent on..." timestamp into the right-side flex-alignment of the success feedback banner to conserve screen real estate.
 
-### Q. Role Distribution Pie Chart Saturation
-- **Symptom**: The "Recipient Job Titles" pie chart in the Analytics tab became unreadable when rendering hundreds of distinct, raw scraped job titles from PDFs.
-- **Resolution**: Implemented a string-matching normalization algorithm to group similar job titles (e.g. "Director HR", "CHRO", "Recruiter") into 10 unified, high-level buckets. Added a hard cap limit of 10 chart slices, aggregating the remaining long-tail roles into a single "Other Roles" slice. Integrated comprehensive `overflow` and CSS visibility fixes for tooltips and contextual alerts to explicitly inform candidates that the chart tracks Recipient titles, not the applied-for job.
+### Q. Role Distribution Pie Chart Saturation & Advanced Normalization
+- **Symptom**: The "Recipient Job Titles" pie chart in the Analytics tab became unreadable when rendering hundreds of distinct, raw scraped job titles from PDFs. Over-generalizing also led to "Interns" overriding specific domains like "Software Developer Intern".
+- **Resolution**: Implemented a string-matching normalization algorithm (`normalizeRole`) to group similar job titles (e.g. "Director HR", "CHRO", "Recruiter") into unified, high-level buckets. 
+  - The logic uses an ordered waterfall approach: it first checks specific overrides (`keepInOthers` blocklist for clashes like "oracle" or "performance engineer"), then checks named domains (MERN, SDE, DevOps), and only checks generic buckets (Intern, Trainee) if no domain matched.
+  - Added a hard cap limit of 10 chart slices, aggregating the remaining long-tail roles into a single "Other Roles" slice without creating duplicates.
+  - Integrated comprehensive CSS visibility fixes for tooltips and contextual alerts to explicitly inform candidates that the chart tracks Recipient titles, not the applied-for job.
+
+### R. Analytics Export (Redesigned PDF Layout)
+- **Decision**: Overhauled the raw table export into a rich, two-page layout exported natively via `window.print()` on a `Blob` URL.
+- **Rationale**: `document.write()` triggered `about:blank` errors in some browsers. Using a Blob URL is robust. The new design includes a clean page 1 with 4-card KPIs, engagement progress bars (open/reply/bounce), auto-insights, and a zebra-striped velocity table. Page 2 forces a break (`page-break-before`) to render the role distribution table with inline proportional bar charts.
 
 ---
 
@@ -145,6 +152,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige screens:
    - **Dashboard**: Central metrics (derived from Zustand store), profile configs, and a unified uploader dropzone (accepts PDF, image, paste, and manual entry tabs).
    - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, Advanced Filters modal (Date Range, Target Roles, Send Attempts), clickable table header sorting, compact single-line rows with `group-hover` tooltips, and split-screen GSAP-animated email editor.
+   - **Analytics Dashboard**: Tracks Campaign KPIs, engagement metrics (open/reply rates), sending velocity, and recipient role distributions with auto-scrolling charts and a 2-page PDF export system.
    - **Settings Hub**: 3-step wizard (Profile → Biography → Links), masked environment variables panel, SMTP diagnostics, and dynamic profile links manager.
    - **Documentation**: Structured sidebar navigation with thematic section icons, in-page TOC, and detailed setup guides.
 5. **Global Background Context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
@@ -165,5 +173,4 @@ The following tasks are recommended next steps for developer extensions:
 - [ ] **Configure SMTP App Password**: Go through Gmail App Passwords generation steps and verify Nodemailer logs via Settings diagnostic tool.
 - [ ] **Zustand Persistence**: Add `zustand/middleware` `persist` plugin so cached profile/contacts survive browser refresh.
 - [ ] **Managing Templates**: Add templates functionality so job seekers can switch between different AI styles (e.g. *Short Hook*, *Highly Technical*, or *Follow-up Pitch*).
-- [ ] **Email Analytics**: Track statistics such as opens, clicks, and bounce rates directly in the dashboard metrics panel.
 - [ ] **Outbound Inbox Reply Monitor**: Implement an IMAP-based listener daemon to query the candidate's inbox folder for recruiter reply emails and update status inside the Contact schema.
