@@ -71,7 +71,7 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 ### Custom Segmented Toggles & Toolbars
 - Found in the Contacts top header (Delay, Batch, Engine).
 - **AI Toggles**: Nested in an inner-shadowed container (`bg-secondary/80`). The active item illuminates distinctly (Gemini becomes Blue, Mistral becomes Orange).
-- **Individual Setting Pills**: Delay and Batch settings are split into their own distinct, fully interactive `bg-card` pills. When hovered, the *entire pill* (icon, label, and selector) reacts seamlessly, transitioning the background to `#F8F7F4` and the border to `#D9D5C9`.
+- **Individual Setting Pills**: Delay and Batch settings are split into their own distinct, fully interactive `bg-stone-100` pills (providing darker contrast against the white header). When hovered, the *entire pill* (icon, label, and selector) reacts seamlessly, transitioning the background to `bg-stone-200`. Native dropdowns are locked to `color-scheme: dark` to ensure a clean, opaque contrast against the light UI.
 
 ### Custom Scrollbar
 - Minimalist 6px wide scrollbar.
@@ -85,6 +85,8 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 
 ---
 
+---
+
 ## 5. Animations & Transitions
 
 Smooth micro-interactions are crucial for a premium feel.
@@ -92,6 +94,11 @@ Smooth micro-interactions are crucial for a premium feel.
 - **Scale / Slide In**: Side panels and modals slide in from the right with a smooth bezier curve (`.animate-scale-in`).
 - **Subtle Pulse**: Used for loading states or AI generation indicators (`.animate-pulse-subtle` - 3s ease-in-out).
 - **Universal Transitions**: Hover effects on buttons, cards, and borders use `transition-all 0.25s cubic-bezier(0.16, 1, 0.3, 1)`.
+
+### Premium Landing Page Immersions
+- **Lenis Smooth Scroll**: Overrides the browser's native rigid scroll with physics-based buttery easing.
+- **GSAP Timelines**: Staggered, hardware-accelerated entrance animations for hero text and cards.
+- **WebGL Particle Field (Three.js)**: A subtle, interactive 3D background behind the landing page. Uses `THREE.Fog` matching the `--background` (`#FCFBF8`) to seamlessly fade 3D geometry into the flat CSS ivory background.
 
 ---
 

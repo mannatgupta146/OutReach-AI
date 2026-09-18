@@ -19,9 +19,14 @@ OutReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 
 ---
 
-## 3. State Management
-- **Zustand (v5.x)**: Lightweight global state store (`src/store/appStore.ts`).
+## 3. State Management & Animations
+- **Zustand (v5.0)**: Lightweight, un-opinionated state management.
   - **Why?**: Provides a single in-memory cache for `profile` and `contacts` data that persists across client-side route transitions in Next.js App Router. Prevents redundant API/DB fetches every time the user navigates between Dashboard, Contacts, and Settings.
+
+## Advanced Frontend & Animations
+- **GSAP (v3.15)**: Industry-standard animation library for performant, staggered entrance animations and complex timeline sequencing on the landing page.
+- **Three.js & React Three Fiber**: Utilized for WebGL-based 3D background rendering (abstract particle fields) on the landing page, offering hardware-accelerated aesthetic immersion.
+- **Lenis**: Smooth scrolling physics engine applied to the landing page to provide a buttery, eased scroll experience that replaces the native rigid scroll.
   - **Pattern**: Idempotent loaders (`loadProfile()`, `loadContacts()`) — each checks a `profileLoaded` / `contactsLoaded` flag and skips the fetch entirely on a cache hit. Direct setters (`setProfile()`, `setContacts()`) are called after mutations to keep the cache fresh. `invalidateContacts()` / `invalidateProfile()` mark the cache stale for the next read (e.g. after uploading a new leads PDF).
 
 ---

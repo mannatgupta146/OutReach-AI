@@ -113,14 +113,17 @@ flowchart TD
 
 ---
 
-## 3. Application Routes
+## 3. Application Routes (App Router)
 
-| Route | Page | Description |
-|---|---|---|
-| `/` | Dashboard | Metrics stats, profile config, leads uploader |
-| `/contacts` | Email & Leads | Contacts table, split-screen email editor, bulk actions |
-| `/settings` | Settings | Profile wizard (name/bio/links), SMTP diagnostics |
-| `/documentation` | Documentation | Setup guides, AI biography help, troubleshooting |
+The application utilizes Next.js Route Groups to separate the public-facing landing page from the authenticated/private dashboard layout.
+
+| Route | Group | Page | Description |
+|---|---|---|---|
+| `/` | `(marketing)` | Landing Page | Public-facing premium landing page with 3D WebGL background and animations. |
+| `/dashboard` | `(app)` | Dashboard | Main hub: Metrics stats, profile config, and leads uploader. Uses the `SidebarNav` layout. |
+| `/contacts` | `(app)` | Email & Leads | Contacts table, split-screen email editor, bulk generation/sending. |
+| `/settings` | `(app)` | Settings | Profile wizard (name/bio/links), SMTP diagnostics. |
+| `/documentation` | `(app)` | Documentation | Setup guides, AI biography help, troubleshooting. |
 
 ---
 

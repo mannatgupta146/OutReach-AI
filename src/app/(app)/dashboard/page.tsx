@@ -1,0 +1,670 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Upload,
+  FileText,
+  Users,
+  Send,
+  AlertCircle,
+  CheckCircle2,
+  ArrowRight,
+  User,
+  Save,
+  Loader2,
+  Mail,
+  Settings,
+  PenLine,
+  ScanText,
+  AtSign,
+  Image,
+  X
+} from 'lucide-react';
+import Link from 'next/link';
+import { useAppStore } from '@/store/appStore';
+
+
+export default function Dashboard() {
+  const { contacts, contactsLoaded, profile: storeProfile, loadProfile, loadContacts, setProfile: setStoreProfile, invalidateContacts, primaryAI, setPrimaryAI } = useAppStore();
+
+  // Derive stats from cached contacts
+  const stats = {
+    total: contacts.length,
+    sent: contacts.filter(c => c.status === 'sent').length,
+    failed: contacts.filter(c => c.status === 'failed').length,
+    generated: contacts.filter(c => c.status === 'generated' || c.status === 'sent').length,
+    extracted: contacts.filter(c => c.status === 'extracted').length,
+  };
+
+  // Profile Form state (local copy for editing)
+  const [profile, setProfile] = useState({
+    name: '',
+    email: '',
+    bio: '',
+    resumeName: '',
+    hasResume: false
+  });
+
+  // Loading & uploading states
+  const [loadingStats, setLoadingStats] = useState(!contactsLoaded);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [parsingLeads, setParsingLeads] = useState(false);
+  const [uploadMessage, setUploadMessage] = useState({ text: '', type: '' });
+  const [profileMessage, setProfileMessage] = useState({ text: '', type: '' });
+
+  // Selected files
+  const [leadsFile, setLeadsFile] = useState<File | null>(null);
+  const [resumeFile, setResumeFile] = useState<File | null>(null);
+
+  // Lead entry modes: 'upload' | 'paste' | 'manual'
+  const [entryMode, setEntryMode] = useState<'upload' | 'paste' | 'manual'>('upload');
+  const [pasteText, setPasteText] = useState('');
+  const [manualEmail, setManualEmail] = useState('');
+  const [manualName, setManualName] = useState('');
+  const [manualRole, setManualRole] = useState('');
+  const [manualCompany, setManualCompany] = useState('');
+  const [manualJobDesc, setManualJobDesc] = useState('');
+  const [manualLoading, setManualLoading] = useState(false);
+  const [manualMessage, setManualMessage] = useState({ text: '', type: '' });
+  const [detectedEmails, setDetectedEmails] = useState<string[]>([]);
+
+  // Load data via store (no-op if already cached)
+  useEffect(() => {
+    const init = async () => {
+      setLoadingStats(true);
+      await Promise.all([loadContacts(), loadProfile()]);
+      setLoadingStats(false);
+    };
+    init();
+  }, []);
+
+  // Sync local profile form from store when store loads
+  useEffect(() => {
+    if (storeProfile) {
+      setProfile({
+        name: storeProfile.name,
+        email: storeProfile.email,
+        bio: storeProfile.bio,
+        resumeName: storeProfile.resumeName,
+        hasResume: storeProfile.hasResume,
+      });
+    }
+  }, [storeProfile]);
+
+  // Handle Profile Update (Bio, Name, Email, Resume PDF)
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingProfile(true);
+    setProfileMessage({ text: '', type: '' });
+
+    try {
+      const formData = new FormData();
+      formData.append('name', profile.name);
+      formData.append('email', profile.email);
+      formData.append('bio', profile.bio);
+      if (resumeFile) {
+        formData.append('file', resumeFile);
+      }
+
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setProfileMessage({ text: 'Profile and resume saved successfully!', type: 'success' });
+        window.dispatchEvent(new Event('profileUpdated'));
+        const updated = {
+          name: data.profile.name,
+          email: data.profile.email,
+          bio: data.profile.bio,
+          resumeName: data.profile.resumeName,
+          hasResume: data.profile.hasResume,
+          links: storeProfile?.links,
+        };
+        setProfile(updated);
+        setStoreProfile(updated); // Update global cache
+        setResumeFile(null);
+      } else {
+        setProfileMessage({ text: data.error || 'Failed to update profile', type: 'error' });
+      }
+    } catch (err: any) {
+      setProfileMessage({ text: err.message || 'Error occurred while saving', type: 'error' });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // Handle Manual Text / Email Entry
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setManualLoading(true);
+    setManualMessage({ text: '', type: '' });
+    setDetectedEmails([]);
+
+    try {
+      const payload =
+        entryMode === 'paste'
+          ? { text: pasteText }
+          : { manualEmail: manualEmail.trim(), jobDescription: manualJobDesc, name: manualName, role: manualRole, company: manualCompany };
+
+      const res = await fetch('/api/parse-text', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setManualMessage({ 
+          text: data.message, 
+          type: data.count > 0 || (data.message && data.message.toLowerCase().includes('skipped')) ? 'success' : 'error' 
+        });
+        if (data.detectedEmails) setDetectedEmails(data.detectedEmails);
+        if (data.count > 0) {
+          if (entryMode === 'paste') setPasteText('');
+          else { 
+            setManualEmail(''); 
+            setManualName('');
+            setManualRole('');
+            setManualCompany('');
+            setManualJobDesc(''); 
+          }
+          invalidateContacts();
+          await loadContacts();
+        }
+      } else {
+        setManualMessage({ text: data.error || 'Failed to save contact', type: 'error' });
+      }
+    } catch (err: any) {
+      setManualMessage({ text: err.message || 'Error occurred', type: 'error' });
+    } finally {
+      setManualLoading(false);
+    }
+  };
+
+  // Handle Recruiter File Leads Parse (PDF / Image OCR)
+  const handleFileLeadsUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leadsFile) return;
+
+    setParsingLeads(true);
+    setUploadMessage({ text: '', type: '' });
+
+    const isPdf = leadsFile.type === 'application/pdf';
+    const endpoint = isPdf ? '/api/extract-emails' : '/api/extract-image';
+
+    try {
+      const formData = new FormData();
+      formData.append('file', leadsFile);
+
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        body: formData
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setUploadMessage({
+          text: data.message || `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
+          type: data.count > 0 ? 'success' : (data.message?.toLowerCase().includes('skipped') ? 'warning' : 'error')
+        });
+        setLeadsFile(null);
+        // Refresh metrics by invalidating cache and reloading it immediately
+        invalidateContacts();
+        await loadContacts();
+      } else {
+        setUploadMessage({ text: data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
+      }
+    } catch (err: any) {
+      setUploadMessage({ text: err.message || `Error parsing ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
+    } finally {
+      setParsingLeads(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-fade-in">
+      {/* Header section */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-card-border/50">
+        <div className="flex-1 min-w-0 pr-4 space-y-1.5">
+          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 truncate">
+            Dashboard
+          </h1>
+          <p className="text-sm text-stone-500 mt-1.5">
+            Automate your job application process. Upload email lists, generate cold emails with AI, and track status.
+          </p>
+        </div>
+
+        {/* Primary AI Toggle */}
+        <div className="flex items-center bg-secondary/80 border border-card-border p-1 rounded-xl shadow-inner shrink-0 h-10">
+          <button
+            onClick={() => setPrimaryAI('gemini')}
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'gemini' ? 'bg-card shadow-sm text-blue-600 ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
+          >
+            Gemini
+          </button>
+          <button
+            onClick={() => setPrimaryAI('mistral')}
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition-all h-full flex items-center ${primaryAI === 'mistral' ? 'bg-card shadow-sm text-[#EA580C] ring-1 ring-card-border' : 'text-muted hover:text-foreground'}`}
+          >
+            Mistral
+          </button>
+        </div>
+      </div>
+
+      {/* Metrics Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Metric 1 */}
+        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted font-medium uppercase tracking-wider">Total Leads</p>
+            <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+          <h3 className="text-3xl font-bold mt-2 text-stone-900">
+            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-blue-600" /> : stats.total}
+          </h3>
+          <p className="text-xs text-muted mt-2">Unique email addresses</p>
+        </div>
+
+        {/* Metric 2 */}
+        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted font-medium uppercase tracking-wider">AI Drafts</p>
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
+              <FileText className="w-4 h-4" />
+            </div>
+          </div>
+          <h3 className="text-3xl font-bold mt-2 text-stone-900">
+            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-indigo-600" /> : stats.generated}
+          </h3>
+          <p className="text-xs text-muted mt-2">Personalized emails ready</p>
+        </div>
+
+        {/* Metric 3 */}
+        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted font-medium uppercase tracking-wider">Sent Out</p>
+            <div className="w-8 h-8 rounded-lg bg-green-50 text-green-700 flex items-center justify-center border border-green-100">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+          <h3 className="text-3xl font-bold mt-2 text-green-700">
+            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-green-700" /> : stats.sent}
+          </h3>
+          <p className="text-xs text-muted mt-2">Delivered to recruiters</p>
+        </div>
+
+        {/* Metric 4 */}
+        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+          <div className="flex items-center justify-between">
+            <p className="text-xs text-muted font-medium uppercase tracking-wider">Failed Sends</p>
+            <div className="w-8 h-8 rounded-lg bg-red-50 text-red-700 flex items-center justify-center border border-red-100">
+              <AlertCircle className="w-4 h-4" />
+            </div>
+          </div>
+          <h3 className="text-3xl font-bold mt-2 text-red-700">
+            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-red-700" /> : stats.failed}
+          </h3>
+          <p className="text-xs text-muted mt-2">SMTP delivery errors</p>
+        </div>
+      </div>
+
+      {/* Top row: 2 columns — Recruiter Leads Input (PDF / Manual) + Active Profile Summary */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        {/* Column Left: Add Recruiter Leads Card */}
+        <div className="glass-panel rounded-2xl p-6 flex flex-col space-y-5 min-h-145">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+              <Users className="w-4 h-4" />
+            </div>
+            <h2 className="text-lg font-semibold text-stone-900">Add Recruiter Leads</h2>
+          </div>
+
+          <p className="text-sm text-muted">
+            Add recruiters to your outreach queue by uploading a leads list PDF or job description image, pasting text posts, or typing recruiter contacts directly.
+          </p>
+
+          {/* Mode Tab Switcher */}
+          <div className="flex rounded-xl border border-card-border bg-[#f5f2e5] p-1 gap-1">
+            <button
+              type="button"
+              onClick={() => { setEntryMode('upload'); setUploadMessage({ text: '', type: '' }); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'upload'
+                ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                : 'text-stone-500 hover:text-stone-700'
+                }`}
+            >
+              <Upload className="w-3.5 h-3.5" />
+              Upload Leads
+            </button>
+            <button
+              type="button"
+              onClick={() => { setEntryMode('paste'); setManualMessage({ text: '', type: '' }); setDetectedEmails([]); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'paste'
+                ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                : 'text-stone-500 hover:text-stone-700'
+                }`}
+            >
+              <ScanText className="w-3.5 h-3.5" />
+              Paste
+            </button>
+            <button
+              type="button"
+              onClick={() => { setEntryMode('manual'); setManualMessage({ text: '', type: '' }); }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'manual'
+                ? 'bg-white text-stone-900 shadow-sm border border-card-border'
+                : 'text-stone-500 hover:text-stone-700'
+                }`}
+            >
+              <AtSign className="w-3.5 h-3.5" />
+              Manual
+            </button>
+          </div>
+
+          {/* Render Mode A: File Leads Uploader (PDF or Image) */}
+          {entryMode === 'upload' && (
+            <form onSubmit={handleFileLeadsUpload} className="space-y-4 flex-1 flex flex-col justify-between">
+              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center bg-black/20 relative group">
+                {!leadsFile && (
+                  <input
+                    type="file"
+                    accept="application/pdf, image/*"
+                    onChange={(e) => setLeadsFile(e.target.files?.[0] || null)}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                    disabled={parsingLeads}
+                  />
+                )}
+                <Upload className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
+                {leadsFile ? (
+                  <div className="relative z-10 flex flex-col items-center">
+                    <p className="text-sm font-medium text-white">{leadsFile.name}</p>
+                    <p className="text-xs text-muted mt-1">{(leadsFile.size / 1024).toFixed(1)} KB</p>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setLeadsFile(null);
+                        setUploadMessage({ text: '', type: '' });
+                      }}
+                      className="mt-3 px-3 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <X className="w-3 h-3" />
+                      Remove File
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <p className="text-sm font-medium text-white">Drag &amp; drop PDF or Image here</p>
+                    <p className="text-xs text-muted mt-1">Supports PDF format up to 10MB or standard images</p>
+                  </div>
+                )}
+              </div>
+
+              {uploadMessage.text && (
+                <div className={`p-4 rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 
+                  ${uploadMessage.type === 'success'
+                    ? 'bg-success/10 text-success border border-success/20'
+                    : uploadMessage.type === 'warning'
+                      ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                      : 'bg-error/10 text-error border border-error/20'}`}>
+                  <div className="flex items-start gap-3 flex-1">
+                    {uploadMessage.type === 'success' ? (
+                      <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                    ) : uploadMessage.type === 'warning' ? (
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    )}
+                    <span className="block leading-relaxed whitespace-normal">{uploadMessage.text}</span>
+                  </div>
+                  {uploadMessage.type === 'success' && (
+                    <div className="shrink-0 pl-8 sm:pl-0 pt-1 sm:pt-0">
+                      <Link
+                        href="/contacts?status=extracted"
+                        className="inline-flex items-center px-4 py-2 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                      >
+                        Review Leads ↗
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={parsingLeads || !leadsFile}
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
+                  ${parsingLeads || !leadsFile
+                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                  }`}
+              >
+                {parsingLeads ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Extracting Contacts with AI...
+                  </>
+                ) : (
+                  <>
+                    <ScanText className="w-4 h-4" />
+                    Extract Recruiter Contacts
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* Render Mode B: Paste Job Text / Mode C: Manual Form */}
+          {(entryMode === 'paste' || entryMode === 'manual') && (
+            <form onSubmit={handleManualSubmit} className="space-y-4 flex-1 flex flex-col justify-between">
+              {entryMode === 'paste' ? (
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider">
+                    Paste Job Opening / WhatsApp Recruiter Message
+                  </label>
+                  <textarea
+                    value={pasteText}
+                    onChange={(e) => setPasteText(e.target.value)}
+                    placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."
+                    rows={8}
+                    className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none font-mono leading-relaxed"
+                    required
+                  />
+                  {detectedEmails.length > 0 && (
+                    <div className="p-3 bg-blue-50 border border-blue-100 rounded-xl">
+                      <p className="text-xs font-semibold text-blue-700 mb-1.5">📧 Detected emails:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {detectedEmails.map(e => (
+                          <span key={e} className="px-2 py-1 bg-white border border-blue-200 rounded-full text-xs font-mono text-blue-800">{e}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                      Recruiter Email <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      value={manualEmail}
+                      onChange={(e) => setManualEmail(e.target.value)}
+                      placeholder="recruiter@company.com"
+                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
+                      required
+                    />
+                    
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Name (Optional)</label>
+                        <input
+                          type="text"
+                          value={manualName}
+                          onChange={(e) => setManualName(e.target.value)}
+                          placeholder="John Doe"
+                          className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Company (Optional)</label>
+                        <input
+                          type="text"
+                          value={manualCompany}
+                          onChange={(e) => setManualCompany(e.target.value)}
+                          placeholder="Google, Acme Corp"
+                          className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                      Target Role (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={manualRole}
+                      onChange={(e) => setManualRole(e.target.value)}
+                      placeholder="e.g. Full Stack Developer"
+                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
+                    />
+
+                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                      Context / Notes for AI (Optional)
+                    </label>
+                    <textarea
+                      value={manualJobDesc}
+                      onChange={(e) => setManualJobDesc(e.target.value)}
+                      placeholder="Skills, role, location... AI uses this to personalize outreach."
+                      rows={5}
+                      className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none leading-relaxed"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {manualMessage.text && (
+                <div className={`p-4 rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 
+                  ${manualMessage.type === 'success'
+                    ? 'bg-success/10 text-success border border-success/20'
+                    : 'bg-error/10 text-error border border-error/20'}`}>
+                  <div className="flex items-start gap-3 flex-1">
+                    {manualMessage.type === 'success' ? (
+                      <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                    ) : (
+                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                    )}
+                    <span className="block leading-relaxed whitespace-normal">{manualMessage.text}</span>
+                  </div>
+                  {manualMessage.type === 'success' && (
+                    <div className="shrink-0 pl-8 sm:pl-0 pt-1 sm:pt-0">
+                      <Link
+                        href="/contacts?status=extracted"
+                        className="inline-flex items-center px-4 py-2 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                      >
+                        Review Leads ↗
+                      </Link>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
+                  ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                  : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                  }`}
+              >
+                {manualLoading ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
+                ) : (
+                  <><Mail className="w-4 h-4" /> {entryMode === 'paste' ? 'Extract & Save Contacts' : 'Add Recruiter'}</>
+                )}
+              </button>
+            </form>
+          )}
+        </div>
+
+        {/* Column Right: Active Profile Summary */}
+        <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between min-h-145">
+          <div className="space-y-6">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+                <User className="w-4 h-4" />
+              </div>
+              <h2 className="text-lg font-semibold text-stone-900">Active Profile Summary</h2>
+            </div>
+            <p className="text-sm text-muted">
+              These details serve as the default candidate identity and resume attachment for your automated cold email pitches.
+            </p>
+            <div className="space-y-3.5">
+              <div className="flex justify-between border-b border-card-border pb-2.5">
+                <span className="text-xs text-muted font-medium uppercase tracking-wider">Candidate Name</span>
+                <span className="text-sm font-semibold text-stone-900">{profile.name || 'Not Configured'}</span>
+              </div>
+              <div className="flex justify-between border-b border-card-border pb-2.5">
+                <span className="text-xs text-muted font-medium uppercase tracking-wider">Return Email</span>
+                <span className="text-sm font-semibold text-stone-900">{profile.email || 'Not Configured'}</span>
+              </div>
+              <div className="flex justify-between border-b border-card-border pb-2.5">
+                <span className="text-xs text-muted font-medium uppercase tracking-wider">Resume Attachment</span>
+                <span className="text-sm font-semibold text-stone-900 flex items-center gap-1.5">
+                  <span className={`w-2 h-2 rounded-full ${profile.hasResume ? 'bg-success' : 'bg-error'}`} />
+                  {profile.hasResume ? (profile.resumeName || 'resume.pdf') : 'Missing (Upload in settings)'}
+                </span>
+              </div>
+              <div className="space-y-1">
+                <span className="text-xs text-muted font-medium uppercase tracking-wider block">Biography Preview</span>
+                <p className="text-xs text-stone-600 leading-relaxed bg-[#f5f2e5] p-3 rounded-xl border border-card-border italic max-h-40 overflow-y-auto">
+                  &ldquo;{profile.bio || 'Please configure your candidate hooks to personalize your cold outreach pitches.'}&rdquo;
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="pt-6">
+            <Link
+              href="/settings"
+              className="w-full py-3 bg-secondary hover:bg-[#f5f2e5] text-blue-600 font-semibold rounded-xl text-sm transition-all border border-card-border flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Settings className="w-4 h-4" />
+              Configure Profile &amp; Resume
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Action Navigation panel */}
+      <div className="glass-panel rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <h3 className="text-base font-semibold text-white">Next Steps</h3>
+          <p className="text-xs text-muted mt-1">Proceed to review contacts, generate AI drafts, and configure SMTP settings.</p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center shrink-0">
+          <Link
+            href="/contacts"
+            className="px-4 py-2.5 rounded-xl border border-card-border text-sm font-medium text-white hover:bg-white/5 transition-colors flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          >
+            Manage Contacts ({stats.total})
+            <ArrowRight className="w-4 h-4" />
+          </Link>
+          <Link
+            href="/contacts?status=extracted"
+            className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          >
+            Review & Send Emails {stats.extracted > 0 && `(${stats.extracted} Extracted)`}
+            <Mail className="w-4 h-4" />
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

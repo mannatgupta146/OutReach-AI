@@ -29,7 +29,7 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **DB Persistence**: Saves extracted email records to MongoDB.
 
 ### C. State Cache Layer
-- **Client Cache (Zustand)**: Prevents redundant database queries on navigation. Profile updates and new leads automatically sync or invalidate cache cleanly across routes (`/` Dashboard, `/contacts`, `/settings`).
+- **Client Cache (Zustand)**: Prevents redundant database queries on navigation. Profile updates and new leads automatically sync or invalidate cache cleanly across authenticated routes (`/dashboard`, `/contacts`, `/settings`). Note: The root route (`/`) serves as a public-facing 3D landing page for marketing.
 
 ### D. AI Cold Email Personalization
 - **LLM Config**: Configured exclusively for Mistral AI (`mistral-medium-latest` / `mistral-large-latest`) for email generation.

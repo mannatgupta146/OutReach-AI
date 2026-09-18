@@ -487,7 +487,7 @@ function ContactsWorkspaceContent() {
       `Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`,
       'Generate Drafts',
       async () => {
-        await bulkGenerateEmails(extractedList, async (processedCount) => {
+        await bulkGenerateEmails(extractedList, async (processedCount: number) => {
           useAppStore.getState().invalidateContacts();
           await useAppStore.getState().loadContacts();
           if (processedCount < extractedList.length) {
@@ -521,7 +521,7 @@ function ContactsWorkspaceContent() {
       `Are you sure you want to SEND a batch of ${draftsToSend.length} personalized emails?\n\nThey will be sent with your resume attached, with a ${sendDelay}-second delay between each.`,
       'Send Emails',
       async () => {
-        await bulkSendEmails(draftsToSend, sendDelay, async (processedCount) => {
+        await bulkSendEmails(draftsToSend, sendDelay, async (processedCount: number) => {
           useAppStore.getState().invalidateContacts();
           await useAppStore.getState().loadContacts();
           if (processedCount < draftsToSend.length) {
@@ -621,7 +621,7 @@ function ContactsWorkspaceContent() {
         <div className="flex flex-row flex-wrap items-center gap-3 shrink-0 w-full xl:w-auto">
           
           {/* Delay Selector Pill */}
-          <div className="flex items-center gap-2 bg-card hover:bg-[#F8F7F4] border border-card-border hover:border-[#D9D5C9] px-3.5 py-1.5 rounded-xl shadow-2xs shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
+          <div className="flex items-center gap-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 px-3.5 py-1.5 rounded-xl shadow-sm shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
             <Clock className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary transition-colors" />
             <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Delay:</span>
             <select
@@ -629,6 +629,7 @@ function ContactsWorkspaceContent() {
               onChange={(e) => setSendDelay(Number(e.target.value))}
               disabled={bulkStatus.inProgress}
               className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer ml-1"
+              style={{ colorScheme: 'dark' }}
             >
               <option value={2}>2s</option>
               <option value={5}>5s</option>
@@ -639,7 +640,7 @@ function ContactsWorkspaceContent() {
           </div>
 
           {/* Batch Selector Pill */}
-          <div className="flex items-center gap-2 bg-card hover:bg-[#F8F7F4] border border-card-border hover:border-[#D9D5C9] px-3.5 py-1.5 rounded-xl shadow-2xs shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
+          <div className="flex items-center gap-2 bg-stone-100 hover:bg-stone-200 border border-stone-200 hover:border-stone-300 px-3.5 py-1.5 rounded-xl shadow-sm shrink-0 h-10 transition-colors focus-within:ring-1 focus-within:ring-primary focus-within:border-primary group">
             <Sparkles className="w-3.5 h-3.5 text-stone-400 group-hover:text-primary transition-colors" />
             <span className="text-[10px] text-stone-500 font-bold uppercase tracking-wider">Batch:</span>
             <select
@@ -647,6 +648,7 @@ function ContactsWorkspaceContent() {
               onChange={(e) => setBatchSize(Number(e.target.value))}
               disabled={bulkStatus.inProgress}
               className="bg-transparent text-xs font-semibold text-foreground focus:outline-none cursor-pointer ml-1"
+              style={{ colorScheme: 'dark' }}
             >
               <option value={5}>5 leads</option>
               <option value={10}>10 leads</option>
@@ -778,14 +780,14 @@ function ContactsWorkspaceContent() {
                     <button
                       key={status}
                       onClick={() => setStatusFilter(status)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center gap-1.5 border
                         ${statusFilter === status
-                          ? 'bg-[#f5f2e5] text-stone-900 border border-[#e6e2d3]'
-                          : 'text-stone-500 hover:text-stone-900 hover:bg-stone-100/50'
+                          ? 'bg-secondary text-primary border-card-border'
+                          : 'border-transparent text-stone-500 hover:text-stone-900 hover:bg-stone-100/50 hover:border-stone-200'
                         }`}
                     >
                       <span>{status}</span>
-                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] ${statusFilter === status ? 'bg-white/60 text-stone-700' : 'bg-stone-200/50 text-stone-500'}`}>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] ${statusFilter === status ? 'bg-background text-primary border border-card-border/50' : 'bg-stone-200/50 text-stone-500'}`}>
                         {count}
                       </span>
                     </button>

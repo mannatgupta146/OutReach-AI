@@ -51,7 +51,7 @@ export default function SidebarNav() {
   }, []); // Run once on mount and update on custom event
 
   const navItems = [
-    { name: 'Dashboard', href: '/', icon: LayoutDashboard },
+    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     { name: 'Email & Leads', href: '/contacts', icon: Mail },
     { name: 'Settings', href: '/settings', icon: Settings },
     { name: 'Documentation', href: '/documentation', icon: BookOpen },
