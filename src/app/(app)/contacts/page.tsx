@@ -653,6 +653,7 @@ function ContactsWorkspaceContent() {
               <option value={5}>5 leads</option>
               <option value={10}>10 leads</option>
               <option value={20}>20 leads</option>
+              <option value={50}>50 leads</option>
               <option value={999}>All</option>
             </select>
           </div>
