@@ -550,13 +550,13 @@ export default function Dashboard() {
                     </div>
 
                     <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                      Target Role (Optional)
+                      Target / Recipient Title (Optional)
                     </label>
                     <input
                       type="text"
                       value={manualRole}
                       onChange={(e) => setManualRole(e.target.value)}
-                      placeholder="e.g. Full Stack Developer"
+                      placeholder="e.g. Hiring Manager, CTO, HR"
                       className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
                     />
 

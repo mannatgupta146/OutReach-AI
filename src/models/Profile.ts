@@ -4,6 +4,7 @@ export interface IProfile extends Document {
   name: string;
   email: string;
   bio: string;
+  targetRole?: string;
   links?: { label: string; url: string }[];
   resumeName?: string;
   resumeBase64?: string; // Stored as base64 to prevent local disk persistence issues
@@ -19,6 +20,7 @@ const ProfileSchema: Schema = new Schema(
     name: { type: String, default: '' },
     email: { type: String, default: '' },
     bio: { type: String, default: '' },
+    targetRole: { type: String, default: '' },
     links: {
       type: [{ label: String, url: String }],
       default: [],

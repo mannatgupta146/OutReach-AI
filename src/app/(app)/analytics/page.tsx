@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { isHRRole } from '@/lib/roleUtils';
 import {
   BarChart3,
   Mail,
@@ -14,14 +15,17 @@ import {
   ChevronRight,
   PieChart as PieChartIcon,
   Info,
-  Download
+  Download,
+  Search,
+  Filter,
+  Briefcase
 } from 'lucide-react';
 import Link from 'next/link';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { useAppStore } from '@/store/appStore';
 
 export default function AnalyticsDashboard() {
-  const { contacts, contactsLoaded, loadContacts } = useAppStore();
+  const { contacts, contactsLoaded, loadContacts, profile, profileLoaded, loadProfile } = useAppStore();
   const [activeTab, setActiveTab] = useState<'sending' | 'roles'>('sending');
   const [loading, setLoading] = useState(!contactsLoaded);
   const [timeView, setTimeView] = useState<'day' | 'week' | 'month'>('day');
@@ -30,6 +34,15 @@ export default function AnalyticsDashboard() {
   const [selectedRoleKey, setSelectedRoleKey] = useState<string | null>(null);
   const roleContactsRef = useRef<HTMLDivElement>(null);
   const sendingContactsRef = useRef<HTMLDivElement>(null);
+
+  const [sendingSearch, setSendingSearch] = useState('');
+  const [sendingSort, setSendingSort] = useState<'latest' | 'oldest'>('latest');
+  const [roleSearch, setRoleSearch] = useState('');
+  const [roleSort, setRoleSort] = useState<'latest' | 'oldest'>('latest');
+
+  const [showPdfModal, setShowPdfModal] = useState(false);
+  const [pdfStartDate, setPdfStartDate] = useState('');
+  const [pdfEndDate, setPdfEndDate] = useState('');
 
   useEffect(() => {
     if (selectedRoleKey && roleContactsRef.current) {
@@ -70,10 +83,13 @@ export default function AnalyticsDashboard() {
       if (!contactsLoaded) {
         await loadContacts();
       }
+      if (!profileLoaded) {
+        await loadProfile();
+      }
       setLoading(false);
     }
     init();
-  }, [contactsLoaded, loadContacts]);
+  }, [contactsLoaded, loadContacts, profileLoaded, loadProfile]);
 
   // Derive stats from cached contacts
   const totalLeads = contacts.length;
@@ -194,9 +210,8 @@ export default function AnalyticsDashboard() {
     if (!rawRole) return 'Unknown';
     const r = rawRole.trim();
     const lower = r.toLowerCase();
-    // Named specialty buckets run first so "Frontend Developer Intern" → Frontend Engineering
-    if (/\bhr\b/.test(lower) || lower.includes('human resource') || lower.includes('talent') || lower.includes('recruit') || lower.includes('people') || lower.includes('hiring') || lower.includes('staffing') || lower.includes('employee benefits')) {
-      return 'Human Resources & Recruiting';
+    if (isHRRole(lower)) {
+      return profile?.targetRole || 'Target Role (Not Set)';
     }
     if (lower.includes('ui/ux') || lower.includes('design') || lower.includes('graphic')) {
       return 'Design & UI/UX';
@@ -246,7 +261,6 @@ export default function AnalyticsDashboard() {
     }
     return 'Other Roles';
   };
-
   // Calculate Role Distribution
   const roleDataMap = new Map<string, number>();
   contacts.filter(c => c.status === 'sent').forEach(c => {
@@ -299,63 +313,179 @@ export default function AnalyticsDashboard() {
     const now = new Date();
     const dateStr = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 
-    // Build velocity rows from current day-view data
+    let pdfContacts = contacts;
+    if (pdfStartDate) {
+      const start = new Date(pdfStartDate);
+      start.setHours(0, 0, 0, 0);
+      pdfContacts = pdfContacts.filter(c => new Date(c.updatedAt || 0) >= start);
+    }
+    if (pdfEndDate) {
+      const end = new Date(pdfEndDate);
+      end.setHours(23, 59, 59, 999);
+      pdfContacts = pdfContacts.filter(c => new Date(c.updatedAt || 0) <= end);
+    }
+
+    const pdfSentEmails = pdfContacts.filter(c => c.status === 'sent').length;
+    const pdfFailedEmails = pdfContacts.filter(c => c.status === 'failed').length;
+    const pdfTotalLeads = pdfContacts.length;
+    const pdfOpenedEmails = pdfContacts.filter(c => c.status === 'sent' && c.openedAt).length;
+    const pdfRepliedEmails = pdfContacts.filter(c => c.status === 'sent' && c.repliedAt).length;
+    const pdfBouncedEmails = pdfContacts.filter(c => c.status === 'sent' && c.bouncedAt).length;
+
+    const pdfOpenRate = pdfSentEmails > 0 ? Math.round((pdfOpenedEmails / pdfSentEmails) * 100) : 0;
+    const pdfReplyRate = pdfSentEmails > 0 ? Math.round((pdfRepliedEmails / pdfSentEmails) * 100) : 0;
+    const pdfBounceRate = pdfSentEmails > 0 ? Math.round((pdfBouncedEmails / pdfSentEmails) * 100) : 0;
+    const pdfDeliveryRate = pdfTotalLeads > 0 ? Math.round((pdfSentEmails / pdfTotalLeads) * 100) : 0;
+
+    const refDate = pdfEndDate ? new Date(pdfEndDate) : new Date();
+    const startOfRef = new Date(refDate);
+    startOfRef.setHours(0, 0, 0, 0);
+    const startOfRefWeek = new Date(startOfRef);
+    startOfRefWeek.setDate(startOfRefWeek.getDate() - 6);
+    const startOfRefMonth = new Date(startOfRef);
+    startOfRefMonth.setDate(startOfRefMonth.getDate() - 29);
+
+    const pdfSentToday = pdfContacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfRef).length;
+    const pdfSentThisWeek = pdfContacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfRefWeek).length;
+    const pdfSentThisMonth = pdfContacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfRefMonth).length;
+
+    // Build velocity rows using pdfContacts and the refDate
     const velocityRows = (() => {
-      const tmp: { key: string; date: string; count: number }[] = [];
-      const end = new Date();
-      for (let i = 11; i >= 0; i--) {
+      const tmp: { key: string; date: string; count: number; companies: string[] }[] = [];
+      const end = new Date(refDate);
+      
+      let startD = new Date(end);
+      startD.setDate(startD.getDate() - 29); // fallback to 30 days window if no start date
+      if (pdfStartDate) {
+         startD = new Date(pdfStartDate);
+      }
+      
+      const diffTime = Math.abs(end.getTime() - startD.getTime());
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      const daysToIterate = Math.max(0, Math.min(diffDays, 60)); // limit to 60 days
+
+      for (let i = daysToIterate; i >= 0; i--) {
         const d = new Date(end);
         d.setDate(end.getDate() - i);
         tmp.push({
           key: d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
           date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          count: 0
+          count: 0,
+          companies: []
         });
       }
-      contacts.filter(c => c.status === 'sent' && c.updatedAt).forEach(c => {
+      pdfContacts.filter(c => c.status === 'sent' && c.updatedAt).forEach(c => {
         const d = new Date(c.updatedAt);
         const key = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
         const bucket = tmp.find(b => b.key === key);
-        if (bucket) bucket.count += 1;
+        if (bucket) {
+            bucket.count += 1;
+            if (c.company && !bucket.companies.includes(c.company)) {
+                bucket.companies.push(c.company);
+            }
+        }
       });
+      // Show all days in the selected range to give an accurate timeline representation
       return tmp;
     })();
 
     const maxCount = Math.max(...velocityRows.map(b => b.count), 1);
-    const velocityRowsHTML = velocityRows.map(b => `
-      <tr>
-        <td style="width:100px;padding:8px 14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#57534e;">${b.date}</td>
-        <td style="padding:8px 14px;border-bottom:1px solid #EAE6DB;">
-          <div style="display:flex;align-items:center;gap:10px;">
-            <div style="flex:1;background:#F4F0E6;border-radius:4px;height:8px;">
-              <div style="width:${b.count > 0 ? Math.round((b.count / maxCount) * 100) : 0}%;height:8px;background:${b.count > 0 ? '#1D4ED8' : '#EAE6DB'};border-radius:4px;"></div>
-            </div>
-            <span style="min-width:32px;text-align:right;font-weight:700;font-size:13px;color:${b.count > 0 ? '#1D4ED8' : '#a8a29e'}">${b.count}</span>
-          </div>
-        </td>
-      </tr>`).join('');
+    const velocityRowsHTML = velocityRows.length === 0 
+      ? '<tr><td colspan="2" style="padding:14px;text-align:center;color:#a8a29e;font-size:12px;">No emails sent in this period.</td></tr>'
+      : velocityRows.map(b => {
+          return `
+          <tr class="tbl-row">
+            <td style="width:100px;padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#57534e;vertical-align:top;">${b.date}</td>
+            <td style="padding:14px;border-bottom:1px solid #EAE6DB;vertical-align:top;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <div style="flex:1;background:#F4F0E6;border-radius:4px;height:8px;">
+                  <div style="width:${b.count > 0 ? Math.round((b.count / maxCount) * 100) : 0}%;height:8px;background:${b.count > 0 ? '#1D4ED8' : '#EAE6DB'};border-radius:4px;"></div>
+                </div>
+                <span style="min-width:32px;text-align:right;font-weight:700;font-size:13px;color:${b.count > 0 ? '#1D4ED8' : '#a8a29e'}">${b.count}</span>
+              </div>
+            </td>
+          </tr>`
+      }).join('');
 
-    const roleRowsHTML = roleData.map((entry, i) => `
-      <tr>
-        <td style="padding:10px 14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#1c1917;">
+    const roleDataMap = new Map<string, number>();
+    pdfContacts.filter(c => c.status === 'sent').forEach(c => {
+      const role = normalizeRole(c.role);
+      roleDataMap.set(role, (roleDataMap.get(role) || 0) + 1);
+    });
+    let sortedRoles = Array.from(roleDataMap.entries())
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+
+    if (sortedRoles.length > 10) {
+      const existingOther = sortedRoles.find(r => r.name === 'Other Roles');
+      const namedRoles = sortedRoles.filter(r => r.name !== 'Other Roles');
+      const topNamed = namedRoles.slice(0, 10);
+      const overflowRoles = namedRoles.slice(10);
+      const overflowCount = overflowRoles.reduce((sum, role) => sum + role.value, 0);
+      const totalOtherCount = (existingOther?.value ?? 0) + overflowCount;
+      if (totalOtherCount > 0) {
+        topNamed.push({ name: 'Other Roles', value: totalOtherCount });
+      }
+      sortedRoles = topNamed;
+    } else {
+      const otherIdx = sortedRoles.findIndex(r => r.name === 'Other Roles');
+      if (otherIdx !== -1 && otherIdx !== sortedRoles.length - 1) {
+        const [other] = sortedRoles.splice(otherIdx, 1);
+        sortedRoles.push(other);
+      }
+    }
+    const pdfRoleData = sortedRoles;
+    const maxRoleCount = Math.max(...pdfRoleData.map(r => r.value), 1);
+
+    const roleRowsHTML = pdfRoleData.map((entry, i) => `
+      <tr class="tbl-row">
+        <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#1c1917;">
           <span style="display:inline-block;width:10px;height:10px;background:${COLORS[i % COLORS.length]};border-radius:50%;margin-right:8px;vertical-align:middle;"></span>
           ${entry.name}
         </td>
-        <td style="padding:10px 14px;border-bottom:1px solid #EAE6DB;text-align:right;font-weight:700;color:#1D4ED8;font-size:14px;width:60px;">${entry.value}</td>
-        <td style="padding:10px 14px;border-bottom:1px solid #EAE6DB;text-align:right;color:#78716c;font-size:13px;width:60px;">${sentEmails > 0 ? Math.round((entry.value / sentEmails) * 100) : 0}%</td>
+        <td style="padding:14px;border-bottom:1px solid #EAE6DB;text-align:right;font-weight:700;color:#1D4ED8;font-size:14px;width:60px;">${entry.value}</td>
+        <td style="padding:14px;border-bottom:1px solid #EAE6DB;text-align:right;color:#78716c;font-size:13px;width:60px;">${pdfSentEmails > 0 ? Math.round((entry.value / pdfSentEmails) * 100) : 0}%</td>
       </tr>`).join('');
+
+    const seenEmails = new Set<string>();
+    const contactRowsHTML = pdfContacts
+      .filter(c => c.status === 'sent')
+      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+      .filter(c => {
+        if (seenEmails.has(c.email)) return false;
+        seenEmails.add(c.email);
+        return true;
+      })
+      .map(c => {
+        const d = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-';
+        const e = c.email.split(',').map(em => em.trim()).join('<br>');
+        return `
+          <tr class="tbl-row">
+            <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:12px;color:#78716c;vertical-align:top;">${d}</td>
+            <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;font-weight:700;color:#1c1917;vertical-align:top;">${c.company || '-'}</td>
+            <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#1c1917;vertical-align:top;">${c.name || '-'}</td>
+            <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#44403c;vertical-align:top;">
+              <div style="line-height:1.4; display:flex; align-items:center; gap:4px;">
+                ${isHRRole(c.role) ? '<span style="font-size:12px;" title="Hiring Manager / Recruiter">💼</span>' : ''}
+                <span>${c.role || '-'}</span>
+              </div>
+            </td>
+            <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:12px;color:#78716c;font-family:monospace;vertical-align:top;overflow-wrap:anywhere;">${e}</td>
+          </tr>
+        `;
+      }).join('');
 
     const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="UTF-8" />
-  <title>JobReach AI - Analytics Report</title>
+  <title>Outreach - Analytics Report</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: 'Inter', system-ui, sans-serif; background: #FCFBF8; color: #1c1917; padding: 40px; font-size: 13px; }
     .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #EAE6DB; padding-bottom: 20px; margin-bottom: 32px; }
-    .brand { font-size: 22px; font-weight: 900; color: #1D4ED8; letter-spacing: -0.5px; }
+    .brand { font-size: 22px; font-weight: 900; color: #1c1917; letter-spacing: -0.5px; }
     .report-meta { text-align: right; color: #78716c; font-size: 12px; line-height: 1.6; }
     .report-meta strong { display: block; font-size: 13px; font-weight: 700; color: #1c1917; margin-bottom: 2px; }
     .section-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: #78716c; margin-bottom: 14px; }
@@ -365,8 +495,10 @@ export default function AnalyticsDashboard() {
     .stat-value { font-size: 30px; font-weight: 900; color: #1c1917; line-height: 1; }
     .stat-sub { font-size: 11px; color: #a8a29e; margin-top: 5px; }
     .stat-card.accent .stat-value { color: #1D4ED8; }
-    table { width: 100%; border-collapse: collapse; }
-    .tbl-header td, .tbl-header th { background: #F4F0E6; padding: 9px 14px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #78716c; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .tbl-header td, .tbl-header th { background: #F4F0E6; padding: 12px 14px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.2px; color: #78716c; text-align: left; border-bottom: 2px solid #EAE6DB; }
+    tr { page-break-inside: avoid; }
+    .tbl-row:nth-child(even) { background-color: #FAF9F6; }
     .section-block { background: #fff; border: 1px solid #EAE6DB; border-radius: 12px; padding: 22px 24px; margin-bottom: 22px; overflow: hidden; }
     .footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid #EAE6DB; font-size: 11px; color: #a8a29e; text-align: center; }
     @page { margin: 48px 40px; }
@@ -376,7 +508,7 @@ export default function AnalyticsDashboard() {
 <body>
   <div class="header">
     <div>
-      <div class="brand">JobReach AI</div>
+      <div class="brand">Outreach</div>
       <div style="font-size:13px;color:#78716c;margin-top:4px;">Outreach Analytics Report</div>
     </div>
     <div class="report-meta">
@@ -388,36 +520,35 @@ export default function AnalyticsDashboard() {
   <div class="stats-grid">
     <div class="stat-card accent">
       <div class="stat-label">Total Leads</div>
-      <div class="stat-value">${totalLeads}</div>
-      <div class="stat-sub">Contacts in database</div>
+      <div class="stat-value">${pdfTotalLeads}</div>
+      <div class="stat-sub">Contacts in date range</div>
     </div>
-    <div class="stat-card accent">
+    <div class="stat-card">
       <div class="stat-label">Emails Sent</div>
-      <div class="stat-value">${sentEmails}</div>
+      <div class="stat-value" style="color:#16a34a">${pdfSentEmails}</div>
       <div class="stat-sub">Successfully dispatched</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Failed</div>
-      <div class="stat-value" style="color:#b91c1c">${failedEmails}</div>
+      <div class="stat-value" style="color:#b91c1c">${pdfFailedEmails}</div>
       <div class="stat-sub">Delivery failures</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">Today Sent</div>
-      <div class="stat-value">${sentToday}</div>
-      <div class="stat-sub">Since midnight today</div>
+      <div class="stat-label">Daily Sent</div>
+      <div class="stat-value">${pdfSentToday}</div>
+      <div class="stat-sub">On the final day</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Weekly Sent</div>
-      <div class="stat-value">${sentThisWeek}</div>
-      <div class="stat-sub">Last 7 calendar days</div>
+      <div class="stat-value">${pdfSentThisWeek}</div>
+      <div class="stat-sub">In the last 7 days</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Monthly Sent</div>
-      <div class="stat-value">${sentThisMonth}</div>
-      <div class="stat-sub">Last 30 calendar days</div>
+      <div class="stat-value">${pdfSentThisMonth}</div>
+      <div class="stat-sub">In the last 30 days</div>
     </div>
   </div>
-
   <div class="section-block">
     <div class="section-title">Sending Velocity &mdash; Last 12 Days</div>
     <table>
@@ -431,7 +562,7 @@ export default function AnalyticsDashboard() {
     </table>
   </div>
 
-  <div class="section-block" style="page-break-before: always; padding-top: 32px;">
+  <div class="section-block">
     <div class="section-title">Recipient Job Title Distribution</div>
     <table>
       <thead>
@@ -443,10 +574,26 @@ export default function AnalyticsDashboard() {
       </thead>
       <tbody>${roleRowsHTML}</tbody>
     </table>
-    <p style="font-size:11px;color:#a8a29e;margin-top:10px;">Note: Role distribution tracks recipient job titles, not the positions you applied for.</p>
+    <p style="font-size:11px;color:#a8a29e;margin-top:10px;">Note: Role distribution charts your Target Job Role when a recruiter is detected, or the recipient's job title otherwise.</p>
   </div>
 
-  <div class="footer">JobReach AI &bull; Generated automatically from your outreach data &bull; ${dateStr}</div>
+  <div class="section-block" style="page-break-before: always; padding-top: 32px;">
+    <div class="section-title">Sent Contacts Detail</div>
+    <table>
+      <thead>
+        <tr class="tbl-header">
+          <th style="width:70px;">Date Sent</th>
+          <th style="width:110px;">Company</th>
+          <th style="width:120px;">Recruiter</th>
+          <th style="width:140px;">Role</th>
+          <th style="width:260px;">Email</th>
+        </tr>
+      </thead>
+      <tbody>${contactRowsHTML}</tbody>
+    </table>
+  </div>
+
+  <div class="footer">Outreach &bull; Generated automatically from your outreach data &bull; ${dateStr}</div>
 </body>
 </html>`;
 
@@ -488,11 +635,11 @@ export default function AnalyticsDashboard() {
           </p>
         </div>
         <button
-          onClick={downloadPDF}
+          onClick={() => setShowPdfModal(true)}
           className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary/90 transition-all shadow-sm shrink-0"
         >
           <Download className="w-3.5 h-3.5" />
-          Download PDF
+          Export Report
         </button>
       </div>
 
@@ -668,17 +815,46 @@ export default function AnalyticsDashboard() {
                     A total of <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.count} emails</span> were dispatched on <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.date}</span>.
                   </p>
                 </div>
-                <button
-                  onClick={() => setSelectedKey(null)}
-                  className="p-2 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-all"
-                >
-                  <XCircle className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search contacts..."
+                      value={sendingSearch}
+                      onChange={(e) => setSendingSearch(e.target.value)}
+                      className="pl-9 pr-4 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 w-48 sm:w-64 transition-all placeholder:text-stone-400"
+                    />
+                  </div>
+                  <select
+                    value={sendingSort}
+                    onChange={(e) => setSendingSort(e.target.value as 'latest' | 'oldest')}
+                    className="px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium text-stone-700 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 cursor-pointer appearance-none pr-8 relative"
+                    style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' viewBox=\'0 0 24 24\' stroke=\'%23a8a29e\'%3E%3Cpath stroke-linecap=\'round\' stroke-linejoin=\'round\' stroke-width=\'2\' d=\'M19 9l-7 7-7-7\'%3E%3C/path%3E%3C/svg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '1.2em' }}
+                  >
+                    <option value="latest">Latest First</option>
+                    <option value="oldest">Oldest First</option>
+                  </select>
+                  <button
+                    onClick={() => setSelectedKey(null)}
+                    className="p-2 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-all shrink-0"
+                  >
+                    <XCircle className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-3 max-h-100 overflow-y-auto custom-scrollbar pr-2">
                 {[...(buckets.find(b => b.key === selectedKey)?.contacts || [])]
-                  .sort((a, b) => new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime())
+                  .filter(c => {
+                    const s = sendingSearch.toLowerCase();
+                    return !s || c.company?.toLowerCase().includes(s) || c.email?.toLowerCase().includes(s) || c.role?.toLowerCase().includes(s) || c.name?.toLowerCase().includes(s);
+                  })
+                  .sort((a, b) => {
+                    const timeA = new Date(a.updatedAt || 0).getTime();
+                    const timeB = new Date(b.updatedAt || 0).getTime();
+                    return sendingSort === 'latest' ? timeB - timeA : timeA - timeB;
+                  })
                   .map((contact, idx) => (
                     <div key={idx} className="flex items-center justify-between p-4 rounded-xl border border-stone-200/60 bg-stone-50/50 hover:bg-white hover:shadow-sm transition-all group">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center flex-1 pr-6">
@@ -695,10 +871,17 @@ export default function AnalyticsDashboard() {
                           </div>
                         </div>
 
-                        {/* 2. Role */}
+                        {/* 2. Target / Recipient Title */}
                         <div className="flex flex-col sm:col-span-4">
-                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Role</span>
-                          <span className="text-sm font-medium text-stone-700 truncate">{contact.role || 'No Role'}</span>
+                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Target / Recipient Title</span>
+                          <div className="relative flex items-center pt-1 gap-1.5">
+                            {isHRRole(contact.role) && (
+                              <div className="shrink-0 flex items-center justify-center relative group/icon" title="Hiring Manager / Recruiter">
+                                <Briefcase className="w-3.5 h-3.5 text-amber-500" />
+                              </div>
+                            )}
+                            <span className="text-sm font-medium text-stone-700 truncate max-w-full">{contact.role || 'No Role'}</span>
+                          </div>
                         </div>
 
                         {/* 3. Recruiter */}
@@ -816,7 +999,7 @@ export default function AnalyticsDashboard() {
                                   <span className="text-xs font-semibold text-stone-700 truncate">
                                     {entry.name}
                                   </span>
-                                  {entry.name === 'Human Resources & Recruiting' && (
+                                  {entry.name === 'Hiring Managers & Recruiters' && (
                                     <div className="group/hr relative flex items-center shrink-0">
                                       <Info className="w-3.5 h-3.5 text-stone-400 hover:text-indigo-500 transition-colors cursor-help" />
                                       <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-48 p-2 bg-stone-900 text-white text-[10px] font-medium rounded-lg opacity-0 group-hover/hr:opacity-100 pointer-events-none transition-all duration-200 shadow-xl z-50 text-center leading-relaxed translate-y-1 group-hover/hr:translate-y-0 whitespace-normal">
@@ -859,24 +1042,53 @@ export default function AnalyticsDashboard() {
                   <p className="text-xs text-stone-500 mt-1">
                     Showing <span className="font-bold text-stone-700">{selectedRoleContacts.length} recipients</span> with a job title in <span className="font-bold text-stone-700">{selectedRoleKey}</span>.
                   </p>
-                  {selectedRoleKey === 'Human Resources & Recruiting' && (
+                  {selectedRoleKey === 'Hiring Managers & Recruiters' && (
                     <div className="mt-2 inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 text-xs font-medium px-2.5 py-1.5 rounded-md border border-amber-200">
                       <Info className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                       <span>Note: These are the recruiters you emailed, not the jobs you applied for.</span>
                     </div>
                   )}
                 </div>
-                <button
-                  onClick={() => setSelectedRoleKey(null)}
-                  className="p-2 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-all"
-                >
-                  <XCircle className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      placeholder="Search contacts..."
+                      value={roleSearch}
+                      onChange={(e) => setRoleSearch(e.target.value)}
+                      className="pl-9 pr-4 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 w-48 sm:w-64 transition-all placeholder:text-stone-400"
+                    />
+                  </div>
+                  <select
+                    value={roleSort}
+                    onChange={(e) => setRoleSort(e.target.value as 'latest' | 'oldest')}
+                    className="px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm font-medium text-stone-700 focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 cursor-pointer appearance-none pr-8 relative"
+                    style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' viewBox=\'0 0 24 24\' stroke=\'%23a8a29e\'%3E%3Cpath stroke-linecap=\'round\' stroke-linejoin=\'round\' stroke-width=\'2\' d=\'M19 9l-7 7-7-7\'%3E%3C/path%3E%3C/svg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: 'right 0.5rem center', backgroundSize: '1.2em' }}
+                  >
+                    <option value="latest">Latest First</option>
+                    <option value="oldest">Oldest First</option>
+                  </select>
+                  <button
+                    onClick={() => setSelectedRoleKey(null)}
+                    className="p-2 text-stone-400 hover:text-stone-900 hover:bg-stone-100 rounded-xl transition-all shrink-0"
+                  >
+                    <XCircle className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-3 max-h-100 overflow-y-auto custom-scrollbar pr-2">
                 {[...selectedRoleContacts]
-                  .sort((a, b) => new Date(a.updatedAt || 0).getTime() - new Date(b.updatedAt || 0).getTime())
+                  .filter(c => {
+                    const s = roleSearch.toLowerCase();
+                    return !s || c.company?.toLowerCase().includes(s) || c.email?.toLowerCase().includes(s) || c.role?.toLowerCase().includes(s) || c.name?.toLowerCase().includes(s);
+                  })
+                  .sort((a, b) => {
+                    const timeA = new Date(a.updatedAt || 0).getTime();
+                    const timeB = new Date(b.updatedAt || 0).getTime();
+                    return roleSort === 'latest' ? timeB - timeA : timeA - timeB;
+                  })
                   .map((contact, idx) => (
                     <div key={idx} className="flex items-center justify-between p-4 rounded-xl border border-stone-200/60 bg-stone-50/50 hover:bg-white hover:shadow-sm transition-all group">
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center flex-1 pr-6">
@@ -893,10 +1105,17 @@ export default function AnalyticsDashboard() {
                           </div>
                         </div>
 
-                        {/* 2. Role */}
+                        {/* 2. Target / Recipient Title */}
                         <div className="flex flex-col sm:col-span-4">
-                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Role</span>
-                          <span className="text-sm font-medium text-stone-700 truncate">{contact.role || 'No Role'}</span>
+                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Target / Recipient Title</span>
+                          <div className="relative flex items-center pt-1 gap-1.5">
+                            {isHRRole(contact.role) && (
+                              <div className="shrink-0 flex items-center justify-center relative group/icon" title="Hiring Manager / Recruiter">
+                                <Briefcase className="w-3.5 h-3.5 text-amber-500" />
+                              </div>
+                            )}
+                            <span className="text-sm font-medium text-stone-700 truncate max-w-full">{contact.role || 'No Role'}</span>
+                          </div>
                         </div>
 
                         {/* 3. Recruiter */}
@@ -927,6 +1146,61 @@ export default function AnalyticsDashboard() {
             </div>
           )}
 
+        </div>
+      )}
+
+      {/* Date Range Modal for PDF Export */}
+      {showPdfModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-scale-in">
+            <div className="p-6 border-b border-stone-100 flex items-center justify-between">
+              <h2 className="text-xl font-extrabold text-stone-900">Export PDF Report</h2>
+              <button onClick={() => setShowPdfModal(false)} className="text-stone-400 hover:text-stone-700 transition-colors">
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <p className="text-sm text-stone-500 leading-relaxed">Select a date range to filter the data included in the PDF report. Leave blank for all time.</p>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-stone-700 uppercase tracking-wider">From Date</label>
+                  <input
+                    type="date"
+                    value={pdfStartDate}
+                    onChange={(e) => setPdfStartDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-stone-700 uppercase tracking-wider">To Date</label>
+                  <input
+                    type="date"
+                    value={pdfEndDate}
+                    onChange={(e) => setPdfEndDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="p-6 bg-stone-50 border-t border-stone-100 flex justify-end gap-3">
+              <button
+                onClick={() => setShowPdfModal(false)}
+                className="px-4 py-2 rounded-xl text-sm font-bold text-stone-600 hover:bg-stone-200 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  downloadPDF();
+                  setShowPdfModal(false);
+                }}
+                className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-primary/90 transition-colors flex items-center gap-2"
+              >
+                <Download className="w-4 h-4" />
+                Generate PDF
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

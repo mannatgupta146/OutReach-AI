@@ -129,6 +129,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Overhauled the raw table export into a rich, two-page layout exported natively via `window.print()` on a `Blob` URL.
 - **Rationale**: `document.write()` triggered `about:blank` errors in some browsers. Using a Blob URL is robust. The new design includes a clean page 1 with 4-card KPIs, engagement progress bars (open/reply/bounce), auto-insights, and a zebra-striped velocity table. Page 2 forces a break (`page-break-before`) to render the role distribution table with inline proportional bar charts.
 
+### S. Target Role Analytics vs. Recipient Job Title
+- **Symptom**: The 'Role' column in the contacts table and the Analytics pie chart were double-duty, displaying the recruiter's title (e.g. 'CHRO') instead of the role the user was applying for (e.g. 'Full Stack Developer'), causing significant confusion.
+- **Resolution**: Renamed the column header to 'Target / Recipient Title'. Added a new 'Target Job Role' field to the `Profile` schema (mandatory in Settings). Now, if the AI detects a recruiter/HR title using the `isHRRole` regex (which includes `CHRO` and `Recruitments`), the Analytics pie chart automatically charts the contact under the user's defined Target Job Role instead (falling back to 'Target Role (Not Set)' if empty). We also replaced bulky badges with sleek Briefcase icons and tooltips in the UI, and a briefcase emoji in the PDF export for a premium look.
+
 ---
 
 ## 3. Future Development Notes & Reminders
@@ -141,6 +145,20 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   });
   ```
 - **Spam Scoring**: Advise users to ensure the candidate biography has links to their LinkedIn or GitHub to improve outreach trust score.
+
+### T. PDF Export Rendering & Table Layout Bugs
+- **Symptom 1 (Line Breaks)**: The `💼` briefcase emoji and the contact role were rendering on separate lines in the PDF export because the HTML template literal contained unescaped line breaks.
+- **Symptom 2 (Column Squashing)**: The `Email` column was being aggressively squashed to an unreadable vertical sliver because we applied `word-break: break-all`. HTML's auto table layout penalized the wrapping column by stripping its width to prioritize other columns.
+- **Resolution**: 
+  - Flattened the HTML template string and wrapped the role text in an inline flex `<div>` with `gap: 4px` to ensure the emoji and text stay tightly grouped on the same line.
+  - Added `table-layout: fixed` to the PDF's global CSS to force the browser to respect explicitly defined `<th>` widths.
+  - Renamed the header back to "Role" in the PDF and manually balanced the `Sent Contacts Detail` column widths to perfectly sum to `700px` (which cleanly fits on a standard A4 portrait page). 
+  - Swapped `word-break: break-all` to `overflow-wrap: anywhere;` on the Email column to allow natural wrapping without aggressively inviting table compression.
+  - Removed the `filter(b => b.count > 0)` logic from `velocityRows` so the PDF "Sending Velocity" chart correctly shows the entire selected timeline (e.g., 30 full days) rather than artificially compressing the timeline to only the days emails were sent.
+
+### U. Mongoose Schema Hot-Reload (HMR) Bug in Next.js
+- **Symptom**: After adding the `targetRole` field to `Profile.ts`, the frontend claimed it was saving, but the data would disappear upon a page refresh.
+- **Resolution**: Documented a well-known Next.js/Mongoose local development issue: Mongoose aggressively caches schemas in memory (`mongoose.models.Profile`). If the `npm run dev` server isn't hard-restarted after adding a new field to a Schema, Mongoose's default `strict: true` policy will silently strip out the "unrecognized" new field (e.g. `targetRole`) during the `.save()` operation. Restarting the dev server flushes the cache and resolves this instantly.
 
 ---
 

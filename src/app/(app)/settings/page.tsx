@@ -28,6 +28,7 @@ export default function SettingsPage() {
     name: '',
     email: '',
     bio: '',
+    targetRole: '',
     resumeName: '',
     hasResume: false
   });
@@ -48,6 +49,7 @@ export default function SettingsPage() {
         name: storeProfile.name,
         email: storeProfile.email,
         bio: storeProfile.bio,
+        targetRole: storeProfile.targetRole || '',
         resumeName: storeProfile.resumeName,
         hasResume: storeProfile.hasResume,
       });
@@ -69,10 +71,9 @@ export default function SettingsPage() {
         return;
       }
     }
-    // Validate Biography when moving from Step 2 (Bio) to Step 3 (Links)
     if (activeTab === 'bio' && nextTab === 'links') {
-      if (!profile.bio.trim()) {
-        setProfileMessage({ text: 'Biography details are required for personalizing outreach.', type: 'error' });
+      if (!profile.bio.trim() || !profile.targetRole.trim()) {
+        setProfileMessage({ text: 'Biography details and Target Job Role are required for personalizing outreach.', type: 'error' });
         return;
       }
     }
@@ -92,6 +93,7 @@ export default function SettingsPage() {
       formData.append('name', profile.name);
       formData.append('email', profile.email);
       formData.append('bio', profile.bio);
+      formData.append('targetRole', profile.targetRole);
       formData.append('links', JSON.stringify(links.map(({ label, url }) => ({ label, url }))));
       if (resumeFile) {
         formData.append('file', resumeFile);
@@ -115,6 +117,7 @@ export default function SettingsPage() {
           name: data.profile.name,
           email: data.profile.email,
           bio: data.profile.bio,
+          targetRole: data.profile.targetRole || '',
           resumeName: data.profile.resumeName,
           hasResume: data.profile.hasResume,
           links: updatedLinks,
@@ -339,10 +342,27 @@ export default function SettingsPage() {
                   <textarea
                     value={profile.bio}
                     onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-                    className="w-full h-60 glass-input px-4 py-3.5 rounded-xl text-base font-sans leading-relaxed text-stone-700 resize-none font-normal"
+                    className="w-full h-40 glass-input px-4 py-3.5 rounded-xl text-base font-sans leading-relaxed text-stone-700 resize-none font-normal"
                     placeholder="Tell the AI copywriter about yourself. Outline your engineering stack, years of experience, target roles, and highlights. This acts as the source context for email personalization."
                     required
                   />
+
+                  <div className="mt-4">
+                    <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-2">
+                      Target Job Role <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      value={profile.targetRole}
+                      onChange={(e) => setProfile({ ...profile, targetRole: e.target.value })}
+                      className="w-full glass-input px-4 py-3 rounded-xl text-sm font-medium text-stone-700"
+                      placeholder="e.g. Full Stack & AI Developer"
+                      required
+                    />
+                    <p className="text-[11px] text-stone-400 mt-1.5 ml-1">
+                      This target role will be applied in Analytics only if a recruiter's title is detected.
+                    </p>
+                  </div>
                 </div>
               </div>
             )}

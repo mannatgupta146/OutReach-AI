@@ -16,6 +16,7 @@ export async function GET() {
       name: profile.name,
       email: profile.email,
       bio: profile.bio,
+      targetRole: profile.targetRole || '',
       links: profile.links || [],
       resumeName: profile.resumeName,
       hasResume: !!profile.resumeBase64,
@@ -34,6 +35,7 @@ export async function POST(req: NextRequest) {
     const name = formData.get('name') as string || '';
     const email = formData.get('email') as string || '';
     const bio = formData.get('bio') as string || '';
+    const targetRole = formData.get('targetRole') as string || '';
     const linksRaw = formData.get('links') as string || '[]';
     const file = formData.get('file') as File | null;
 
@@ -51,6 +53,7 @@ export async function POST(req: NextRequest) {
     profile.name = name;
     profile.email = email;
     profile.bio = bio;
+    profile.targetRole = targetRole;
     profile.links = links;
 
     if (file && file.size > 0) {
@@ -69,6 +72,7 @@ export async function POST(req: NextRequest) {
         name: profile.name,
         email: profile.email,
         bio: profile.bio,
+        targetRole: profile.targetRole,
         links: profile.links,
         resumeName: profile.resumeName,
         hasResume: !!profile.resumeBase64,

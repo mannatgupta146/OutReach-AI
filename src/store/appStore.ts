@@ -7,6 +7,7 @@ export interface Profile {
   name: string;
   email: string;
   bio: string;
+  targetRole?: string;
   resumeName: string;
   hasResume: boolean;
   links?: { label: string; url: string; preset?: boolean }[];
@@ -92,6 +93,7 @@ export const useAppStore = create<AppState>()(
                 name: data.name || '',
                 email: data.email || '',
                 bio: data.bio || '',
+                targetRole: data.targetRole || '',
                 resumeName: data.resumeName || '',
                 hasResume: data.hasResume || false,
                 links: (data.links || []).map((l: any) => ({

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
+import { isHRRole } from '@/lib/roleUtils';
 import { useSearchParams } from 'next/navigation';
 import {
   Users,
@@ -22,6 +23,8 @@ import {
   FileText,
   Clock,
   Play,
+  Briefcase,
+  CheckSquare,
   Square,
   Check,
   List,
@@ -955,7 +958,7 @@ function ContactsWorkspaceContent() {
                         >
                           Recruiter {sortField === 'recruiter' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
                         </th>
-                        <th className="p-3 whitespace-nowrap">Role</th>
+                        <th className="p-3 whitespace-nowrap">Target / Recipient Title</th>
                         <th className="p-3 whitespace-nowrap">Email</th>
                         <th
                           className="p-3 cursor-pointer hover:text-white transition-colors select-none whitespace-nowrap"
@@ -1001,8 +1004,13 @@ function ContactsWorkspaceContent() {
 
                           {/* Role */}
                           <td className="py-4 px-3 text-stone-600 font-medium max-w-42">
-                            <div className="relative group cursor-default">
-                              <span className="block truncate">{contact.role || '-'}</span>
+                            <div className="relative group cursor-default flex items-center gap-1.5">
+                              {isHRRole(contact.role) && (
+                                <div className="shrink-0 flex items-center justify-center relative group/icon" title="Hiring Manager / Recruiter">
+                                  <Briefcase className="w-3.5 h-3.5 text-amber-500" />
+                                </div>
+                              )}
+                              <span className="block truncate max-w-full">{contact.role || '-'}</span>
                               {contact.role && (
                                 <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
                                   <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">{contact.role}</span>
@@ -1538,13 +1546,13 @@ function ContactsWorkspaceContent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
-                    Recruiter's Job Title
+                    Target / Recipient Title
                   </label>
                   <input
                     type="text"
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    placeholder="Recruiter's job title"
+                    placeholder="e.g. Hiring Manager, CTO, HR"
                     className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
                   />
                 </div>
