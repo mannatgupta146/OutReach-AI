@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { ArrowRight, Send, Sparkles, Target, Zap } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+gsap.registerPlugin(ScrollTrigger);
 import SmoothScroller from '@/components/SmoothScroller';
 import Background3D from '@/components/landing/Background3D';
 
@@ -38,6 +41,24 @@ export default function LandingPage() {
         { y: 0, opacity: 1, duration: 0.6 },
         '-=0.4'
       );
+
+      // Scroll animations for all sections
+      gsap.utils.toArray<HTMLElement>('.animate-on-scroll').forEach((section) => {
+        gsap.fromTo(
+          section,
+          { y: 80, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 1,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top 85%',
+            },
+          }
+        );
+      });
     }, containerRef);
 
     return () => ctx.revert();
@@ -83,7 +104,7 @@ export default function LandingPage() {
         </section>
 
         {/* FEATURES SECTION (Scroll Content) */}
-        <section className="min-h-screen w-full bg-background border-t border-card-border flex flex-col items-center justify-center p-6 lg:p-20 relative z-10">
+        <section className="animate-on-scroll min-h-screen w-full bg-background/60 backdrop-blur-xl border-t border-card-border flex flex-col items-center justify-center p-6 lg:p-20 relative z-10">
           <div className="max-w-6xl mx-auto w-full">
             <div className="text-center mb-24">
               <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground mb-6">
@@ -132,7 +153,7 @@ export default function LandingPage() {
         </section>
 
         {/* HOW IT WORKS SECTION */}
-        <section className="min-h-screen w-full flex flex-col items-center justify-center p-6 lg:p-20 relative z-10">
+        <section className="animate-on-scroll min-h-screen w-full bg-background/50 backdrop-blur-lg flex flex-col items-center justify-center p-6 lg:p-20 relative z-10 border-t border-card-border">
           <div className="max-w-5xl mx-auto w-full">
             <div className="text-center mb-24">
               <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground mb-6">
@@ -174,8 +195,76 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* TESTIMONIALS SECTION */}
+        <section className="animate-on-scroll min-h-screen w-full bg-background/60 backdrop-blur-xl border-t border-card-border flex flex-col items-center justify-center p-6 lg:p-20 relative z-10">
+          <div className="max-w-6xl mx-auto w-full">
+            <div className="text-center mb-24">
+              <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground mb-6">
+                Loved by Job Seekers
+              </h2>
+              <p className="text-lg text-stone-500 max-w-2xl mx-auto">
+                See how OutReach AI is helping candidates land their dream roles faster.
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <div className="bg-card border border-card-border p-8 rounded-3xl shadow-sm">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-12 h-12 bg-primary/20 rounded-full flex items-center justify-center font-bold text-primary">JD</div>
+                  <div>
+                    <h4 className="font-bold text-foreground">John Doe</h4>
+                    <p className="text-sm text-stone-500">Software Engineer</p>
+                  </div>
+                </div>
+                <p className="text-stone-600 leading-relaxed italic">
+                  "I was sending generic emails for months with no response. Within 2 weeks of using OutReach AI's personalized drafting, I booked 5 interviews!"
+                </p>
+              </div>
+
+              <div className="bg-card border border-card-border p-8 rounded-3xl shadow-sm">
+                <div className="flex items-center gap-4 mb-6">
+                  <div className="w-12 h-12 bg-[#EA580C]/20 rounded-full flex items-center justify-center font-bold text-[#EA580C]">SA</div>
+                  <div>
+                    <h4 className="font-bold text-foreground">Sarah Adams</h4>
+                    <p className="text-sm text-stone-500">Product Manager</p>
+                  </div>
+                </div>
+                <p className="text-stone-600 leading-relaxed italic">
+                  "The ability to just drop in a PDF of recruiter leads and have the AI instantly write 50 tailored emails is literal magic. It saved me weeks of effort."
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* PRICING SECTION */}
+        <section className="animate-on-scroll min-h-[80vh] w-full bg-background/50 backdrop-blur-lg border-t border-card-border flex flex-col items-center justify-center p-6 lg:p-20 relative z-10">
+          <div className="max-w-4xl mx-auto w-full text-center">
+            <h2 className="text-4xl md:text-5xl font-extrabold tracking-tight text-foreground mb-6">
+              Simple, Transparent Pricing
+            </h2>
+            <p className="text-lg text-stone-500 max-w-2xl mx-auto mb-16">
+              Run locally. Connect your own API keys. No monthly subscriptions.
+            </p>
+            
+            <div className="bg-card border border-primary ring-4 ring-primary/20 p-12 rounded-3xl shadow-xl max-w-lg mx-auto">
+              <h3 className="text-2xl font-bold text-foreground mb-2">Lifetime License</h3>
+              <div className="text-5xl font-black text-primary mb-6">$49</div>
+              <ul className="text-left space-y-4 mb-10 text-stone-600 font-medium">
+                <li className="flex items-center gap-3"><Zap className="w-5 h-5 text-primary" /> Local Desktop Client (Mac/Windows)</li>
+                <li className="flex items-center gap-3"><Zap className="w-5 h-5 text-primary" /> Unlimited Lead Extractions</li>
+                <li className="flex items-center gap-3"><Zap className="w-5 h-5 text-primary" /> Bring Your Own API Key (BYOK)</li>
+                <li className="flex items-center gap-3"><Zap className="w-5 h-5 text-primary" /> Native SMTP Dispatcher</li>
+              </ul>
+              <button className="w-full py-4 bg-primary text-white rounded-xl font-bold text-lg hover:bg-blue-800 transition-all shadow-md">
+                Get Started
+              </button>
+            </div>
+          </div>
+        </section>
+
         {/* FINAL CTA SECTION */}
-        <section className="py-32 w-full bg-background border-t border-card-border flex flex-col items-center justify-center p-6 relative z-10">
+        <section className="animate-on-scroll py-32 w-full bg-background/60 backdrop-blur-xl border-t border-card-border flex flex-col items-center justify-center p-6 relative z-10">
           <div className="max-w-4xl mx-auto w-full text-center space-y-8">
             <h2 className="text-5xl md:text-6xl font-black tracking-tight text-foreground">
               Ready to scale your outreach?
