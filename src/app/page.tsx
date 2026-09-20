@@ -9,14 +9,15 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 gsap.registerPlugin(ScrollTrigger);
 import SmoothScroller from '@/components/SmoothScroller';
 import Background3D from '@/components/landing/Background3D';
+import Preloader from '@/components/landing/Preloader';
 
 export default function LandingPage() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // Delay the hero animations slightly to wait for the preloader to finish
     const ctx = gsap.context(() => {
-      // Timeline for staggered entrance
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 6.0 });
 
       tl.fromTo(
         '.hero-logo',
@@ -42,7 +43,6 @@ export default function LandingPage() {
         '-=0.4'
       );
 
-      // Scroll animations for all sections
       gsap.utils.toArray<HTMLElement>('.animate-on-scroll').forEach((section) => {
         gsap.fromTo(
           section,
@@ -65,10 +65,12 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <SmoothScroller>
-      <Background3D />
+    <>
+      <Preloader />
+      <SmoothScroller>
+        <Background3D />
       
-      <main ref={containerRef} className="relative w-full">
+      <main ref={containerRef} className="relative z-10 w-full">
         {/* HERO SECTION */}
         <section className="min-h-screen w-full flex flex-col items-center justify-center p-6 relative">
           <div className="max-w-3xl w-full text-center space-y-8">
@@ -285,5 +287,6 @@ export default function LandingPage() {
         </section>
       </main>
     </SmoothScroller>
+    </>
   );
 }

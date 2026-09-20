@@ -1,117 +1,165 @@
 "use client";
 
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Points, PointMaterial, Float, Sparkles, Environment } from '@react-three/drei';
+import { Points, PointMaterial, Environment } from '@react-three/drei';
 import * as THREE from 'three';
 
-function Constellation() {
+function InteractiveSwarm() {
+  const count = 3000;
+  
+  const { positions, velocities, colors } = useMemo(() => {
+    const pos = new Float32Array(count * 3);
+    const vel = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    
+    const color1 = new THREE.Color('#1D4ED8'); // Blue
+    const color2 = new THREE.Color('#EA580C'); // Orange
+    
+    for (let i = 0; i < count; i++) {
+      // Start in a random spherical distribution
+      const r = 10 * Math.cbrt(Math.random());
+      const theta = Math.random() * 2 * Math.PI;
+      const phi = Math.acos(2 * Math.random() - 1);
+      
+      pos[i*3] = r * Math.sin(phi) * Math.cos(theta);
+      pos[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
+      pos[i*3+2] = r * Math.cos(phi);
+      
+      vel[i*3] = (Math.random() - 0.5) * 0.1;
+      vel[i*3+1] = (Math.random() - 0.5) * 0.1;
+      vel[i*3+2] = (Math.random() - 0.5) * 0.1;
+      
+      // Mix blue and orange
+      const mixedColor = Math.random() > 0.8 ? color2 : color1;
+      col[i*3] = mixedColor.r;
+      col[i*3+1] = mixedColor.g;
+      col[i*3+2] = mixedColor.b;
+    }
+    return { positions: pos, velocities: vel, colors: col };
+  }, [count]);
+
   const pointsRef = useRef<THREE.Points>(null);
   
-  const count = 400;
-  const positions = useMemo(() => {
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-        const r = 12 * Math.cbrt(Math.random());
-        const theta = Math.random() * 2 * Math.PI;
-        const phi = Math.acos(2 * Math.random() - 1);
-        positions[i*3] = r * Math.sin(phi) * Math.cos(theta);
-        positions[i*3+1] = r * Math.sin(phi) * Math.sin(theta);
-        positions[i*3+2] = r * Math.cos(phi);
-    }
-    return positions;
+  // Track mouse target in Normalized Device Coordinates globally
+  const mouseNDC = useRef({ x: 0, y: 0 });
+  const isScattered = useRef(0); // Tracks click scatter effect
+
+  useEffect(() => {
+    const handleMove = (e: PointerEvent) => {
+      mouseNDC.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseNDC.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    };
+    
+    const handleClick = () => {
+      // Trigger a massive scatter force
+      isScattered.current = 1.0; 
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('click', handleClick);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('click', handleClick);
+    };
   }, []);
 
+  const targetPos = useRef(new THREE.Vector3(0, 0, 0));
+
   useFrame((state, delta) => {
-    if (pointsRef.current) {
-      pointsRef.current.rotation.y -= delta * 0.15;
-      pointsRef.current.rotation.x -= delta * 0.08;
-      
-      // Parallax effect following mouse
-      pointsRef.current.position.x = THREE.MathUtils.lerp(pointsRef.current.position.x, state.mouse.x * 2, 0.1);
-      pointsRef.current.position.y = THREE.MathUtils.lerp(pointsRef.current.position.y, state.mouse.y * 2, 0.1);
+    if (!pointsRef.current) return;
+    
+    // Map NDC mouse coordinates to 3D world space (approximate viewing plane)
+    targetPos.current.x = THREE.MathUtils.lerp(targetPos.current.x, mouseNDC.current.x * 12, 0.1);
+    targetPos.current.y = THREE.MathUtils.lerp(targetPos.current.y, mouseNDC.current.y * 8, 0.1);
+    
+    // Decay scatter effect
+    if (isScattered.current > 0) {
+      isScattered.current -= delta * 1.5;
     }
+    
+    const posArray = pointsRef.current.geometry.attributes.position.array as Float32Array;
+    
+    for (let i = 0; i < count; i++) {
+      let x = posArray[i*3];
+      let y = posArray[i*3+1];
+      let z = posArray[i*3+2];
+      
+      let vx = velocities[i*3];
+      let vy = velocities[i*3+1];
+      let vz = velocities[i*3+2];
+      
+      // Distance to mouse target
+      const dx = targetPos.current.x - x;
+      const dy = targetPos.current.y - y;
+      const dz = -z; // pull towards z=0
+      
+      const dist = Math.sqrt(dx*dx + dy*dy + dz*dz);
+      
+      // Pull particles towards the mouse
+      let force = Math.min(0.05, 2 / (dist + 1));
+      
+      // If clicked, massively repulse them instead
+      if (isScattered.current > 0) {
+        force = -2.0 * isScattered.current / (dist + 0.1); 
+      }
+      
+      vx += dx * force * 0.1;
+      vy += dy * force * 0.1;
+      vz += dz * force * 0.1;
+      
+      // Add natural ambient swirl/noise
+      vx += Math.sin(y * 1.5 + state.clock.elapsedTime) * 0.005;
+      vy += Math.cos(z * 1.5 + state.clock.elapsedTime) * 0.005;
+      vz += Math.sin(x * 1.5 + state.clock.elapsedTime) * 0.005;
+      
+      // Friction / Drag
+      vx *= 0.92;
+      vy *= 0.92;
+      vz *= 0.92;
+      
+      velocities[i*3] = vx;
+      velocities[i*3+1] = vy;
+      velocities[i*3+2] = vz;
+      
+      posArray[i*3] += vx;
+      posArray[i*3+1] += vy;
+      posArray[i*3+2] += vz;
+    }
+    
+    pointsRef.current.geometry.attributes.position.needsUpdate = true;
+    
+    // Slowly rotate the whole swarm for a 3D galaxy feel
+    pointsRef.current.rotation.y += delta * 0.1;
+    pointsRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.5) * 0.1;
   });
 
   return (
-    <group>
-      {/* Network Points */}
-      <Points ref={pointsRef} positions={positions} stride={3} frustumCulled={false}>
-        <PointMaterial
-          transparent
-          color="#1D4ED8" 
-          size={0.12}
-          sizeAttenuation={true}
-          depthWrite={false}
-          opacity={0.6}
-        />
-      </Points>
-
-      {/* Floating Glassmorphic Shapes */}
-      <Float speed={4} rotationIntensity={3} floatIntensity={4} position={[-5, 2, -4]}>
-        <mesh>
-          <icosahedronGeometry args={[1.2, 0]} />
-          <meshPhysicalMaterial 
-            color="#EA580C" 
-            transmission={1} 
-            opacity={1} 
-            metalness={0.1} 
-            roughness={0.1} 
-            ior={1.5} 
-            thickness={0.5} 
-          />
-        </mesh>
-      </Float>
-      
-      <Float speed={3} rotationIntensity={4} floatIntensity={5} position={[5, -3, -5]}>
-        <mesh>
-          <octahedronGeometry args={[1.5, 0]} />
-          <meshPhysicalMaterial 
-            color="#1D4ED8" 
-            transmission={1} 
-            opacity={1} 
-            metalness={0.1} 
-            roughness={0.1} 
-            ior={1.5} 
-            thickness={0.5} 
-          />
-        </mesh>
-      </Float>
-
-      <Float speed={5} rotationIntensity={2} floatIntensity={3} position={[0, -5, -8]}>
-        <mesh>
-          <torusGeometry args={[1, 0.3, 16, 100]} />
-          <meshPhysicalMaterial 
-            color="#3B82F6" 
-            transmission={1} 
-            opacity={1} 
-            metalness={0} 
-            roughness={0.2} 
-            ior={1.5} 
-            thickness={0.5} 
-          />
-        </mesh>
-      </Float>
-      
-      {/* Dynamic Sparkles for added premium feel */}
-      <Sparkles count={800} scale={20} size={1.5} color="#EA580C" speed={1.5} opacity={0.25} />
-    </group>
+    <Points ref={pointsRef} positions={positions} colors={colors} stride={3} frustumCulled={false}>
+      <PointMaterial
+        transparent
+        vertexColors
+        size={0.12}
+        sizeAttenuation={true}
+        depthWrite={false}
+        opacity={0.8}
+        blending={THREE.NormalBlending}
+      />
+    </Points>
   );
 }
 
 export default function Background3D() {
   return (
-    <div className="fixed inset-0 -z-10 w-full h-full bg-background pointer-events-none">
-      <Canvas camera={{ position: [0, 0, 8], fov: 60 }} dpr={[1, 1.5]}>
+    <div className="fixed inset-0 z-0 w-full h-full bg-background pointer-events-none">
+      <Canvas camera={{ position: [0, 0, 15], fov: 60 }} dpr={[1, 1.5]}>
         <color attach="background" args={['#FCFBF8']} />
-        <fog attach="fog" args={['#FCFBF8', 5, 20]} />
-        <ambientLight intensity={2} />
-        <directionalLight position={[10, 10, 10]} intensity={3} />
-        
-        {/* Environment for glassmorphism reflections */}
+        <fog attach="fog" args={['#FCFBF8', 10, 25]} />
+        <ambientLight intensity={1.5} />
+        <directionalLight position={[10, 20, 10]} intensity={2} />
         <Environment preset="city" />
         
-        <Constellation />
+        <InteractiveSwarm />
       </Canvas>
     </div>
   );

@@ -103,6 +103,11 @@ Smooth micro-interactions are crucial for a premium feel.
 - **Dynamic Auto-Scroll**: Heavy data views (Pie Charts, Deep Table Restorations) execute 300ms delayed `scrollIntoView({ behavior: 'smooth', block: 'center' })` triggers. This algorithmically sweeps the user's viewport directly down to actively opened table rows or analytics panels upon click/reload, removing manual scrolling friction.
 
 ### Premium Landing Page Immersions
+- **Cinematic Preloader Sequence (GSAP + SVG)**: 
+  - **Virtual Camera Pan**: Instead of moving DOM elements which causes layout reflows, an SVG `viewBox` is animated over 1.5s to act as a cinematic virtual camera gliding from the starting frame to the text logo.
+  - **Paper Plane Physics**: A signature vibrant orange (`#F97316`) paper plane glides in on a dashed flight path. 
+  - **Shatter VFX Swap Trick**: To prevent rendering seams on the plane before impact, the sequence employs a swap trick. A perfect solid plane is rendered during flight. At the exact millisecond of impact, it swaps to 4 hidden geometry fragments that instantly explode forward and downward to simulate realistic momentum. The dashed flight path also instantly vanishes on impact.
+  - **Misplaced Letter Effect**: Rather than shattering the entire logo, the crash realistically jolts a single specific letter (the 'A') off its baseline, leaving it to dangle before it finally succumbs to gravity and plummets off-screen, creating a highly polished, cinematic transition.
 - **Lenis Smooth Scroll**: Overrides the browser's native rigid scroll with physics-based buttery easing.
 - **GSAP Timelines**: Staggered, hardware-accelerated entrance animations for hero text and cards.
 - **WebGL Particle Field (Three.js)**: A subtle, interactive 3D background behind the landing page. Uses `THREE.Fog` matching the `--background` (`#FCFBF8`) to seamlessly fade 3D geometry into the flat CSS ivory background.
