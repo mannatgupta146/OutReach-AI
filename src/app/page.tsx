@@ -15,32 +15,33 @@ export default function LandingPage() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Delay the hero animations slightly to wait for the preloader to finish
+    // Delay the hero animations slightly to wait for the extended preloader to finish
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 6.0 });
+      // The preloader fade out starts at 8.6s, so we sync the landing page entrance!
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' }, delay: 8.6 });
 
       tl.fromTo(
         '.hero-logo',
-        { y: 50, opacity: 0, scale: 0.8 },
-        { y: 0, opacity: 1, scale: 1, duration: 1 }
+        { y: 80, opacity: 0, scale: 0.8, rotationX: 45 },
+        { y: 0, opacity: 1, scale: 1, rotationX: 0, duration: 1.2, ease: "expo.out" }
       )
       .fromTo(
         '.hero-title',
-        { y: 30, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.8 },
-        '-=0.6'
+        { y: 50, opacity: 0, filter: "blur(10px)" },
+        { y: 0, opacity: 1, filter: "blur(0px)", duration: 1, ease: "power3.out" },
+        '-=0.8'
       )
       .fromTo(
         '.hero-desc',
-        { y: 20, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.8 },
-        '-=0.6'
+        { y: 30, opacity: 0, filter: "blur(5px)" },
+        { y: 0, opacity: 1, filter: "blur(0px)", duration: 1 },
+        '-=0.8'
       )
       .fromTo(
         '.hero-button',
-        { y: 20, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.6 },
-        '-=0.4'
+        { y: 30, opacity: 0, scale: 0.9 },
+        { y: 0, opacity: 1, scale: 1, duration: 1, ease: "back.out(1.5)" },
+        '-=0.8'
       );
 
       gsap.utils.toArray<HTMLElement>('.animate-on-scroll').forEach((section) => {

@@ -16,7 +16,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="light">
-      <body className={`${inter.className} min-h-screen w-screen bg-background text-foreground overflow-x-hidden`}>
+      <body suppressHydrationWarning className={`${inter.className} min-h-screen w-screen bg-background text-foreground overflow-x-hidden`}>
         {children}
       </body>
     </html>

@@ -51,9 +51,9 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Rationale**: Next.js App Router resets local page state hooks on hard refreshes or direct navigations. Standardizing on `localStorage` hooks allows the UI to automatically restore the user's active table filters, currently viewed graphs, and actively opened GSAP side-panel email composers without relying strictly on URL query parameters.
 
 ### K. Cinematic Preloader & GSAP Sequence
-- **Decision**: Implemented a cinematic 5-second preloader on the landing page using GSAP and SVG.
+- **Decision**: Implemented a cinematic 9-second preloader on the landing page using GSAP and SVG.
 - **Rationale**: To create a highly premium "WOW" factor. Instead of animating DOM elements (which can cause layout reflow jank), the preloader animates an SVG `viewBox` to act as a virtual camera panning across a custom flight path. 
-- **VFX Polish**: To prevent rendering seams on the paper plane before impact, a VFX swap trick was used (a flawless solid plane renders during flight, swapping to 4 fractured SVG fragments instantly upon impact). Realistic forward/downward physics momentum was applied to the shattered pieces, and a single specific letter ('A') is knocked off its baseline before succumbing to gravity to make the crash feel grounded and intentional.
+- **VFX Polish**: To prevent rendering seams on the paper plane before impact, a VFX swap trick was used (a flawless solid plane renders during flight, swapping to 24 fractured SVG fragments instantly upon impact). Instead of dropping out of frame, the pieces undergo a 2.5s "Matrix-style" slow-motion burst, gently floating away and dissolving into thin air. A single specific letter ('A') is knocked off its baseline before succumbing to gravity at 7.0s, making the crash feel grounded and highly deliberate.
 
 ---
 

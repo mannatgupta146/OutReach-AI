@@ -37,25 +37,6 @@ export default function Preloader() {
       ease: "power2.inOut"
     }, 2.0);
 
-    // 2. IMPACT AT 4.5s
-    // The plane flies into frame and hits the text exactly at 4.5s.
-    tl.to(".text-overlay", {
-      x: "+=20",
-      y: "-=10",
-      rotation: -5,
-      transformOrigin: "center",
-      duration: 0.1,
-      yoyo: true,
-      repeat: 1
-    }, 4.5);
-
-    // The overall container drops down
-    tl.to(".plane-container", {
-      y: 800,
-      duration: 1.0,
-      ease: "power3.in"
-    }, 4.5);
-
     // Swap the solid plane for the shattered pieces at the exact moment of impact
     tl.set(".plane-solid", { opacity: 0 }, 4.5);
     tl.set(".plane-shatter", { opacity: 1 }, 4.5);
@@ -63,41 +44,43 @@ export default function Preloader() {
     // Instantly hide the dashed flight path at impact!
     tl.set(".dashed-path", { opacity: 0 }, 4.5);
 
-    // The shattered pieces explode outwards!
+    // Cinematic Slow-Motion Burst
+    // Pieces gently float outwards and dissolve into nothingness in slow motion
     tl.to(".plane-piece", {
-      x: () => gsap.utils.random(-150, 150),
+      x: () => gsap.utils.random(-200, 200), // Drastically reduced distance for a slow drift
       y: () => gsap.utils.random(-150, 150),
-      rotation: () => gsap.utils.random(-360, 360),
+      rotation: () => gsap.utils.random(-180, 180), // Gentle tumbling
+      opacity: 0, // Fade out completely while drifting
       transformOrigin: "center",
-      duration: 1.0,
-      ease: "power3.out"
+      duration: 2.5, // Increased to 2.5s for an ultra-slow, luxurious dissolve
+      ease: "power1.out" // A very slow, calm deceleration
     }, 4.5);
 
-    // 3. GRAVITY FALL LETTER BY LETTER (4.6s)
-    // The text shatters and falls down, one letter at a time with random tumbling!
+    // 4. GRAVITY FALL FOR LETTERS (7.0s - 2.5 second gap after impact!)
+    // Only the text falls, because the plane pieces have already dissolved!
     tl.to(".crash-letter", {
       y: 1000,
-      rotation: () => gsap.utils.random(-180, 180), // Each letter tumbles differently
+      rotation: () => gsap.utils.random(-180, 180),
       duration: 1.2,
       ease: "power3.in",
       stagger: {
-        amount: 0.4, // Spread the fall over 0.4 seconds
-        from: "random" // Randomly pick which letter falls first!
+        amount: 0.4,
+        from: "random"
       }
-    }, 4.6);
+    }, 7.0);
 
-    // 4. FADE OUT (5.8s)
+    // 5. FADE OUT (8.6s) - Fade out only AFTER the gravity fall is completely finished
     tl.to(".preloader-overlay", {
       opacity: 0,
       duration: 0.8,
       ease: "power2.inOut"
-    }, 5.8);
+    }, 8.6);
 
   }, []);
 
   if (!isLoading) return null;
 
-  const outreachLetters = "OutReach".split("");
+  const jobreachLetters = "JobReach".split("");
   const aiLetters = "AI".split("");
 
   return (
@@ -143,16 +126,39 @@ export default function Preloader() {
                 <path d="M22 2 11 13" />
               </g>
 
-              {/* Shattered Pieces - Hidden during flight, swapped in on impact */}
-              <g className="plane-shatter" opacity="0" fill="rgba(249, 115, 22, 0.2)" stroke="#F97316" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                {/* Left Wing Top Half */}
-                <path className="plane-piece" d="M 22 2 L 12 5.5 L 11 13 Z" />
-                {/* Left Wing Bottom Half */}
-                <path className="plane-piece" d="M 12 5.5 L 2 9 L 11 13 Z" />
-                {/* Right Wing Top Half */}
-                <path className="plane-piece" d="M 22 2 L 18.5 12 L 11 13 Z" />
-                {/* Right Wing Bottom Half */}
-                <path className="plane-piece" d="M 18.5 12 L 15 22 L 11 13 Z" />
+              {/* Shattered Pieces (24-Piece Ultra-Fine Shatter, Perfectly Tiled) */}
+              <g className="plane-shatter" opacity="0" fill="rgba(249, 115, 22, 0.4)" stroke="#F97316" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                {/* Edge AB Fragments (6) */}
+                <path className="plane-piece" d="M 16 8 L 22 2 L 18.65 3.15 Z" />
+                <path className="plane-piece" d="M 16 8 L 18.65 3.15 L 15.3 4.3 Z" />
+                <path className="plane-piece" d="M 16 8 L 15.3 4.3 L 11.95 5.45 Z" />
+                <path className="plane-piece" d="M 16 8 L 11.95 5.45 L 8.6 6.6 Z" />
+                <path className="plane-piece" d="M 16 8 L 8.6 6.6 L 5.3 7.8 Z" />
+                <path className="plane-piece" d="M 16 8 L 5.3 7.8 L 2 9 Z" />
+
+                {/* Edge BC Fragments (6) */}
+                <path className="plane-piece" d="M 16 8 L 2 9 L 3.5 9.65 Z" />
+                <path className="plane-piece" d="M 16 8 L 3.5 9.65 L 5 10.3 Z" />
+                <path className="plane-piece" d="M 16 8 L 5 10.3 L 6.5 10.95 Z" />
+                <path className="plane-piece" d="M 16 8 L 6.5 10.95 L 8 11.6 Z" />
+                <path className="plane-piece" d="M 16 8 L 8 11.6 L 9.5 12.3 Z" />
+                <path className="plane-piece" d="M 16 8 L 9.5 12.3 L 11 13 Z" />
+
+                {/* Edge CD Fragments (6) */}
+                <path className="plane-piece" d="M 16 8 L 11 13 L 11.65 14.5 Z" />
+                <path className="plane-piece" d="M 16 8 L 11.65 14.5 L 12.3 16 Z" />
+                <path className="plane-piece" d="M 16 8 L 12.3 16 L 12.95 17.5 Z" />
+                <path className="plane-piece" d="M 16 8 L 12.95 17.5 L 13.6 19 Z" />
+                <path className="plane-piece" d="M 16 8 L 13.6 19 L 14.3 20.5 Z" />
+                <path className="plane-piece" d="M 16 8 L 14.3 20.5 L 15 22 Z" />
+
+                {/* Edge DA Fragments (6) */}
+                <path className="plane-piece" d="M 16 8 L 15 22 L 16.15 18.65 Z" />
+                <path className="plane-piece" d="M 16 8 L 16.15 18.65 L 17.3 15.3 Z" />
+                <path className="plane-piece" d="M 16 8 L 17.3 15.3 L 18.45 11.95 Z" />
+                <path className="plane-piece" d="M 16 8 L 18.45 11.95 L 19.6 8.6 Z" />
+                <path className="plane-piece" d="M 16 8 L 19.6 8.6 L 20.8 5.3 Z" />
+                <path className="plane-piece" d="M 16 8 L 20.8 5.3 L 22 2 Z" />
               </g>
 
             </g>
@@ -171,8 +177,8 @@ export default function Preloader() {
       >
         <h1 className="flex gap-2 text-7xl md:text-9xl font-black tracking-tighter drop-shadow-sm">
           <div className="flex">
-            {outreachLetters.map((l, i) => (
-              <span key={i} className="crash-letter inline-block text-foreground">{l}</span>
+            {jobreachLetters.map((l, i) => (
+              <span key={i} className={`crash-letter inline-block text-foreground ${i === 0 ? 'knocked-letter' : ''}`}>{l}</span>
             ))}
           </div>
           <div className="flex">
