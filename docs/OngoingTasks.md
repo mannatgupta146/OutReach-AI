@@ -6,20 +6,22 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🟢 ACTIVE TASKS
 
-### 1. Interactive 3D Background Polish
-- **Status**: [ ] IN PROGRESS
-- **Component**: `src/components/landing/Background3D.tsx`
+(No active tasks at the moment)
+
+---
+
+## 🔵 RECENTLY COMPLETED
+
+### 1. Interactive 3D Background Polish (ParticleHero Magnifying Glass)
+- **Status**: [x] COMPLETED
+- **Component**: `src/components/landing/ParticleHero.tsx`
 - **Tech Stack**: Three.js, React Three Fiber (`@react-three/fiber`), React Three Drei (`@react-three/drei`), WebGL, React.
 - **What is Happening**:
-  - The application features a 3D particle/geometry background on the landing page, but it requires a high-end polish to meet the project's strict "Warm Paper Minimalist" premium aesthetic.
-- **Main Logic & Thought Process (How to do it)**:
+  - The application features a 3D particle/geometry background on the landing page, heavily polished to meet the project's strict "Warm Paper Minimalist" premium aesthetic.
+- **Main Logic & Thought Process (How we did it)**:
   - **Aesthetics & Blending**: The primary logic involves using `THREE.Fog` matched exactly to the CSS background color (`#FCFBF8`). This creates an infinite depth effect, allowing 3D objects to seamlessly fade into the flat 2D background rather than clipping harshly at the edges of the canvas.
-  - **Performance Optimization**: Because this runs on the landing page, it must maintain a buttery 60FPS. The thought process is to leverage `InstancedMesh` for rendering thousands of particles in a single draw call, avoiding standard looping `<mesh>` overhead.
-  - **Fluid Interactivity**: We want the background to feel alive. We will implement smooth cursor tracking logic inside the `useFrame` hook, applying subtle parallax math so the camera or particles react fluidly to the user's mouse movement without being distracting.
-- **What Needs to be Done**:
-  - Tweak camera FOV, lighting, and particle colors to match the warm stone palette.
-  - Implement the `useFrame` mouse-interaction physics.
-  - Validate mobile performance (disabling heavy effects on small viewports if necessary).
+  - **Performance Optimization**: Because this runs on the landing page, it leverages `InstancedMesh` (or `Points`) for rendering thousands of particles in a single draw call, avoiding standard looping overhead.
+  - **Magnifying Glass Displacement Physics**: We implemented a completely dynamic interactive physics layer. Particles act as a rigid grid until the user's cursor intersects them. Within the cursor radius, particles are pushed linearly outward (without clustering into a hard ring) to create a clean, circular viewport window. The absolute millisecond the cursor moves away, particles instantly snap back to their untouched original coordinates—no trails, no deletion, and no smoothing delays.
 
 ---
 

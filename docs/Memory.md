@@ -165,6 +165,11 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Symptom**: After adding the `targetRole` field to `Profile.ts`, the frontend claimed it was saving, but the data would disappear upon a page refresh.
 - **Resolution**: Documented a well-known Next.js/Mongoose local development issue: Mongoose aggressively caches schemas in memory (`mongoose.models.Profile`). If the `npm run dev` server isn't hard-restarted after adding a new field to a Schema, Mongoose's default `strict: true` policy will silently strip out the "unrecognized" new field (e.g. `targetRole`) during the `.save()` operation. Restarting the dev server flushes the cache and resolves this instantly.
 
+### V. Three.js Buffer Mutation & Hot Reload Traps
+- **Symptom**: In the `ParticleHero` 3D background, particles permanently displaced into empty trails and 'scratch-card' patterns even after rewriting the physics math to instantly restore them when the cursor moved away.
+- **Root Cause**: Passing the identical `Float32Array` as `positions={initialPositions}` to `<Points>` caused Three.js to use it directly for its WebGL geometry buffer. The `useFrame` physics loop was subsequently mutating this render array, which unintentionally permanently corrupted the supposedly "immutable" source array frame by frame. Next.js Fast Refresh exacerbated this by preserving the corrupted array state in memory via React's `useMemo` cache.
+- **Resolution**: Decoupled the data architecture into two separate arrays: `originalPositions` (the immutable source of truth) and `renderPositions` (a mutable clone). The `useFrame` physics loop now derives all displacement calculations strictly from `originalPositions` and applies them to the internal geometry buffer, mathematically guaranteeing instantaneous restoration with zero ghost trails.
+
 ---
 
 ## 4. Current Status: What's Done
