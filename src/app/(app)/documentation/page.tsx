@@ -183,7 +183,7 @@ function DocsContent() {
 
       {/* Dynamic Documentation Portal Header */}
       <div className="space-y-1.5 pb-4 border-b border-card-border/50">
-        <h1 className="text-2xl font-extrabold tracking-tight text-stone-900">
+        <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">
           {sectionHeaders[activeSection].title}
         </h1>
         <p className="text-sm text-stone-500 mt-1.5">

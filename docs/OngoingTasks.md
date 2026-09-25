@@ -12,6 +12,22 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 4. Theme & UI Color Logic Refinement & Tailwind v4 Refactor
+- **Status**: [x] COMPLETED
+- **Component**: `src/components/SidebarNav.tsx`, `src/app/(app)/dashboard/page.tsx`, `src/app/page.tsx`, `src/app/globals.css`
+- **Tech Stack**: Tailwind CSS v4, React.
+- **What is Happening**:
+  - Unified the application's core color palette to prevent visual collisions. Sync'd the Sidebar Logo precisely with the Landing Page logo's custom design. Eliminated IDE lint warnings across the landing page by adopting internal Tailwind variable mapping.
+- **Main Logic & Thought Process**:
+  - **Sidebar Logo Unification**: The sidebar's flat orange logo was upgraded to exactly mirror the premium 3D landing page logo (internal gradient shadows, precise `--landing-orange` / `bg-orange` color, uppercase "OUTREACH AI" text).
+  - **Active Nav Links**: The sidebar's active indicator was thickened to `border-l-4` and lightened to `orange-500` for a punchier, modern interaction feel.
+  - **Dashboard Metrics Color Coding**: The "AI Drafts" card on the dashboard was clashing with "Total Leads" (both were using shades of orange). It was recolored to Purple (`bg-purple-50 text-purple-600`) to strictly reinforce the app's standard design language ("Purple = AI generation"). 
+  - **Tailwind Lint Resolution**: Removed 15+ IDE warnings related to arbitrary custom variable usages (`bg-(--landing-orange)`) on the Landing Page. Because `globals.css` maps `--color-orange: var(--landing-orange);`, we simply reverted all classes to the standard `bg-orange` utility, achieving 100% aesthetic parity with much cleaner code.
+
+---
+
+## 🔵 RECENTLY COMPLETED
+
 ### 1. Interactive 3D Background Polish (ParticleHero Magnifying Glass)
 - **Status**: [x] COMPLETED
 - **Component**: `src/components/landing/ParticleHero.tsx`
@@ -39,3 +55,21 @@ This document is a fully independent tracker for active and recently completed i
   - **Matrix Slow-Motion Physics**: To prevent the pieces from disappearing too quickly, we implemented a cinematic slow-motion burst. The 24 pieces gently float outwards and slowly dissolve into `opacity: 0` over a full 2.5 seconds. 
   - **The Misplaced Letter**: To fulfill the "actual life" aesthetic, the entire text doesn't shatter instantly on impact. Instead, we target the specific letter hit (the 'A', via the `.knocked-letter` class). At `4.5s`, it receives a localized jolt (rotation + X/Y offset) and dangles by a thread. Once the shattered pieces have completely faded out, a `stagger` animation triggers a gravity fall at `7.0s`, sending all the letters tumbling down into the abyss before the final UI fade-out at `8.6s`.
   - **Cleanup**: The dashed flight path is targeted via `.dashed-path` and instantly set to `opacity: 0` exactly on impact, cleaning up the screen before the final fade-out transition.
+
+---
+
+## 🔵 RECENTLY COMPLETED
+
+### 3. Contacts Panel Smart Auto-Selection & GSAP Conflict Fix
+- **Status**: [x] COMPLETED
+- **Component**: `src/app/(app)/contacts/page.tsx`
+- **Tech Stack**: React (`useEffect`, `useRef`), GSAP, `localStorage`, Tailwind CSS.
+- **What is Happening**:
+  - When a user navigates to the Contacts page (especially via `?status=extracted`), the right-side email composer now automatically opens the most relevant lead for the active filter — not the last-opened contact from localStorage.
+  - Switching filter tabs (ALL, EXTRACTED, SENT, etc.) automatically opens the most recently created contact from that filter, or closes the panel cleanly if the filter is empty.
+- **Main Logic & Thought Process**:
+  - **Smart Restore**: The `localStorage` restore effect was rewritten to check the current active filter before restoring. It filters `storeContacts` by the saved status, sorts by `createdAt` descending, and only restores the saved contact if it matches the current filter — otherwise it opens the most recent one in view.
+  - **Stale Closure Fix**: The original filter-change effect used `filteredContacts` in its closure (a derived array not in the dep array), capturing a stale empty snapshot. Fixed by computing candidates fresh from raw `contacts` + `statusFilter` directly inside the effect body.
+  - **Sentinel Ref**: `prevStatusFilterRef` initialised to `null` (not `statusFilter`) to skip the first mount, preventing a race with the restore effect.
+  - **GSAP Ownership**: Removed conflicting Tailwind conditional width classes from the left panel and a React `style={{...}}` prop from the right panel — both were fighting GSAP's width animations on every re-render. A one-time mount `gsap.set` now initialises the right panel as hidden so GSAP can animate it cleanly without React interference.
+

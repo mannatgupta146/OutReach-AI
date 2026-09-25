@@ -55,6 +55,14 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Rationale**: To create a highly premium "WOW" factor. Instead of animating DOM elements (which can cause layout reflow jank), the preloader animates an SVG `viewBox` to act as a virtual camera panning across a custom flight path. 
 - **VFX Polish**: To prevent rendering seams on the paper plane before impact, a VFX swap trick was used (a flawless solid plane renders during flight, swapping to 24 fractured SVG fragments instantly upon impact). Instead of dropping out of frame, the pieces undergo a 2.5s "Matrix-style" slow-motion burst, gently floating away and dissolving into thin air. A single specific letter ('A') is knocked off its baseline before succumbing to gravity at 7.0s, making the crash feel grounded and highly deliberate.
 
+### L. Theme & UI Color Logic Refinement
+- **Decision**: Iteratively refined the app's palette to prevent color collisions while ensuring a premium UI.
+- **Rationale**: 
+  - **Sidebar Logo**: Unified the Sidebar Nav logo to exactly match the Landing Page logo's background (`--landing-orange`), 3D internal shadows, and typography (`OUTREACH AI`) for universal brand consistency.
+  - **Active Nav Links**: Increased the width of the active Sidebar navigation indicator (`border-l-4`) and applied a lighter `orange-500` color to make the active state far more prominent and modern.
+  - **Dashboard Metrics**: Reassigned the "AI Drafts" metric card to Purple to visually detach it from the "Total Leads" (Orange) card, reinforcing the app's established "Purple = AI" visual language. The Total Leads card was updated to `orange-600` to match the Sidebar theme.
+  - **Button Palette Strategy**: Tested gradients, greens, and oranges for action buttons, but ultimately settled on keeping primary user flows (`+ Add Contact`, `Send Batch`, `Send Email`) mapped strictly to the primary Blue brand color (`bg-primary`) to maintain a highly professional, cohesive app aesthetic without a "clown car" effect.
+
 ---
 
 ## 2. Bug History & Resolutions
@@ -138,9 +146,28 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Symptom**: The 'Role' column in the contacts table and the Analytics pie chart were double-duty, displaying the recruiter's title (e.g. 'CHRO') instead of the role the user was applying for (e.g. 'Full Stack Developer'), causing significant confusion.
 - **Resolution**: Renamed the column header to 'Target / Recipient Title'. Added a new 'Target Job Role' field to the `Profile` schema (mandatory in Settings). Now, if the AI detects a recruiter/HR title using the `isHRRole` regex (which includes `CHRO` and `Recruitments`), the Analytics pie chart automatically charts the contact under the user's defined Target Job Role instead (falling back to 'Target Role (Not Set)' if empty). We also replaced bulky badges with sleek Briefcase icons and tooltips in the UI, and a briefcase emoji in the PDF export for a premium look.
 
+### W. Contacts Panel Auto-Selection & Filter-Tab Bug
+- **Symptom 1**: After extracting a new lead and pressing a button (e.g. navigating back to the Contacts page), the right-side email composer opened the *last-opened* contact (restored from `localStorage`) regardless of the current status filter — e.g. opening a "Sent" contact while the "Extracted" tab was active.
+- **Symptom 2**: Switching filter tabs (e.g. ALL → EXTRACTED) would either close the right panel entirely or show nothing, instead of automatically opening the most relevant lead from the new filter.
+- **Root Cause 1 (Restore Logic)**: The `localStorage` restore effect unconditionally restored whichever contact ID was saved, without checking if that contact was visible under the current active status filter.
+- **Root Cause 2 (Stale Closure)**: A `useEffect` that fired on `statusFilter` change used the derived `filteredContacts` array in its closure. Because `filteredContacts` was not in the dependency array, the effect captured a stale snapshot of the array from the previous render — often an empty array — causing `closeComposer()` to be called instead of opening the correct contact.
+- **Resolution**:
+  - Rewrote the restore effect to read `localStorage.getItem('jobreach_contacts_status')` and filter `storeContacts` directly at restore time, only restoring the saved contact if it exists within the current filter — otherwise selecting the most recently created contact in the filtered set.
+  - Replaced the stale-closure `filteredContacts` effect with a stable ref-guarded effect that computes candidates fresh from `contacts` + `statusFilter` inside the effect body, avoiding the closure trap entirely.
+  - Initialised `prevStatusFilterRef` to `null` as a sentinel value to skip the very first mount (handled by the restore effect), preventing a double-open race condition.
+
+### X. GSAP vs. React Inline Style Conflict (Panel Width)
+- **Symptom**: After the auto-selection logic correctly called `handleSelectContact`, the right editor panel would open but remain extremely narrow (a thin strip showing vertical text). The left panel did not shrink to 45%.
+- **Root Cause**: Two conflicting ownership systems were writing `width` to the same DOM nodes simultaneously:
+  1. **Left panel**: A Tailwind conditional class (`${selectedContact ? 'lg:w-[45%]' : 'lg:w-full'}`) re-applied a CSS class on every React render, overriding GSAP's inline `style.width` immediately after each animation frame.
+  2. **Right panel**: A React `style={{ display, width, opacity }}` prop was hardcoded on the div, meaning React would reset `display: none` and `width: 0%` every render cycle, fighting GSAP's open animation.
+- **Resolution**:
+  - Removed the conditional Tailwind width classes from the left panel div — GSAP is now the sole owner of its width via inline style.
+  - Removed the React `style={{...}}` prop from the right panel div entirely.
+  - Added a one-time mount `useEffect` that calls `gsap.set(rightPanelRef.current, { display: 'none', width: '0%', opacity: 0 })` to set a clean initial hidden state for GSAP to animate from, without React ever interfering again.
+
 ---
 
-## 3. Future Development Notes & Reminders
 - **Transporter Timeout & Retries**: Google SMTP can occasionally drop socket connections or issue temporary 504s during heavy bulk outreach. We have mitigated this by implementing an exponential backoff loop in the client context (`BulkActionContext`), which automatically retries failed fetch requests up to 3 times (1s, 2s, 4s). If you wish to fortify this further on the server side for lists of 100+ emails, look into connection pooling configs in Nodemailer:
   ```typescript
   const transporter = nodemailer.createTransport({

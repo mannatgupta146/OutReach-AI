@@ -147,6 +147,13 @@ function ContactsWorkspaceContent() {
     }
   }, [selectedContact?._id]);
 
+  // Initialise the right panel as hidden on mount so GSAP can animate it open cleanly
+  useEffect(() => {
+    if (rightPanelRef.current) {
+      gsap.set(rightPanelRef.current, { display: 'none', width: '0%', opacity: 0 });
+    }
+  }, []);
+
   const closeComposer = () => {
     if (rightPanelRef.current && leftPanelRef.current) {
       isComposerOpenRef.current = false;
@@ -262,20 +269,35 @@ function ContactsWorkspaceContent() {
 
 
   // Restore selected contact on mount once contacts are loaded
+  // Priority: 1) Most recent contact matching the current filter, 2) saved localStorage contact, 3) nothing
   useEffect(() => {
     if (contactsLoaded && storeContacts.length > 0 && !selectedContact) {
       const savedId = localStorage.getItem('jobreach_contacts_selected');
-      if (savedId) {
-        const found = storeContacts.find((c: any) => c._id === savedId);
-        if (found) {
-          handleSelectContact(found as Contact);
-          setTimeout(() => {
-            const row = document.getElementById(`contact-row-${savedId}`);
-            if (row) {
-              row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-          }, 300);
-        }
+      const currentFilter = localStorage.getItem('jobreach_contacts_status') || 'all';
+
+      // Build the same filtered set as the table uses (status only, to avoid dependency on all filter state)
+      const filterCandidates = (storeContacts as Contact[]).filter(c => {
+        if (currentFilter === 'all') return true;
+        return c.status === currentFilter;
+      });
+
+      // Sort by createdAt desc to find the most recent in the current filter
+      const sortedCandidates = [...filterCandidates].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+
+      // If the saved contact exists AND is in the current filter, restore it
+      const savedInFilter = savedId ? sortedCandidates.find(c => c._id === savedId) : null;
+      const toOpen: Contact | undefined = savedInFilter || sortedCandidates[0];
+
+      if (toOpen) {
+        handleSelectContact(toOpen);
+        setTimeout(() => {
+          const row = document.getElementById(`contact-row-${toOpen._id}`);
+          if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 300);
       }
     }
   }, [contactsLoaded, storeContacts]);
@@ -364,9 +386,20 @@ function ContactsWorkspaceContent() {
       try {
         const res = await fetch(`/api/contacts?id=${id}`, { method: 'DELETE' });
         if (res.ok) {
-          syncContacts(contacts.filter(c => c._id !== id));
+          const updatedContacts = contacts.filter(c => c._id !== id);
+          syncContacts(updatedContacts);
+
           if (selectedContact?._id === id) {
-            setSelectedContact(null);
+            // Find next best contact in the same filter to open, otherwise close cleanly
+            const nextInFilter = updatedContacts
+              .filter(c => statusFilter === 'all' || c.status === statusFilter)
+              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+
+            if (nextInFilter) {
+              handleSelectContact(nextInFilter);
+            } else {
+              closeComposer();
+            }
           }
         }
       } catch (err) {
@@ -374,6 +407,7 @@ function ContactsWorkspaceContent() {
       }
     });
   };
+
 
   // Clear leads based on current status filter
   const handleClearAll = async () => {
@@ -720,12 +754,46 @@ function ContactsWorkspaceContent() {
     }
   });
 
+  // Auto-select a valid contact when the user switches filter tabs
+  // Use null as the initial sentinel so the first render (initial load) is skipped —
+  // the restore-from-localStorage effect already handles that.
+  const prevStatusFilterRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!contactsLoaded || contacts.length === 0) return;
+
+    // Skip the very first time (initial mount) so we don't fight the restore effect
+    if (prevStatusFilterRef.current === null) {
+      prevStatusFilterRef.current = statusFilter;
+      return;
+    }
+
+    // Only act when the status tab actually changed
+    if (prevStatusFilterRef.current === statusFilter) return;
+    prevStatusFilterRef.current = statusFilter;
+
+    // Compute candidates fresh from raw contacts (avoids stale filteredContacts closure)
+    const candidates = contacts
+      .filter(c => statusFilter === 'all' || c.status === statusFilter)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    if (candidates.length > 0) {
+      handleSelectContact(candidates[0]);
+      setTimeout(() => {
+        const row = document.getElementById(`contact-row-${candidates[0]._id}`);
+        row?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 300);
+    } else {
+      closeComposer();
+    }
+  }, [statusFilter, contactsLoaded, contacts]);
+
+
   return (
     <div className="space-y-6 animate-fade-in h-[calc(100vh-80px)] flex flex-col">
       {/* Title Header with Bulk Operations */}
       <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 shrink-0 pb-4 border-b border-card-border/50">
         <div className="flex-1 min-w-0 pr-4">
-          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 truncate">
+          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900 truncate">
             Outreach Workspace & Leads
           </h1>
           <p className="text-sm text-stone-500 mt-1.5">
@@ -789,7 +857,7 @@ function ContactsWorkspaceContent() {
               <button
                 onClick={handleBulkSend}
                 disabled={contacts.filter(c => c.status === 'generated').length === 0}
-                className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
+                className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.02]"
               >
                 <Play className="w-3.5 h-3.5 text-white" />
                 Send Batch
@@ -833,7 +901,7 @@ function ContactsWorkspaceContent() {
       <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-6">
 
         {/* LEFT: Leads Table (Takes 52% or 100% depending on if editor is open) */}
-        <div ref={leftPanelRef} className={`flex flex-col min-h-0 w-full ${selectedContact ? 'lg:w-[45%]' : 'lg:w-full'}`}>
+        <div ref={leftPanelRef} className="flex flex-col min-h-0 w-full">
 
           {/* Table Actions Toolbar */}
           <div className="glass-panel rounded-2xl px-6 py-4 flex flex-row items-center justify-between gap-4 shrink-0 mb-4">
@@ -853,8 +921,8 @@ function ContactsWorkspaceContent() {
               <button
                 onClick={() => setIsAdvancedFiltersOpen(true)}
                 className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer
-                  ${(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all') 
-                    ? 'bg-primary text-white hover:bg-primary/95 border border-primary' 
+                  ${(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all')
+                    ? 'bg-primary text-white hover:bg-primary/95 border border-primary'
                     : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'}`}
               >
                 <Filter className="w-3.5 h-3.5" />
@@ -885,7 +953,7 @@ function ContactsWorkspaceContent() {
                   setShowAddModal(true);
                 }}
                 title="Add Contact"
-                className="px-3 py-2 rounded-lg bg-primary hover:bg-primary/95 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                className="px-3 py-2 rounded-lg bg-primary hover:bg-primary/95 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span className={`hidden ${selectedContact ? '' : 'sm:inline'}`}>Add Contact</span>
@@ -1088,7 +1156,6 @@ function ContactsWorkspaceContent() {
         {/* RIGHT: Email Draft Editor Split Panel */}
         <div
           ref={rightPanelRef}
-          style={{ display: selectedContact ? 'flex' : 'none', width: selectedContact ? '55%' : '0%', opacity: selectedContact ? 1 : 0 }}
           className="flex-col min-h-0 overflow-hidden bg-card/25 border border-card-border rounded-2xl"
         >
           {selectedContact && (
@@ -1293,9 +1360,9 @@ function ContactsWorkspaceContent() {
                   <button
                     onClick={sendSelectedEmail}
                     disabled={sendingSingle || bulkStatus.inProgress}
-                    className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 hover:scale-[1.02]"
                   >
-                    {sendingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                    {sendingSingle ? <Loader2 className="w-3 h-3 animate-spin text-white" /> : <Send className="w-3 h-3 text-white" />}
                     Send Email
                   </button>
                 </div>
@@ -1364,7 +1431,7 @@ function ContactsWorkspaceContent() {
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-stone-800 uppercase tracking-wider">Target Roles</label>
                   {filterRoles.length > 0 && (
-                    <button 
+                    <button
                       onClick={() => setFilterRoles([])}
                       className="text-[10px] font-bold text-primary hover:text-primary/80 uppercase tracking-wider"
                     >
@@ -1372,7 +1439,7 @@ function ContactsWorkspaceContent() {
                     </button>
                   )}
                 </div>
-                
+
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -1389,28 +1456,28 @@ function ContactsWorkspaceContent() {
                     .filter(role => role.toLowerCase().includes(roleSearchQuery.toLowerCase()))
                     .sort()
                     .map(role => (
-                    <label
-                      key={role}
-                      className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white border border-transparent hover:border-stone-200 cursor-pointer transition-colors group"
-                    >
-                      <div className={`w-4 h-4 rounded-sm border flex items-center justify-center transition-colors ${filterRoles.includes(role) ? 'bg-primary border-primary' : 'border-stone-300 bg-white group-hover:border-primary'}`}>
-                        {filterRoles.includes(role) && <Check className="w-3 h-3 text-white" />}
-                      </div>
-                      <span className="text-xs font-semibold text-stone-700 select-none flex-1 truncate">{role}</span>
-                      <input
-                        type="checkbox"
-                        className="hidden"
-                        checked={filterRoles.includes(role)}
-                        onChange={() => {
-                          if (filterRoles.includes(role)) {
-                            setFilterRoles(filterRoles.filter(r => r !== role));
-                          } else {
-                            setFilterRoles([...filterRoles, role]);
-                          }
-                        }}
-                      />
-                    </label>
-                  ))}
+                      <label
+                        key={role}
+                        className="flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-white border border-transparent hover:border-stone-200 cursor-pointer transition-colors group"
+                      >
+                        <div className={`w-4 h-4 rounded-sm border flex items-center justify-center transition-colors ${filterRoles.includes(role) ? 'bg-primary border-primary' : 'border-stone-300 bg-white group-hover:border-primary'}`}>
+                          {filterRoles.includes(role) && <Check className="w-3 h-3 text-white" />}
+                        </div>
+                        <span className="text-xs font-semibold text-stone-700 select-none flex-1 truncate">{role}</span>
+                        <input
+                          type="checkbox"
+                          className="hidden"
+                          checked={filterRoles.includes(role)}
+                          onChange={() => {
+                            if (filterRoles.includes(role)) {
+                              setFilterRoles(filterRoles.filter(r => r !== role));
+                            } else {
+                              setFilterRoles([...filterRoles, role]);
+                            }
+                          }}
+                        />
+                      </label>
+                    ))}
                   {contacts.length === 0 && <span className="text-xs text-stone-400 italic p-2">No roles available (list empty)</span>}
                   {contacts.length > 0 && Array.from(new Set(contacts.map(c => c.role || 'Unknown'))).filter(role => role.toLowerCase().includes(roleSearchQuery.toLowerCase())).length === 0 && (
                     <span className="text-xs text-stone-400 italic p-2">No roles match your search.</span>

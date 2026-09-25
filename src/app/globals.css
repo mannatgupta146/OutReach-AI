@@ -1,15 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --background: #FCFBF8; /* Slightly lighter, cleaner premium paper */
+  --background: #fcfbf8; /* Slightly lighter, cleaner premium paper */
   --foreground: #1c1917; /* Warm dark stone 900 text */
   --card: #ffffff; /* Solid white card panels */
-  --card-border: #EAE6DB; /* Lighter, softer stone border */
-  --card-hover: #F8F7F4;
+  --card-border: #eae6db; /* Lighter, softer stone border */
+  --card-hover: #f8f7f4;
 
-  --primary: #1D4ED8; /* Slightly darker, deeper royal blue */
-  --secondary: #F4F0E6; /* Cleaner, lighter beige secondary */
-  --accent: #1E40AF; /* Even darker blue for hovers */
+  --primary: #1d4ed8; /* Shared blue app action */
+  --secondary: #f4f0e6; /* Cleaner, lighter beige secondary */
+  --accent: #1e40af; /* Darker blue for hovers */
+  --landing-orange: #f97316;
+  --landing-orange-soft: #fb923c;
+  --landing-orange-dark: #c2410c;
+  --landing-success: #15803d;
 
   --success: #15803d;
   --warning: #b45309;
@@ -17,7 +21,7 @@
   --muted: #78716c;
   /* Muted stone 500 */
   --muted-dark: #a8a29e;
-  
+
   color-scheme: light;
 }
 
@@ -33,6 +37,10 @@
   --color-error: var(--error);
   --color-warning: var(--warning);
   --color-muted: var(--muted);
+  /* Orange accent (shared between landing and app) */
+  --color-orange: var(--landing-orange);
+  --color-orange-soft: var(--landing-orange-soft);
+  --color-orange-dark: var(--landing-orange-dark);
 
   /* Slightly scale up text sizes for enhanced readability */
   --text-xs: 0.8125rem;
@@ -41,43 +49,55 @@
   /* 15px (was 14px) */
 }
 
-html, body {
+html,
+body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Roboto,
+    Oxygen,
+    Ubuntu,
+    Cantarell,
+    "Open Sans",
+    "Helvetica Neue",
+    sans-serif;
   min-height: 100vh;
 }
 
-/* Primary Button (Royal Blue Button with White Text) */
+/* Primary action buttons */
 .bg-primary {
-  background-color: #1D4ED8 !important;
+  background-color: var(--primary) !important;
   color: #faf8f0 !important;
-  border: 1px solid #1D4ED8 !important;
+  border: 1px solid var(--primary) !important;
   font-weight: 500 !important;
 }
 
 .bg-primary:hover {
-  background-color: #1E40AF !important;
-  border-color: #1E40AF !important;
+  background-color: var(--accent) !important;
+  border-color: var(--accent) !important;
 }
 
-/* Gradient buttons desaturated to flat royal blue */
+/* Gradient buttons use the same flat primary action */
 .from-primary.to-accent {
   background-image: none !important;
-  background-color: #1D4ED8 !important;
+  background-color: var(--primary) !important;
   color: #faf8f0 !important;
-  border: 1px solid #1D4ED8 !important;
+  border: 1px solid var(--primary) !important;
 }
 
 .from-primary.to-accent:hover {
-  background-color: #1E40AF !important;
-  border-color: #1E40AF !important;
+  background-color: var(--accent) !important;
+  border-color: var(--accent) !important;
 }
 
 /* Secondary Button (Bordered Light Cream/Stone Button) */
 .bg-secondary {
   background-color: #ffffff !important;
-  color: #2563eb !important;
+  color: #292524 !important;
   border: 1px solid #d9d4c5 !important;
 }
 
@@ -218,21 +238,20 @@ a.bg-primary,
 }
 
 ::-webkit-scrollbar-track {
-  background: #FCFBF8;
+  background: #fcfbf8;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #EAE6DB;
+  background: #eae6db;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #D9D5C9;
+  background: #d9d5c9;
 }
 
 /* Animations */
 @keyframes pulse-subtle {
-
   0%,
   100% {
     opacity: 1;
@@ -302,7 +321,9 @@ a.bg-primary,
   border-radius: 6px;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.15s ease, transform 0.15s ease;
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
   z-index: 9999;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
   max-width: 280px;

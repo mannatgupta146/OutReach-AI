@@ -627,7 +627,7 @@ export default function AnalyticsDashboard() {
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-card-border/50">
         <div className="flex-1 min-w-0 pr-4 space-y-1.5">
-          <h1 className="text-2xl font-extrabold tracking-tight text-stone-900 truncate">
+          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900 truncate">
             Analytics Dashboard
           </h1>
           <p className="text-sm text-stone-500 mt-1.5">

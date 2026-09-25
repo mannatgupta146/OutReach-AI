@@ -27,8 +27,9 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 - **Pill / Secondary Surface**: `#F4F0E6` - Cleaner, lighter beige used for toolbars, dropdowns, and individual segment pills.
 
 ### Action Colors (Brand & Semantic)
-- **Primary / Accent (`--primary`)**: `#1D4ED8` - Deeper, punchier royal blue accent. Used for primary call-to-action buttons (e.g., "Send Batch", "Save").
-- **Gemini Accent**: `text-blue-600` - Used to indicate Gemini AI is active.
+- **Primary / Accent (`--primary`)**: `#1D4ED8` - Deeper, punchier royal blue accent. Used strictly for core functional actions (e.g., "Add Contact", "Send Batch", "Send Email", "Save").
+- **Brand / Landing Orange (`--landing-orange`)**: `#f97316` - The primary brand accent used for logos, landing page highlights, and the active sidebar navigation indicator.
+- **AI Generation / Drafts**: Purple (`bg-purple-50 text-purple-600`) - Used specifically for AI-related generation metrics and the "Generate All Drafts" action to distinguish it from manual actions.
 - **Groq Accent**: `#EA580C` - Perfect Sunset Orange used to indicate Groq AI is active.
 - **OpenRouter Accent**: `#CA8A04` - Yellow used to indicate OpenRouter AI is active.
 - **Mistral Accent**: `#3B82F6` - Sky Blue used to indicate Mistral AI is active.
