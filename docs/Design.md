@@ -57,8 +57,12 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 1. **Primary Button (`.bg-primary`)**:
    - Deep royal blue background (`#1D4ED8`), white text (`#ffffff`), flat design (no gradients).
    - Hover state darkens to `#1E40AF`.
-   - Used for main actions: "Send Batch", "Generate Draft".
-2. **Secondary Button (`.bg-secondary`)**:
+   - Used for core manual actions: "Add Contact", "Send Batch", "Send Email", "Save".
+2. **AI Action Button**:
+   - Light purple background (`bg-purple-50`), deep purple text (`text-purple-600`).
+   - Hover state darkens background slightly (`hover:bg-purple-100`).
+   - Used exclusively for AI-driven actions (e.g., "Generate All Drafts") to distinguish from manual actions.
+3. **Secondary Button (`.bg-secondary`)**:
    - White background (`#ffffff`), royal blue text (`#1D4ED8`), stone-beige border (`#EAE6DB`).
    - Hover state warms to `#F4F0E6`.
    - Used for non-primary actions like "Edit Draft" or "Preview".
