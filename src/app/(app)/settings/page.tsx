@@ -287,7 +287,7 @@ export default function SettingsPage() {
                     <input
                       type="email"
                       value={profile.email}
-                      onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                      onChange={(e) => setProfile({ ...profile, email: e.target.value.trim() })}
                       className="w-full glass-input px-4 py-3 rounded-xl text-base text-stone-700 font-medium"
                       placeholder="recruiter@company.com"
                       required

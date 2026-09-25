@@ -1579,7 +1579,7 @@ function ContactsWorkspaceContent() {
                     multiple
                     required
                     value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value.trim() })}
                     placeholder="recruiter@company.com"
                     className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
                   />

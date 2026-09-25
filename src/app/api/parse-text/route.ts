@@ -98,15 +98,11 @@ export async function POST(req: NextRequest) {
     const validEmails = uniqueEmails;
     const invalidCount = 0;
 
-    // Check for duplicate emails already saved in the database
-    const duplicateChecks = await Promise.all(
-      validEmails.map(async (e) => {
-        const exists = await Contact.findOne({ email: e });
-        return { email: e, exists: !!exists };
-      })
-    );
-
-    const nonDuplicateEmails = duplicateChecks.filter(r => !r.exists).map(r => r.email);
+    // Fast bulk check for duplicate emails already saved in the database
+    const existingContacts = await Contact.find({ email: { $in: validEmails } }, { email: 1 }).lean();
+    const existingEmails = new Set(existingContacts.map((c: any) => c.email.toLowerCase()));
+    
+    const nonDuplicateEmails = validEmails.filter(e => !existingEmails.has(e.toLowerCase()));
     const duplicateCount = validEmails.length - nonDuplicateEmails.length;
 
     if (nonDuplicateEmails.length === 0) {
@@ -159,6 +155,14 @@ export async function POST(req: NextRequest) {
           role: ''
         });
       }
+    }
+
+    if (body.prepareBatch) {
+      return NextResponse.json({
+        message: `Prepared ${extractionDataArray.length} items for batch processing.`,
+        batchData: extractionDataArray,
+        detectedEmails: nonDuplicateEmails
+      });
     }
 
     // BULK AI EXTRACTION OF NAMES AND COMPANIES

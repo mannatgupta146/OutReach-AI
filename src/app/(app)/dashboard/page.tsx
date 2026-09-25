@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Upload,
   FileText,
@@ -69,6 +69,11 @@ export default function Dashboard() {
   const [manualLoading, setManualLoading] = useState(false);
   const [manualMessage, setManualMessage] = useState({ text: '', type: '' });
   const [detectedEmails, setDetectedEmails] = useState<string[]>([]);
+  // Batch tracking for massive email pasting
+  const [batchProgress, setBatchProgress] = useState({ current: 0, total: 0 });
+  const [isProcessingBatch, setIsProcessingBatch] = useState(false);
+  const cancelBatchRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // Load data via store (no-op if already cached)
   useEffect(() => {
@@ -152,17 +157,28 @@ export default function Dashboard() {
     }
   };
 
+  // Stop batch processing
+  const handleStopBatch = () => {
+    cancelBatchRef.current = true;
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+  };
+
   // Handle Manual Text / Email Entry
   const handleManualSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isProcessingBatch) return;
+
     setManualLoading(true);
     setManualMessage({ text: '', type: '' });
     setDetectedEmails([]);
+    cancelBatchRef.current = false;
 
     try {
       const payload =
         entryMode === 'paste'
-          ? { text: pasteText, combineEmails, primaryAI }
+          ? { text: pasteText, combineEmails, primaryAI, prepareBatch: true }
           : { manualEmail: manualEmail.trim(), jobDescription: manualJobDesc, name: manualName, role: manualRole, company: manualCompany };
 
       const res = await fetch('/api/parse-text', {
@@ -172,12 +188,21 @@ export default function Dashboard() {
       });
 
       const data = await res.json();
-      if (res.ok) {
+      
+      if (!res.ok) {
+        setManualMessage({ text: data.error || 'Failed to parse text', type: 'error' });
+        setManualLoading(false);
+        return;
+      }
+
+      if (data.detectedEmails) setDetectedEmails(data.detectedEmails);
+
+      // Single manual entry or no batch data returned
+      if (entryMode !== 'paste' || !data.batchData) {
         setManualMessage({
           text: data.message,
           type: data.count > 0 || (data.message && data.message.toLowerCase().includes('skipped')) ? 'success' : 'error'
         });
-        if (data.detectedEmails) setDetectedEmails(data.detectedEmails);
         if (data.count > 0) {
           if (entryMode === 'paste') setPasteText('');
           else {
@@ -190,23 +215,86 @@ export default function Dashboard() {
           invalidateContacts();
           await loadContacts();
         }
-      } else {
-        setManualMessage({ text: data.error || 'Failed to save contact', type: 'error' });
+        setManualLoading(false);
+        return;
       }
+
+      // Phase 2: Batch Processing
+      const batchData = data.batchData;
+      if (!batchData || batchData.length === 0) {
+        setManualMessage({ text: data.message || 'No new valid emails found.', type: 'warning' });
+        setManualLoading(false);
+        return;
+      }
+
+      setIsProcessingBatch(true);
+      const CHUNK_SIZE = 25; // Process 25 emails per AI call
+      let totalCreated = 0;
+      
+      setBatchProgress({ current: 0, total: batchData.length });
+
+      for (let i = 0; i < batchData.length; i += CHUNK_SIZE) {
+        if (cancelBatchRef.current) {
+          setManualMessage({ text: `Processing stopped by user. Saved ${totalCreated} contacts.`, type: 'warning' });
+          break;
+        }
+
+        const chunk = batchData.slice(i, i + CHUNK_SIZE);
+        setBatchProgress({ current: Math.min(i + CHUNK_SIZE, batchData.length), total: batchData.length });
+
+        try {
+          abortControllerRef.current = new AbortController();
+          const chunkRes = await fetch('/api/process-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ batch: chunk, primaryAI }),
+            signal: abortControllerRef.current.signal,
+          });
+
+          const chunkData = await chunkRes.json();
+          if (chunkRes.ok) {
+            totalCreated += (chunkData.count || 0);
+          } else {
+            setManualMessage({ text: `Batch error: ${chunkData.error}. Saved ${totalCreated} so far.`, type: 'error' });
+            break;
+          }
+        } catch (err: any) {
+          if (err.name === 'AbortError') {
+            setManualMessage({ text: `Processing instantly stopped. Saved ${totalCreated} contacts.`, type: 'warning' });
+          } else {
+            setManualMessage({ text: `Batch failed: ${err.message}. Saved ${totalCreated} so far.`, type: 'error' });
+          }
+          break;
+        }
+      }
+
+      if (!cancelBatchRef.current && totalCreated > 0) {
+        setManualMessage({ text: `Successfully processed and saved ${totalCreated} contacts!`, type: 'success' });
+        setPasteText('');
+      } else if (!cancelBatchRef.current) {
+        setManualMessage({ text: 'Processing complete, but no new contacts were saved (duplicates).', type: 'warning' });
+      }
+
+      invalidateContacts();
+      await loadContacts();
+
     } catch (err: any) {
       setManualMessage({ text: err.message || 'Error occurred', type: 'error' });
     } finally {
+      setIsProcessingBatch(false);
       setManualLoading(false);
+      setBatchProgress({ current: 0, total: 0 });
     }
   };
 
   // Handle Recruiter File Leads Parse (PDF / Image OCR)
   const handleFileLeadsUpload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!leadsFile) return;
+    if (!leadsFile || isProcessingBatch) return;
 
     setParsingLeads(true);
     setUploadMessage({ text: '', type: '' });
+    cancelBatchRef.current = false;
 
     const isPdf = leadsFile.type === 'application/pdf';
     const endpoint = isPdf ? '/api/extract-emails' : '/api/extract-image';
@@ -215,6 +303,10 @@ export default function Dashboard() {
       const formData = new FormData();
       formData.append('file', leadsFile);
       formData.append('primaryAI', primaryAI);
+      // Only request prepareBatch if it's a PDF (huge volume). Images are small enough to process normally.
+      if (isPdf) {
+        formData.append('prepareBatch', 'true');
+      }
 
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -222,22 +314,89 @@ export default function Dashboard() {
       });
 
       const data = await res.json();
-      if (res.ok) {
+      if (!res.ok) {
+        setUploadMessage({ text: data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
+        setParsingLeads(false);
+        return;
+      }
+
+      if (!isPdf || !data.batchData) {
         setUploadMessage({
           text: data.message || `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
           type: data.count > 0 ? 'success' : (data.message?.toLowerCase().includes('skipped') ? 'warning' : 'error')
         });
         setLeadsFile(null);
-        // Refresh metrics by invalidating cache and reloading it immediately
         invalidateContacts();
         await loadContacts();
-      } else {
-        setUploadMessage({ text: data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
+        setParsingLeads(false);
+        return;
       }
+
+      // Phase 2: Batch Processing for PDFs
+      const batchData = data.batchData;
+      if (!batchData || batchData.length === 0) {
+        setUploadMessage({ text: data.message || 'No new valid emails found.', type: 'warning' });
+        setParsingLeads(false);
+        return;
+      }
+
+      setIsProcessingBatch(true);
+      const CHUNK_SIZE = 25; 
+      let totalCreated = 0;
+      
+      setBatchProgress({ current: 0, total: batchData.length });
+
+      for (let i = 0; i < batchData.length; i += CHUNK_SIZE) {
+        if (cancelBatchRef.current) {
+          setUploadMessage({ text: `Processing stopped by user. Saved ${totalCreated} contacts.`, type: 'warning' });
+          break;
+        }
+
+        const chunk = batchData.slice(i, i + CHUNK_SIZE);
+        setBatchProgress({ current: Math.min(i + CHUNK_SIZE, batchData.length), total: batchData.length });
+
+        try {
+          abortControllerRef.current = new AbortController();
+          const chunkRes = await fetch('/api/process-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ batch: chunk, primaryAI }),
+            signal: abortControllerRef.current.signal,
+          });
+
+          const chunkData = await chunkRes.json();
+          if (chunkRes.ok) {
+            totalCreated += (chunkData.count || 0);
+          } else {
+            setUploadMessage({ text: `Batch error: ${chunkData.error}. Saved ${totalCreated} so far.`, type: 'error' });
+            break;
+          }
+        } catch (err: any) {
+          if (err.name === 'AbortError') {
+            setUploadMessage({ text: `Processing instantly stopped. Saved ${totalCreated} contacts.`, type: 'warning' });
+          } else {
+            setUploadMessage({ text: `Batch failed: ${err.message}. Saved ${totalCreated} so far.`, type: 'error' });
+          }
+          break;
+        }
+      }
+
+      if (!cancelBatchRef.current && totalCreated > 0) {
+        setUploadMessage({ text: `Successfully processed and saved ${totalCreated} contacts from the PDF!`, type: 'success' });
+        setLeadsFile(null);
+      } else if (!cancelBatchRef.current) {
+        setUploadMessage({ text: 'Processing complete, but no new contacts were saved (duplicates).', type: 'warning' });
+      }
+
+      invalidateContacts();
+      await loadContacts();
+
     } catch (err: any) {
       setUploadMessage({ text: err.message || `Error parsing ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
     } finally {
+      setIsProcessingBatch(false);
       setParsingLeads(false);
+      setBatchProgress({ current: 0, total: 0 });
     }
   };
 
@@ -446,27 +605,60 @@ export default function Dashboard() {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={parsingLeads || !leadsFile}
-                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
-                  ${parsingLeads || !leadsFile
-                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
-                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
-                  }`}
-              >
-                {parsingLeads ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Extracting Contacts with AI...
-                  </>
-                ) : (
-                  <>
-                    <ScanText className="w-4 h-4" />
-                    Extract Recruiter Contacts
-                  </>
-                )}
-              </button>
+              {isProcessingBatch ? (
+                <div className="w-full p-5 border border-card-border bg-[#fdfaf6] rounded-xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 text-primary animate-spin" />
+                      <span className="text-xs font-bold text-primary uppercase tracking-widest">
+                        Processing {batchProgress.current} / {batchProgress.total} Leads
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleStopBatch}
+                      className="text-[10px] font-bold text-error hover:text-white uppercase tracking-widest flex items-center gap-1 transition-all duration-200 px-3 py-1.5 bg-error/10 hover:bg-error rounded-md hover:scale-105 active:scale-95 shadow-sm"
+                    >
+                      <X className="w-3 h-3" /> Stop
+                    </button>
+                  </div>
+                  
+                  <div className="w-full bg-stone-200/50 rounded-full h-2 overflow-hidden relative">
+                    <div 
+                      className="bg-primary h-full transition-all duration-300 relative" 
+                      style={{ width: `${Math.max(5, (batchProgress.current / batchProgress.total) * 100)}%` }}
+                    >
+                      <div className="absolute inset-0 bg-white/20 animate-pulse-subtle"></div>
+                    </div>
+                  </div>
+                  
+                  <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-amber-500" /> Keep this tab open to ensure all leads are processed.
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={parsingLeads || !leadsFile}
+                  className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
+                    ${parsingLeads || !leadsFile
+                      ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                      : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                    }`}
+                >
+                  {parsingLeads ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Preparing Batch...
+                    </>
+                  ) : (
+                    <>
+                      <ScanText className="w-4 h-4" />
+                      Extract Recruiter Contacts
+                    </>
+                  )}
+                </button>
+              )}
             </form>
           )}
 
@@ -520,7 +712,7 @@ export default function Dashboard() {
                     <input
                       type="email"
                       value={manualEmail}
-                      onChange={(e) => setManualEmail(e.target.value)}
+                      onChange={(e) => setManualEmail(e.target.value.trim())}
                       placeholder="recruiter@company.com"
                       className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
                       required
@@ -600,20 +792,53 @@ export default function Dashboard() {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
-                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
-                  ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
-                  : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
-                  }`}
-              >
-                {manualLoading ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" /> Saving...</>
-                ) : (
-                  <><Mail className="w-4 h-4" /> {entryMode === 'paste' ? 'Extract & Save Contacts' : 'Add Recruiter'}</>
-                )}
-              </button>
+              {isProcessingBatch ? (
+                <div className="w-full p-5 border border-card-border bg-[#fdfaf6] rounded-xl space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 text-primary animate-spin" />
+                      <span className="text-xs font-bold text-primary uppercase tracking-widest">
+                        Processing {batchProgress.current} / {batchProgress.total} Leads
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleStopBatch}
+                      className="text-[10px] font-bold text-error hover:text-white uppercase tracking-widest flex items-center gap-1 transition-all duration-200 px-3 py-1.5 bg-error/10 hover:bg-error rounded-md hover:scale-105 active:scale-95 shadow-sm"
+                    >
+                      <X className="w-3 h-3" /> Stop
+                    </button>
+                  </div>
+                  
+                  <div className="w-full bg-stone-200/50 rounded-full h-2 overflow-hidden relative">
+                    <div 
+                      className="bg-primary h-full transition-all duration-300 relative" 
+                      style={{ width: `${Math.max(5, (batchProgress.current / batchProgress.total) * 100)}%` }}
+                    >
+                      <div className="absolute inset-0 bg-white/20 animate-pulse-subtle"></div>
+                    </div>
+                  </div>
+                  
+                  <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 text-amber-500" /> Keep this tab open to ensure all leads are processed.
+                  </p>
+                </div>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
+                  className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
+                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                    }`}
+                >
+                  {manualLoading ? (
+                    <><Loader2 className="w-4 h-4 animate-spin" /> Preparing Batch...</>
+                  ) : (
+                    <><Mail className="w-4 h-4" /> {entryMode === 'paste' ? 'Extract & Save Contacts' : 'Add Recruiter'}</>
+                  )}
+                </button>
+              )}
             </form>
           )}
         </div>

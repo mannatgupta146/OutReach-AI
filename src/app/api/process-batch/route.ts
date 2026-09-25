@@ -1,0 +1,91 @@
+ import { NextRequest, NextResponse } from 'next/server';
+import connectDB from '@/lib/db';
+import Contact from '@/models/Contact';
+import Profile from '@/models/Profile';
+import { updateOutboundStatusMarkdown } from '@/lib/tracker';
+import { generateStructuredData } from '@/lib/ai';
+
+export async function POST(req: NextRequest) {
+  try {
+    await connectDB();
+    const body = await req.json();
+    const { batch, primaryAI } = body;
+
+    if (!batch || !Array.isArray(batch) || batch.length === 0) {
+      return NextResponse.json({ error: 'Invalid batch data' }, { status: 400 });
+    }
+
+    // BULK AI EXTRACTION OF NAMES AND COMPANIES
+    const profile = await Profile.findOne({});
+    const candidateBio = profile?.bio || 'Not available';
+    let aiFailed = false;
+
+    try {
+      const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
+IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the text mentions MULTIPLE Target Job Roles, review the candidate's bio provided below and select the single Target Job Role that BEST MATCHES the candidate's experience. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
+If a name is missing, use "Hiring Team". If a company is missing, you MUST infer it from the email domain (e.g., john@acme.com -> "Acme").
+
+CANDIDATE BIO FOR ROLE MATCHING:
+${candidateBio}
+Return ONLY valid JSON in this exact format:
+{
+  "results": [
+    { "email": "...", "name": "...", "company": "...", "role": "Target Job Role (or empty if none)" }
+  ]
+}
+
+DATA:
+${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext })), null, 2)}`;
+      
+      const parsed = await generateStructuredData(prompt, true, undefined, primaryAI || 'gemini');
+      if (parsed.results && Array.isArray(parsed.results)) {
+        for (const aiResult of parsed.results) {
+          const target = batch.find((d: any) => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
+          if (target) {
+            if (aiResult.name) target.name = aiResult.name;
+            if (aiResult.company) target.company = aiResult.company;
+            if (aiResult.role) target.role = aiResult.role;
+          }
+        }
+      }
+    } catch (e) {
+      console.error('AI bulk extraction failed during process-batch.', e);
+      aiFailed = true;
+    }
+
+    const contactsCreatedOrUpdated = [];
+    for (const data of batch) {
+      try {
+        const contact = await Contact.create({
+          email: data.email,
+          name: data.name || '',
+          company: data.company || '',
+          role: data.role || '',
+          rawContext: data.rawContext,
+          status: 'extracted'
+        });
+        contactsCreatedOrUpdated.push(contact);
+      } catch (err: any) {
+        if (err.code === 11000) {
+          console.warn(`Skipping duplicate email during creation: ${data.email}`);
+        } else {
+          throw err;
+        }
+      }
+    }
+
+    await updateOutboundStatusMarkdown();
+
+    return NextResponse.json({
+      message: aiFailed ? 'Batch processed (AI skipped)' : 'Batch processed successfully',
+      count: contactsCreatedOrUpdated.length,
+      contacts: contactsCreatedOrUpdated,
+    });
+  } catch (error: any) {
+    console.error('Error in process-batch:', error);
+    return NextResponse.json(
+      { error: error.message || 'Failed to process batch' },
+      { status: 500 }
+    );
+  }
+}

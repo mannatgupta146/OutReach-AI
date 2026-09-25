@@ -50,15 +50,11 @@ export async function POST(req: NextRequest) {
     const validEmails = uniqueEmails;
     const invalidCount = 0;
 
-    // Check for duplicate emails already saved in the database
-    const duplicateChecks = await Promise.all(
-      validEmails.map(async (e) => {
-        const exists = await Contact.findOne({ email: e });
-        return { email: e, exists: !!exists };
-      })
-    );
-
-    const nonDuplicateEmails = duplicateChecks.filter(r => !r.exists).map(r => r.email);
+    // Fast bulk check for duplicate emails already saved in the database
+    const existingContacts = await Contact.find({ email: { $in: validEmails } }, { email: 1 }).lean();
+    const existingEmails = new Set(existingContacts.map((c: any) => c.email.toLowerCase()));
+    
+    const nonDuplicateEmails = validEmails.filter(e => !existingEmails.has(e.toLowerCase()));
     const duplicateCount = validEmails.length - nonDuplicateEmails.length;
 
     if (nonDuplicateEmails.length === 0) {
@@ -101,6 +97,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const prepareBatch = formData.get('prepareBatch') === 'true';
+
+    if (prepareBatch) {
+      return NextResponse.json({
+        message: `Found ${foundEmails.length} emails. Prepared ${extractionDataArray.length} unique items for batch processing.`,
+        batchData: extractionDataArray,
+        detectedEmails: nonDuplicateEmails
+      });
+    }
+
     // BULK AI EXTRACTION OF NAMES AND COMPANIES
     let aiFailed = false;
     try {
@@ -138,9 +144,9 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
       try {
         const contact = await Contact.create({
           email: data.email,
-          name: data.name,
-          company: data.company,
-          role: data.role,
+          name: data.name || '',
+          company: data.company || '',
+          role: data.role || '',
           rawContext: data.rawContext,
           status: 'extracted'
         });

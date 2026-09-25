@@ -207,8 +207,9 @@ export default function AnalyticsDashboard() {
 
   // Normalize roles helper
   const normalizeRole = (rawRole: string | undefined) => {
-    if (!rawRole) return 'Unknown';
+    if (!rawRole) return profile?.targetRole || 'Target Role (Not Set)';
     const r = rawRole.trim();
+    if (r.toLowerCase() === 'unknown' || r.toLowerCase() === 'not provided' || r.toLowerCase() === 'no role') return profile?.targetRole || 'Target Role (Not Set)';
     const lower = r.toLowerCase();
     if (isHRRole(lower)) {
       return profile?.targetRole || 'Target Role (Not Set)';
@@ -230,7 +231,7 @@ export default function AnalyticsDashboard() {
       return 'Other Roles';
     }
     if (lower.includes('backend') || lower.includes('back-end') || lower.includes('back end') || lower.includes('ruby') || lower.includes('rails')) {
-      return 'Backend Engineering';
+      return 'Backend';
     }
     if (lower.includes('fullstack') || lower.includes('full-stack') || lower.includes('full stack')) {
       return 'Fullstack Engineering';
@@ -301,9 +302,9 @@ export default function AnalyticsDashboard() {
   let selectedRoleContacts: typeof contacts = [];
   if (selectedRoleKey) {
     if (selectedRoleKey === 'Other Roles') {
-      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && c.role && (normalizeRole(c.role) === 'Other Roles' || !topRoleNames.includes(normalizeRole(c.role))));
+      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && (normalizeRole(c.role) === 'Other Roles' || !topRoleNames.includes(normalizeRole(c.role))));
     } else {
-      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && c.role && normalizeRole(c.role) === selectedRoleKey);
+      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && normalizeRole(c.role) === selectedRoleKey);
     }
   }
 
