@@ -10,6 +10,8 @@ export interface Profile {
   targetRole?: string;
   resumeName: string;
   hasResume: boolean;
+  defaultSubject?: string;
+  defaultTemplate?: string;
   links?: { label: string; url: string; preset?: boolean }[];
 }
 
@@ -85,7 +87,7 @@ export const useAppStore = create<AppState>()(
       loadProfile: async () => {
         if (get().profileLoaded) return; // Cache hit – skip DB call
         try {
-          const res = await fetch('/api/settings');
+          const res = await fetch('/api/settings', { cache: 'no-store' });
           if (res.ok) {
             const data = await res.json();
             set({
@@ -96,6 +98,8 @@ export const useAppStore = create<AppState>()(
                 targetRole: data.targetRole || '',
                 resumeName: data.resumeName || '',
                 hasResume: data.hasResume || false,
+                defaultSubject: data.defaultSubject || '',
+                defaultTemplate: data.defaultTemplate || '',
                 links: (data.links || []).map((l: any) => ({
                   ...l,
                   preset: PRESETS.includes(l.label),
@@ -112,7 +116,7 @@ export const useAppStore = create<AppState>()(
       loadContacts: async () => {
         if (get().contactsLoaded) return; // Cache hit – skip DB call
         try {
-          const res = await fetch('/api/contacts');
+          const res = await fetch('/api/contacts', { cache: 'no-store' });
           if (res.ok) {
             const data = await res.json();
             set({ contacts: data.contacts || [], contactsLoaded: true });
@@ -124,7 +128,10 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'jobreach-ai-storage',
-      partialize: (state) => ({ primaryAI: state.primaryAI }), // Only persist primaryAI
+      partialize: (state) => ({ 
+        primaryAI: state.primaryAI,
+        profile: state.profile // Persist profile locally as well
+      }),
     }
   )
 );

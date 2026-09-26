@@ -4,6 +4,8 @@ import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
 
+export const dynamic = 'force-dynamic';
+
 // GET: Fetch all contacts
 export async function GET() {
   try {

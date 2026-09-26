@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Profile from '@/models/Profile';
 
+export const dynamic = 'force-dynamic';
+
 // GET: Fetch candidate settings/profile
 export async function GET() {
   try {
@@ -20,6 +22,8 @@ export async function GET() {
       links: profile.links || [],
       resumeName: profile.resumeName,
       hasResume: !!profile.resumeBase64,
+      defaultSubject: profile.defaultSubject || '',
+      defaultTemplate: profile.defaultTemplate || '',
     });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch profile settings' }, { status: 500 });
@@ -36,6 +40,8 @@ export async function POST(req: NextRequest) {
     const email = formData.get('email') as string || '';
     const bio = formData.get('bio') as string || '';
     const targetRole = formData.get('targetRole') as string || '';
+    const defaultSubject = formData.get('defaultSubject') as string || '';
+    const defaultTemplate = formData.get('defaultTemplate') as string || '';
     const linksRaw = formData.get('links') as string || '[]';
     const file = formData.get('file') as File | null;
 
@@ -54,7 +60,11 @@ export async function POST(req: NextRequest) {
     profile.email = email;
     profile.bio = bio;
     profile.targetRole = targetRole;
+    if (formData.has('defaultSubject')) profile.defaultSubject = defaultSubject;
+    if (formData.has('defaultTemplate')) profile.defaultTemplate = defaultTemplate;
     profile.links = links;
+
+    console.log('[API] Saving Profile. defaultTemplate length:', defaultTemplate.length);
 
     if (file && file.size > 0) {
       const bytes = await file.arrayBuffer();
@@ -76,6 +86,8 @@ export async function POST(req: NextRequest) {
         links: profile.links,
         resumeName: profile.resumeName,
         hasResume: !!profile.resumeBase64,
+        defaultSubject: profile.defaultSubject || '',
+        defaultTemplate: profile.defaultTemplate || '',
       }
     });
 

@@ -9,6 +9,8 @@ export interface IProfile extends Document {
   resumeName?: string;
   resumeBase64?: string; // Stored as base64 to prevent local disk persistence issues
   resumeMimeType?: string;
+  defaultSubject?: string;
+  defaultTemplate?: string;
   aiRegenerateCount: number;
   lastAiRegenerateAt?: Date;
   createdAt: Date;
@@ -30,6 +32,8 @@ const ProfileSchema: Schema = new Schema(
     resumeMimeType: { type: String, default: 'application/pdf' },
     aiRegenerateCount: { type: Number, default: 0 },
     lastAiRegenerateAt: { type: Date, required: false },
+    defaultSubject: { type: String, default: '' },
+    defaultTemplate: { type: String, default: '' },
   },
   {
     timestamps: true,

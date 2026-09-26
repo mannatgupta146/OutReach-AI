@@ -24,11 +24,12 @@ To maintain high sender authority and avoid being flagged by spam filters, OutRe
 ### A. Rate Throttling
 Sending 50-60 emails at the exact same second will trigger email service provider (ESP) spam detection. OutReach AI sends emails **sequentially with a user-defined delay (default: 5-second delay)** between each send. For larger lists (e.g. 100+ leads), users are encouraged to send in small batches.
 
-### B. Personalization Depth
+### B. Personalization Depth & Strict Grammar Rules
 AI-generated pitches focus on brevity. Recruiter emails should be under **150 words** and direct:
-1. **The Hook**: Mention the specific target job and company name.
+1. **The Hook**: Mention the specific target job and company name exactly (using `[Company]` and `[Recruiter Name]` placeholders).
 2. **The Pitch**: One sentence outlining key technical experience (extracted from the candidate bio) that matches the company's stack.
 3. **The Call to Action (CTA)**: A simple ask for a brief call or review of the attached resume.
+4. **Grammar Constraints**: Oxford commas before coordinating conjunctions ("and", "but") are strictly prohibited in generation templates to ensure a punchier, modern conversational tone. Missing or malformed company tags are instantly flagged via custom syntax highlighting to prevent accidental generic sends.
 
 ### C. App Passwords Security
 For users connecting via Gmail, standard passwords are not accepted. Users must configure an **App Password** through their Google Account settings. This provides a secure, application-specific credential that can be revoked at any time without compromising the main account password.

@@ -107,11 +107,12 @@ flowchart TD
 7. **Exponential Backoff:** If a server-level HTTP 500/504 error is encountered during the bulk send client loop, the engine automatically catches the error and retries the fetch up to 3 times, with exponentially increasing delays (1s, 2s, 4s).
 8. **Retry Recovery:** If an email fully fails after 3 attempts (e.g. credential mismatch or strict rate limit), users can seamlessly trigger a recovery using the "Retry Failed" UI button that isolates `failed` contacts that already have a `body` and pushes them through the dispatch loop again.
 
-### D. Global State Cache Flow
+### D. Global State Cache & Auto-Save Flow
 1. First page load → `loadProfile()` / `loadContacts()` fetch from DB and cache in Zustand.
 2. Client-side navigation → `loadProfile()` / `loadContacts()` detect `profileLoaded = true` → **no DB call made**.
-3. After any mutation (edit contact, save settings, delete) → `setProfile()` / `syncContacts()` update the store directly.
-4. After bulk upload of new leads → `invalidateContacts()` marks cache stale → next visit to Contacts re-fetches fresh.
+3. **Settings Auto-Save** → Users interact with Profile/Links fields. The `onBlur` event fires, silently pushing data to `/api/settings` in the background without explicit submit buttons.
+4. After any mutation (edit contact, auto-save settings, delete) → `setProfile()` / `syncContacts()` update the store directly.
+5. After bulk upload of new leads → `invalidateContacts()` marks cache stale → next visit to Contacts re-fetches fresh.
 
 ### E. Persistent UI & Navigation State
 To improve UX across hard page reloads and external links, the front-end relies on dual persistence systems:
@@ -132,7 +133,7 @@ The application utilizes Next.js Route Groups to separate the public-facing land
 | `/` | `(marketing)` | Landing Page | Public-facing premium landing page with 3D WebGL background and animations. |
 | `/dashboard` | `(app)` | Dashboard | Main hub: Metrics stats, profile config, and leads uploader. Uses the `SidebarNav` layout. |
 | `/contacts` | `(app)` | Email & Leads | Contacts table, split-screen email editor, bulk generation/sending, and Advanced Filters (Date/Role/Attempts). |
-| `/settings` | `(app)` | Settings | Profile wizard (name/bio/links), SMTP diagnostics. |
+| `/settings` | `(app)` | Settings | Profile wizard (Profile/Bio/Links/Template), default email template editor, SMTP diagnostics. |
 | `/documentation` | `(app)` | Documentation | Setup guides, AI biography help, troubleshooting. |
 
 ---

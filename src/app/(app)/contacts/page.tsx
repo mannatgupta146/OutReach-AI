@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { isHRRole } from '@/lib/roleUtils';
 import { useSearchParams } from 'next/navigation';
+import HighlightedTextarea from '@/components/HighlightedTextarea';
 import {
   Users,
   Plus,
@@ -1119,15 +1120,13 @@ function ContactsWorkspaceContent() {
 
                           {/* Actions */}
                           <td className="py-4 px-3 text-right pr-4 space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                            {contact.rawContext && (
                               <button
-                                onClick={() => setViewingContext(contact.rawContext || null)}
+                                onClick={() => setViewingContext(contact.rawContext || "This lead was added manually. No original job description or context was provided.")}
                                 title="View PDF Context"
-                                className="p-1.5 rounded border border-card-border hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
+                                className={`p-1.5 rounded border border-card-border transition-colors cursor-pointer ${contact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </button>
-                            )}
                             <button
                               onClick={(e) => openEdit(contact, e)}
                               title="Edit Details"
@@ -1195,15 +1194,13 @@ function ContactsWorkspaceContent() {
 
                 {/* Actions Header (Close editor, Edit Lead, View Context) */}
                 <div className="flex items-center gap-1.5 shrink-0 ml-4">
-                  {selectedContact.rawContext && (
                     <button
-                      onClick={() => setViewingContext(selectedContact.rawContext || null)}
+                      onClick={() => setViewingContext(selectedContact.rawContext || "This lead was added manually. No original job description or context was provided.")}
                       title="View Context Source"
-                      className="p-1.5 rounded-lg border border-card-border hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
+                      className={`p-1.5 rounded-lg border border-card-border transition-colors cursor-pointer ${selectedContact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>
-                  )}
                   <button
                     onClick={(e) => openEdit(selectedContact, e)}
                     title="Edit Contact"
@@ -1283,12 +1280,14 @@ function ContactsWorkspaceContent() {
                             Email Body
                           </label>
                         </div>
-                        <textarea
-                          value={emailFields.body}
-                          onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
-                          className="flex-1 w-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto min-h-32"
-                          placeholder="Edit AI cold email draft..."
-                        />
+                        <div className="flex-1 w-full relative min-h-32">
+                          <HighlightedTextarea
+                            value={emailFields.body}
+                            onChange={(e) => setEmailFields({ ...emailFields, body: e.target.value })}
+                            className="absolute inset-0 w-full h-full glass-input p-3.5 rounded-xl text-[14px] font-mono leading-relaxed resize-none overflow-y-auto"
+                            placeholder="Edit AI cold email draft..."
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>

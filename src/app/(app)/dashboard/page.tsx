@@ -60,7 +60,7 @@ export default function Dashboard() {
   // Lead entry modes: 'upload' | 'paste' | 'manual'
   const [entryMode, setEntryMode] = useState<'upload' | 'paste' | 'manual'>('upload');
   const [pasteText, setPasteText] = useState('');
-  const [combineEmails, setCombineEmails] = useState(true);
+  const [combineEmails, setCombineEmails] = useState(false);
   const [manualEmail, setManualEmail] = useState('');
   const [manualName, setManualName] = useState('');
   const [manualRole, setManualRole] = useState('');
@@ -672,7 +672,13 @@ export default function Dashboard() {
                   </label>
                   <textarea
                     value={pasteText}
-                    onChange={(e) => setPasteText(e.target.value)}
+                    onChange={(e) => {
+                      const text = e.target.value;
+                      setPasteText(text);
+                      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+                      const found = text.match(emailRegex) || [];
+                      setDetectedEmails(Array.from(new Set(found.map(em => em.toLowerCase()))));
+                    }}
                     placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."
                     rows={8}
                     className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none font-mono leading-relaxed"

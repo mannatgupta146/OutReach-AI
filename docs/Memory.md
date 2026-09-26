@@ -197,6 +197,18 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Root Cause**: Passing the identical `Float32Array` as `positions={initialPositions}` to `<Points>` caused Three.js to use it directly for its WebGL geometry buffer. The `useFrame` physics loop was subsequently mutating this render array, which unintentionally permanently corrupted the supposedly "immutable" source array frame by frame. Next.js Fast Refresh exacerbated this by preserving the corrupted array state in memory via React's `useMemo` cache.
 - **Resolution**: Decoupled the data architecture into two separate arrays: `originalPositions` (the immutable source of truth) and `renderPositions` (a mutable clone). The `useFrame` physics loop now derives all displacement calculations strictly from `originalPositions` and applies them to the internal geometry buffer, mathematically guaranteeing instantaneous restoration with zero ghost trails.
 
+### W. Template Validation & Strict AI Formatting
+- **Decision**: Implemented a custom `HighlightedTextarea` to strictly validate `[Recruiter Name]` and `[Company]` tags in generated templates, rendering malformed tags in red.
+- **AI Constraints**: Bolstered API routes to strictly prohibit commas before "and" or "but" (Oxford commas) in generated text, automatically stripping them out even if present in the user's bio, to ensure ultra-concise, human-like punchiness.
+
+### X. Settings `onBlur` Auto-Save Architecture
+- **Decision**: Removed manual save buttons in favor of an aggressive, app-wide `onBlur` background save mechanism across Profile, Biography, Custom Links, and Default Template configurations.
+- **Rationale**: Form interactions in modern web apps should feel instantaneous and fluid without explicit submit actions, reducing risk of data loss on refresh.
+
+### Y. Manually Added Leads Context Fallback
+- **Symptom**: Manually added leads lacked the `rawContext` block used for PDF-scraped leads, resulting in the "Eye" icon (View Context) randomly disappearing from their table rows and breaking UI symmetry.
+- **Resolution**: Unconditionally rendered the "Eye" button. If the lead is manual (lacking `rawContext`), the viewer triggers a generic fallback modal explaining that "This lead was added manually. No original job description or context was provided."
+
 ---
 
 ## 4. Current Status: What's Done
@@ -208,7 +220,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
    - **Dashboard**: Central metrics (derived from Zustand store), profile configs, and a unified uploader dropzone (accepts PDF, image, paste, and manual entry tabs).
    - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, Advanced Filters modal (Date Range, Target Roles, Send Attempts), clickable table header sorting, compact single-line rows with `group-hover` tooltips, and split-screen GSAP-animated email editor.
    - **Analytics Dashboard**: Tracks Campaign KPIs, engagement metrics (open/reply rates), sending velocity, and recipient role distributions with auto-scrolling charts and a 2-page PDF export system.
-   - **Settings Hub**: 3-step wizard (Profile → Biography → Links), masked environment variables panel, SMTP diagnostics, and dynamic profile links manager.
+   - **Settings Hub**: 4-step wizard (Profile → Biography → Links → Template), masked environment variables panel, SMTP diagnostics, and dynamic profile links manager.
    - **Documentation**: Structured sidebar navigation with thematic section icons, in-page TOC, and detailed setup guides.
 5. **Global Background Context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
 6. **Zustand Global Cache**: Profile and contacts data cached in `appStore.ts` — zero redundant DB fetches on client-side navigation.

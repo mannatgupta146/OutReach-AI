@@ -81,7 +81,7 @@ ${contact.rawContext || 'No specific context provided.'}
 YOUR TASKS:
 1. Review the Lead Name, Company, and Target Job Role. If any of these are missing ('Not provided'), attempt to extract them from the Context Block.
    - CRITICAL REQUIREMENT FOR MULTIPLE RECIPIENTS: If there are multiple distinct emails present in "Target Email(s)" (more than 1 email address), do NOT use specific recruiter names in the greeting. Instead, address them generically as "Hiring Team" or "Hiring Manager".
-   - CRITICAL COMPANY RULE: If the Company is 'Not provided' and cannot be found in the Context Block, DO NOT guess the company name from generic email domains (e.g., do not say 'at Gmail', 'at Yahoo', or 'at Hotmail'). If the true company is unknown, omit the company name entirely from the email (e.g., say "I am writing to express my interest in the [Target Role] position" instead of "at [Company]").
+   - CRITICAL COMPANY RULE: If the Company is 'Not provided' and cannot be found in the Context Block, DO NOT guess the company name from generic email domains (e.g., do not say 'at Gmail', 'at Yahoo', or 'at Hotmail'). If the true company is unknown, you must use the exact phrase "your company" instead of a company name (e.g. say "I am eager to join your company...").
 2. If names are missing for a single recipient, also use "Hiring Team" or "Hiring Manager".
 3. Write a very short, punchy cold outreach email (50-80 words max) with these strict rules:
 
@@ -89,7 +89,7 @@ WRITING RULES (follow exactly):
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
 - DO NOT use em dashes (—) anywhere in the email. Use a period or rewrite the sentence instead.
-- DO NOT use a comma before "and" or "but" in any sentence.
+- DO NOT use commas before "and" or "but" in any sentence (no Oxford commas). If the candidate's bio uses them, strip them out.
 - DO NOT end the email with a question. End with a confident, forward-looking statement instead.
 - Write in first-person, natural, human voice. Not robotic or formal.
 - The "Target Job Role" represents the position the candidate is applying for. You MUST pitch the candidate specifically for this role (e.g. "I am writing to express my interest in the [Target Role] position at [Company]").
@@ -125,11 +125,74 @@ Return ONLY valid JSON in this exact format:
       required: ["name", "company", "role", "subject", "body"]
     };
 
-    try {
-      aiResult = await generateStructuredData(prompt, true, emailSchema, primaryAI);
-    } catch (aiError) {
-      console.error('AI generation failed, falling back to template.', aiError);
-      aiFailed = true;
+    const hasJobDescription = contact.rawContext && contact.rawContext.trim().length > 10;
+
+    if (!hasJobDescription && profile?.defaultTemplate) {
+      const tplName = contact.name || 'Hiring Team';
+      const tplRole = contact.role || profile.targetRole || 'Software Engineer';
+      const tplCompany = contact.company || 'your company';
+      
+      let body = profile.defaultTemplate
+        .replace(/\[Recruiter Name\]/gi, tplName)
+        .replace(/\[Company\]/gi, tplCompany)
+        .replace(/\[Target Role\]/gi, tplRole)
+        .replace(/\[Job Title\]/gi, tplRole)
+        .replace(/\[Company Name\]/gi, tplCompany)
+        .replace(/\[Your Name\]/gi, candidateName)
+        .replace(/\[Name\]/gi, candidateName);
+        
+      const signatureLinks = candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n');
+      
+      if (body.includes('[Links]')) {
+        body = body.replace(/\[Links\]/gi, signatureLinks);
+      } else {
+        const signature = `Best regards,\n${candidateName}\n${signatureLinks}`;
+        if (!body.includes(candidateName)) {
+          body += `\n\n${signature}`;
+        }
+      }
+
+      let finalSubject = profile.defaultSubject || `Application for ${tplRole} position${tplCompany ? ` at ${tplCompany}` : ''} - ${candidateName}`;
+      
+      // Parse placeholders in the subject if any (including bold markdown)
+      finalSubject = finalSubject
+        .replace(/\*\*\[Recruiter Name\]\*\*/gi, tplName)
+        .replace(/\*\*\[Company\]\*\*/gi, tplCompany)
+        .replace(/\*\*\[Target Role\]\*\*/gi, tplRole)
+        .replace(/\*\*\[Job Title\]\*\*/gi, tplRole)
+        .replace(/\*\*\[Company Name\]\*\*/gi, tplCompany)
+        .replace(/\[Recruiter Name\]/gi, tplName)
+        .replace(/\[Company\]/gi, tplCompany)
+        .replace(/\[Target Role\]/gi, tplRole)
+        .replace(/\[Job Title\]/gi, tplRole)
+        .replace(/\[Company Name\]/gi, tplCompany)
+        .replace(/\[Your Name\]/gi, candidateName)
+        .replace(/\[Name\]/gi, candidateName);
+
+      // Clean up any bold markdown from the body
+      body = body.replace(/\*\*(.*?)\*\*/g, '$1');
+
+      // Legacy fallback: parse out Subject: if it was embedded inside defaultTemplate
+      const subjectMatch = body.match(/^Subject:\s*(.*)/im);
+      if (subjectMatch) {
+         finalSubject = subjectMatch[1].trim();
+         body = body.replace(subjectMatch[0], '').trim();
+      }
+
+      aiResult = {
+        name: tplName,
+        company: tplCompany,
+        role: tplRole,
+        subject: finalSubject,
+        body: body
+      };
+    } else {
+      try {
+        aiResult = await generateStructuredData(prompt, true, emailSchema, primaryAI);
+      } catch (aiError) {
+        console.error('AI generation failed, falling back to template.', aiError);
+        aiFailed = true;
+      }
     }
 
     if (!aiResult) {

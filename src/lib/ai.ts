@@ -1,4 +1,8 @@
-export async function generateText(prompt: string, fallbackToGemini = true): Promise<string> {
+export async function generateText(
+  prompt: string,
+  fallbackToGemini = true,
+  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
+): Promise<string> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.6-flash').trim();
 
@@ -13,101 +17,81 @@ export async function generateText(prompt: string, fallbackToGemini = true): Pro
 
   let lastError: Error | null = null;
 
-  if (openrouterKey && openrouterKey !== 'your_openrouter_api_key_here') {
-    try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openrouterKey}`,
-          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-          'X-Title': 'JobReach AI'
-        },
-        body: JSON.stringify({
-          model: openrouterModel,
-          messages: [{ role: 'user', content: prompt }],
-          max_tokens: 2048
-        }),
-        signal: AbortSignal.timeout(10000)
-      });
+  const runOpenRouter = async () => {
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${openrouterKey}`,
+        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+        'X-Title': 'JobReach AI'
+      },
+      body: JSON.stringify({
+        model: openrouterModel,
+        messages: [{ role: 'user', content: prompt }],
+        max_tokens: 2048
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error(`OpenRouter Error: ${await response.text()}`);
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || '';
+  };
 
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`OpenRouter API Error: ${response.status} ${errText}`);
-      }
+  const runMistral = async () => {
+    const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${mistralKey}` },
+      body: JSON.stringify({ model: mistralModel, messages: [{ role: 'user', content: prompt }] }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error(`Mistral Error: ${await response.text()}`);
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || '';
+  };
 
-      const data = await response.json();
-      return data.choices?.[0]?.message?.content || '';
-    } catch (e: any) {
-      console.error('OpenRouter text generation failed:', e.message);
-      lastError = e;
-      if (!fallbackToGemini || (!geminiKey || geminiKey === 'your_gemini_api_key_here')) {
-        throw e;
-      }
+  const runGroq = async () => {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+      body: JSON.stringify({ model: groqModel, messages: [{ role: 'user', content: prompt }] }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error(`Groq Error: ${await response.text()}`);
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || '';
+  };
+
+  const runGemini = async () => {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { maxOutputTokens: 1024 }
+      }),
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error(`Gemini Error: ${await response.text()}`);
+    const data = await response.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  };
+
+  const attemptOrder = primaryAI === 'openrouter'
+    ? [{ run: runOpenRouter, key: openrouterKey }, { run: runGroq, key: groqKey }, { run: runGemini, key: geminiKey }, { run: runMistral, key: mistralKey }]
+    : primaryAI === 'groq'
+      ? [{ run: runGroq, key: groqKey }, { run: runOpenRouter, key: openrouterKey }, { run: runGemini, key: geminiKey }, { run: runMistral, key: mistralKey }]
+      : primaryAI === 'mistral'
+        ? [{ run: runMistral, key: mistralKey }, { run: runOpenRouter, key: openrouterKey }, { run: runGemini, key: geminiKey }, { run: runGroq, key: groqKey }]
+        : [{ run: runGemini, key: geminiKey }, { run: runOpenRouter, key: openrouterKey }, { run: runMistral, key: mistralKey }, { run: runGroq, key: groqKey }];
+
+  for (const attempt of attemptOrder) {
+    if (attempt.key && !attempt.key.includes('your_')) {
+      try { return await attempt.run(); } catch (e: any) { lastError = e; if (!fallbackToGemini) throw e; }
     }
   }
 
-  if (mistralKey && mistralKey !== 'your_mistral_api_key_here') {
-    try {
-      const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${mistralKey}`
-        },
-        body: JSON.stringify({
-          model: mistralModel,
-          messages: [{ role: 'user', content: prompt }]
-        }),
-        signal: AbortSignal.timeout(10000)
-      });
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Mistral API Error: ${response.status} ${errText}`);
-      }
-
-      const data = await response.json();
-      return data.choices?.[0]?.message?.content || '';
-    } catch (e: any) {
-      console.error('Mistral text generation failed:', e.message);
-      lastError = e;
-      if (!fallbackToGemini || (!geminiKey || geminiKey === 'your_gemini_api_key_here')) {
-        throw e;
-      }
-    }
-  }
-
-  if (geminiKey && geminiKey !== 'your_gemini_api_key_here') {
-    try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: {
-            maxOutputTokens: 1024
-          }
-        }),
-        signal: AbortSignal.timeout(10000)
-      });
-
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`Gemini API Error: ${response.status} ${errText}`);
-      }
-
-      const data = await response.json();
-      return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    } catch (e: any) {
-      console.error('Gemini text generation failed:', e.message);
-      throw e;
-    }
-  }
-
-  throw lastError || new Error('No valid AI API keys configured (MISTRAL_API_KEY or GEMINI_API_KEY)');
+  throw lastError || new Error('No valid AI API keys configured');
 }
 
 function cleanAndParseJSON(content: string): any {
