@@ -101,7 +101,7 @@ export default function Preloader() {
 
   if (!isLoading) return null
 
-  const jobreachLetters = "JobReach".split("")
+  const outreachLetters = "OutReach".split("")
   const aiLetters = "AI".split("")
 
   return (
@@ -337,7 +337,7 @@ export default function Preloader() {
       >
         <h1 className="flex gap-2 text-7xl md:text-9xl font-black tracking-tighter drop-shadow-sm">
           <div className="flex">
-            {jobreachLetters.map((l, i) => (
+            {outreachLetters.map((l, i) => (
               <span
                 key={i}
                 className={`crash-letter inline-block text-foreground ${i === 0 ? "knocked-letter" : ""}`}

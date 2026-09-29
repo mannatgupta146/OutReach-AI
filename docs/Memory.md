@@ -209,6 +209,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Symptom**: Manually added leads lacked the `rawContext` block used for PDF-scraped leads, resulting in the "Eye" icon (View Context) randomly disappearing from their table rows and breaking UI symmetry.
 - **Resolution**: Unconditionally rendered the "Eye" button. If the lead is manual (lacking `rawContext`), the viewer triggers a generic fallback modal explaining that "This lead was added manually. No original job description or context was provided."
 
+### Z. Global Branding Migration (OutReach AI)
+- **Decision**: Completed a full sweep of the codebase to update the project name from "JobReach" to "OutReach AI".
+- **Implementation**: Updated the animated GSAP `<Preloader />` character array (`outreachLetters`), all `README.md` references, and database connection strings to reflect the finalized OutReach AI branding.
+
 ---
 
 ## 4. Current Status: What's Done
