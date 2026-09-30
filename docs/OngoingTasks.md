@@ -12,6 +12,11 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 5. Analytics PDF Export Date Presets & Custom Inputs
+- **Status**: [x] COMPLETED
+- **Component**: `src/app/(app)/analytics/page.tsx`
+- **Implementation**: Upgraded the preset selection UI (`handlePdfPreset`) inside the `showPdfModal` to a premium iOS-style segmented control container. Users can seamlessly toggle between "Today", "1 Week", "1 Month", and "All Time" (which automatically calculates the absolute oldest contact date in the DB). The manual calendar inputs ("From Date" and "To Date") are always visible below; if a user manually alters these inputs, the active segmented control state gracefully clears, switching the modal implicitly to custom-range mode.
+
 ### 4. Theme & UI Color Logic Refinement & Tailwind v4 Refactor
 - **Status**: [x] COMPLETED
 - **Component**: `src/components/SidebarNav.tsx`, `src/app/(app)/dashboard/page.tsx`, `src/app/page.tsx`, `src/app/globals.css`

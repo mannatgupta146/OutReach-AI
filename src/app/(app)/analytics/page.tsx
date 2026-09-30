@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { useAppStore } from '@/store/appStore';
+import { PdfExportModal } from '@/components/analytics/PdfExportModal';
 
 export default function AnalyticsDashboard() {
   const { contacts, contactsLoaded, loadContacts, profile, profileLoaded, loadProfile } = useAppStore();
@@ -43,6 +44,40 @@ export default function AnalyticsDashboard() {
   const [showPdfModal, setShowPdfModal] = useState(false);
   const [pdfStartDate, setPdfStartDate] = useState('');
   const [pdfEndDate, setPdfEndDate] = useState('');
+  const [pdfDateMode, setPdfDateMode] = useState<'1day' | '1week' | '1month' | 'all' | 'custom'>('all');
+
+  const handlePdfPreset = (mode: '1day' | '1week' | '1month' | 'all' | 'custom') => {
+    setPdfDateMode(mode);
+    if (mode === 'custom') return; // Don't alter existing dates when entering custom mode
+    
+    let days: number | null = null;
+    if (mode === '1day') days = 0;
+    else if (mode === '1week') days = 6;
+    else if (mode === '1month') days = 29;
+
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    const endStr = today.toISOString().split('T')[0];
+
+    if (days === null) {
+      const sentContactsList = contacts.filter(c => c.status === 'sent' && c.updatedAt);
+      const oldestDate = sentContactsList.length > 0
+        ? new Date(Math.min(...sentContactsList.map(c => new Date(c.updatedAt).getTime())))
+        : new Date();
+      oldestDate.setMinutes(oldestDate.getMinutes() - oldestDate.getTimezoneOffset());
+      setPdfStartDate(oldestDate.toISOString().split('T')[0]);
+      setPdfEndDate(endStr);
+      return;
+    }
+    
+    if (days > 0) {
+      today.setDate(today.getDate() - days);
+    }
+    const startStr = today.toISOString().split('T')[0];
+    
+    setPdfStartDate(startStr);
+    setPdfEndDate(endStr);
+  };
 
   useEffect(() => {
     if (selectedRoleKey && roleContactsRef.current) {
@@ -1151,59 +1186,18 @@ export default function AnalyticsDashboard() {
       )}
 
       {/* Date Range Modal for PDF Export */}
-      {showPdfModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-scale-in">
-            <div className="p-6 border-b border-stone-100 flex items-center justify-between">
-              <h2 className="text-xl font-extrabold text-stone-900">Export PDF Report</h2>
-              <button onClick={() => setShowPdfModal(false)} className="text-stone-400 hover:text-stone-700 transition-colors">
-                <XCircle className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              <p className="text-sm text-stone-500 leading-relaxed">Select a date range to filter the data included in the PDF report. Leave blank for all time.</p>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-stone-700 uppercase tracking-wider">From Date</label>
-                  <input
-                    type="date"
-                    value={pdfStartDate}
-                    onChange={(e) => setPdfStartDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-stone-700 uppercase tracking-wider">To Date</label>
-                  <input
-                    type="date"
-                    value={pdfEndDate}
-                    onChange={(e) => setPdfEndDate(e.target.value)}
-                    className="w-full px-3 py-2 bg-stone-50 border border-stone-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="p-6 bg-stone-50 border-t border-stone-100 flex justify-end gap-3">
-              <button
-                onClick={() => setShowPdfModal(false)}
-                className="px-4 py-2 rounded-xl text-sm font-bold text-stone-600 hover:bg-stone-200 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  downloadPDF();
-                  setShowPdfModal(false);
-                }}
-                className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-primary/90 transition-colors flex items-center gap-2"
-              >
-                <Download className="w-4 h-4" />
-                Generate PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PdfExportModal
+        isOpen={showPdfModal}
+        onClose={() => setShowPdfModal(false)}
+        pdfStartDate={pdfStartDate}
+        pdfEndDate={pdfEndDate}
+        pdfDateMode={pdfDateMode}
+        setPdfStartDate={setPdfStartDate}
+        setPdfEndDate={setPdfEndDate}
+        setPdfDateMode={setPdfDateMode}
+        handlePdfPreset={handlePdfPreset}
+        onExport={downloadPDF}
+      />
 
     </div>
   );
