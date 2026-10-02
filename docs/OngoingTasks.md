@@ -12,10 +12,20 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 7. Component Extraction Architecture Rule
+- **Status**: [x] COMPLETED
+- **Component**: `.agents/rules/components.md`
+- **Implementation**: Authored a strict AI behavior rule requiring all future agent modifications to extract modals, overlays, and large sub-sections into distinct component files rather than bloating monolithic page routes. Applied this immediately by refactoring the PDF Export modal out of `analytics/page.tsx` and into `src/components/analytics/PdfExportModal.tsx`.
+
+### 6. Strict AI Role Extraction Prompt
+- **Status**: [x] COMPLETED
+- **Component**: `src/app/api/parse-text/route.ts`, `src/app/api/extract-emails/route.ts`
+- **Implementation**: Refined the system instructions sent to the AI model during job description parsing. The AI is now strictly instructed to extract the "EXACT primary job title" instead of hallucinating target roles based on the candidate's bio or sub-skills like "Front-End Development". This fixes an issue where broad roles like "Software Engineer" were incorrectly overwritten by the parser.
+
 ### 5. Analytics PDF Export Date Presets & Custom Inputs
 - **Status**: [x] COMPLETED
 - **Component**: `src/app/(app)/analytics/page.tsx`
-- **Implementation**: Upgraded the preset selection UI (`handlePdfPreset`) inside the `showPdfModal` to a premium iOS-style segmented control container. Users can seamlessly toggle between "Today", "1 Week", "1 Month", and "All Time" (which automatically calculates the absolute oldest contact date in the DB). The manual calendar inputs ("From Date" and "To Date") are always visible below; if a user manually alters these inputs, the active segmented control state gracefully clears, switching the modal implicitly to custom-range mode.
+- **Implementation**: Upgraded the preset selection UI (`handlePdfPreset`) inside the `showPdfModal` to a premium iOS-style segmented control container. Users can seamlessly toggle between "Today", "1 Week", "1 Month", and "All Time" (which automatically calculates the absolute oldest contact date in the DB). The manual calendar inputs ("From Date" and "To Date") are always visible below and now feature robust empty-state & date-order validation; if a user manually alters these inputs, the active segmented control state gracefully clears, switching the modal implicitly to custom-range mode.
 
 ### 4. Theme & UI Color Logic Refinement & Tailwind v4 Refactor
 - **Status**: [x] COMPLETED
