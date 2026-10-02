@@ -188,7 +188,7 @@ export default function Dashboard() {
       });
 
       const data = await res.json();
-      
+
       if (!res.ok) {
         setManualMessage({ text: data.error || 'Failed to parse text', type: 'error' });
         setManualLoading(false);
@@ -230,7 +230,7 @@ export default function Dashboard() {
       setIsProcessingBatch(true);
       const CHUNK_SIZE = 25; // Process 25 emails per AI call
       let totalCreated = 0;
-      
+
       setBatchProgress({ current: 0, total: batchData.length });
 
       for (let i = 0; i < batchData.length; i += CHUNK_SIZE) {
@@ -341,9 +341,9 @@ export default function Dashboard() {
       }
 
       setIsProcessingBatch(true);
-      const CHUNK_SIZE = 25; 
+      const CHUNK_SIZE = 25;
       let totalCreated = 0;
-      
+
       setBatchProgress({ current: 0, total: batchData.length });
 
       for (let i = 0; i < batchData.length; i += CHUNK_SIZE) {
@@ -537,8 +537,8 @@ export default function Dashboard() {
 
           {/* Render Mode A: File Leads Uploader (PDF or Image) */}
           {entryMode === 'upload' && (
-            <form onSubmit={handleFileLeadsUpload} className="space-y-4 flex-1 flex flex-col justify-between">
-              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-8 text-center flex flex-col items-center justify-center bg-black/20 relative group">
+            <form onSubmit={handleFileLeadsUpload} className="h-92.5 flex flex-col justify-between space-y-4">
+              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-6 text-center flex-1 flex flex-col items-center justify-center bg-black/20 relative group min-h-50">
                 {!leadsFile && (
                   <input
                     type="file"
@@ -548,7 +548,7 @@ export default function Dashboard() {
                     disabled={parsingLeads}
                   />
                 )}
-                <Upload className="w-10 h-10 text-muted group-hover:text-primary transition-colors mb-3" />
+                <Upload className="w-9 h-9 text-muted group-hover:text-primary transition-colors mb-2" />
                 {leadsFile ? (
                   <div className="relative z-10 flex flex-col items-center">
                     <p className="text-sm font-medium text-white">{leadsFile.name}</p>
@@ -576,27 +576,27 @@ export default function Dashboard() {
               </div>
 
               {uploadMessage.text && (
-                <div className={`p-4 rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 
+                <div className={`p-3 rounded-xl text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 
                   ${uploadMessage.type === 'success'
                     ? 'bg-success/10 text-success border border-success/20'
                     : uploadMessage.type === 'warning'
                       ? 'bg-amber-50 text-amber-600 border border-amber-200'
                       : 'bg-error/10 text-error border border-error/20'}`}>
-                  <div className="flex items-start gap-3 flex-1">
+                  <div className="flex items-start gap-2.5 flex-1">
                     {uploadMessage.type === 'success' ? (
-                      <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                     ) : uploadMessage.type === 'warning' ? (
-                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     ) : (
-                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     )}
                     <span className="block leading-relaxed whitespace-normal">{uploadMessage.text}</span>
                   </div>
                   {uploadMessage.type === 'success' && (
-                    <div className="shrink-0 pl-8 sm:pl-0 pt-1 sm:pt-0">
+                    <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
                       <Link
                         href="/contacts?status=extracted"
-                        className="inline-flex items-center px-4 py-2 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                        className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
                       >
                         Review Leads ↗
                       </Link>
@@ -605,68 +605,40 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {isProcessingBatch ? (
-                <div className="w-full p-5 border border-card-border bg-[#fdfaf6] rounded-xl space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 text-primary animate-spin" />
-                      <span className="text-xs font-bold text-primary uppercase tracking-widest">
-                        Processing {batchProgress.current} / {batchProgress.total} Leads
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleStopBatch}
-                      className="text-[10px] font-bold text-error hover:text-white uppercase tracking-widest flex items-center gap-1 transition-all duration-200 px-3 py-1.5 bg-error/10 hover:bg-error rounded-md hover:scale-105 active:scale-95 shadow-sm"
-                    >
-                      <X className="w-3 h-3" /> Stop
-                    </button>
-                  </div>
-                  
-                  <div className="w-full bg-stone-200/50 rounded-full h-2 overflow-hidden relative">
-                    <div 
-                      className="bg-primary h-full transition-all duration-300 relative" 
-                      style={{ width: `${Math.max(5, (batchProgress.current / batchProgress.total) * 100)}%` }}
-                    >
-                      <div className="absolute inset-0 bg-white/20 animate-pulse-subtle"></div>
-                    </div>
-                  </div>
-                  
-                  <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
-                    <AlertCircle className="w-3.5 h-3.5 text-amber-500" /> Keep this tab open to ensure all leads are processed.
-                  </p>
-                </div>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={parsingLeads || !leadsFile}
-                  className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
-                    ${parsingLeads || !leadsFile
-                      ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
-                      : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
-                    }`}
-                >
-                  {parsingLeads ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                      Preparing Batch...
-                    </>
-                  ) : (
-                    <>
-                      <ScanText className="w-4 h-4" />
-                      Extract Recruiter Contacts
-                    </>
-                  )}
-                </button>
-              )}
+              <button
+                type="submit"
+                disabled={parsingLeads || !leadsFile || isProcessingBatch}
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border
+                  ${parsingLeads || !leadsFile || isProcessingBatch
+                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                  }`}
+              >
+                {parsingLeads ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Preparing Batch...
+                  </>
+                ) : isProcessingBatch ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <ScanText className="w-4 h-4" />
+                    Extract Recruiter Contacts
+                  </>
+                )}
+              </button>
             </form>
           )}
 
           {/* Render Mode B: Paste Job Text / Mode C: Manual Form */}
           {(entryMode === 'paste' || entryMode === 'manual') && (
-            <form onSubmit={handleManualSubmit} className="space-y-4 flex-1 flex flex-col justify-between">
+            <form onSubmit={handleManualSubmit} className="h-92.5 flex flex-col justify-between space-y-4">
               {entryMode === 'paste' ? (
-                <div className="space-y-2">
+                <div className="space-y-2 flex-1 flex flex-col">
                   <label className="block text-xs font-semibold text-muted uppercase tracking-wider">
                     Paste Job Opening / WhatsApp Recruiter Message
                   </label>
@@ -680,8 +652,7 @@ export default function Dashboard() {
                       setDetectedEmails(Array.from(new Set(found.map(em => em.toLowerCase()))));
                     }}
                     placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."
-                    rows={8}
-                    className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none font-mono leading-relaxed"
+                    className="w-full flex-1 min-h-35 glass-input px-4 py-3 rounded-xl text-xs resize-none font-mono leading-relaxed"
                     required
                   />
                   {detectedEmails.length > 1 && (
@@ -699,18 +670,18 @@ export default function Dashboard() {
                     </div>
                   )}
                   {detectedEmails.length > 0 && (
-                    <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl">
-                      <p className="text-xs font-semibold text-stone-700 mb-1.5">📧 Detected emails:</p>
+                    <div className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl">
+                      <p className="text-xs font-semibold text-stone-700 mb-1">📧 Detected emails:</p>
                       <div className="flex flex-wrap gap-1.5">
                         {detectedEmails.map(e => (
-                          <span key={e} className="px-2 py-1 bg-white border border-stone-200 rounded-full text-xs font-mono text-stone-800">{e}</span>
+                          <span key={e} className="px-2 py-0.5 bg-white border border-stone-200 rounded-full text-xs font-mono text-stone-800">{e}</span>
                         ))}
                       </div>
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-2.5 overflow-y-auto pr-1">
                   <div>
                     <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
                       Recruiter Email <span className="text-red-500">*</span>
@@ -720,76 +691,81 @@ export default function Dashboard() {
                       value={manualEmail}
                       onChange={(e) => setManualEmail(e.target.value.trim())}
                       placeholder="recruiter@company.com"
-                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
+                      className="w-full glass-input px-3.5 py-2 rounded-xl text-xs"
                       required
                     />
+                  </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-                      <div>
-                        <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Name (Optional)</label>
-                        <input
-                          type="text"
-                          value={manualName}
-                          onChange={(e) => setManualName(e.target.value)}
-                          placeholder="John Doe"
-                          className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Company (Optional)</label>
-                        <input
-                          type="text"
-                          value={manualCompany}
-                          onChange={(e) => setManualCompany(e.target.value)}
-                          placeholder="Google, Acme Corp"
-                          className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
-                        />
-                      </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Name (Optional)</label>
+                      <input
+                        type="text"
+                        value={manualName}
+                        onChange={(e) => setManualName(e.target.value)}
+                        placeholder="Recruiter Name"
+                        className="w-full glass-input px-3.5 py-2 rounded-xl text-xs"
+                      />
                     </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">Company (Optional)</label>
+                      <input
+                        type="text"
+                        value={manualCompany}
+                        onChange={(e) => setManualCompany(e.target.value)}
+                        placeholder="Company Name"
+                        className="w-full glass-input px-3.5 py-2 rounded-xl text-xs"
+                      />
+                    </div>
+                  </div>
 
-                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                      Target / Recipient Title (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={manualRole}
-                      onChange={(e) => setManualRole(e.target.value)}
-                      placeholder="e.g. Hiring Manager, CTO, HR"
-                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm mb-3"
-                    />
-
-                    <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
-                      Context / Notes for AI (Optional)
-                    </label>
-                    <textarea
-                      value={manualJobDesc}
-                      onChange={(e) => setManualJobDesc(e.target.value)}
-                      placeholder="Skills, role, location... AI uses this to personalize outreach."
-                      rows={5}
-                      className="w-full glass-input px-4 py-3 rounded-xl text-sm resize-none leading-relaxed"
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                        Target Title (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={manualRole}
+                        onChange={(e) => setManualRole(e.target.value)}
+                        placeholder="Hiring Manager, Tech Lead"
+                        className="w-full glass-input px-3.5 py-2 rounded-xl text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-1">
+                        Context / Notes (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={manualJobDesc}
+                        onChange={(e) => setManualJobDesc(e.target.value)}
+                        placeholder="Role details, skills, location..."
+                        className="w-full glass-input px-3.5 py-2 rounded-xl text-xs"
+                      />
+                    </div>
                   </div>
                 </div>
               )}
 
               {manualMessage.text && (
-                <div className={`p-4 rounded-xl text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 
+                <div className={`p-3 rounded-xl text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 
                   ${manualMessage.type === 'success'
                     ? 'bg-success/10 text-success border border-success/20'
                     : 'bg-error/10 text-error border border-error/20'}`}>
-                  <div className="flex items-start gap-3 flex-1">
+                  <div className="flex items-start gap-2.5 flex-1">
                     {manualMessage.type === 'success' ? (
-                      <CheckCircle2 className="w-5 h-5 shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                     ) : (
-                      <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     )}
                     <span className="block leading-relaxed whitespace-normal">{manualMessage.text}</span>
                   </div>
                   {manualMessage.type === 'success' && (
-                    <div className="shrink-0 pl-8 sm:pl-0 pt-1 sm:pt-0">
+                    <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
                       <Link
                         href="/contacts?status=extracted"
-                        className="inline-flex items-center px-4 py-2 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
+                        className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
                       >
                         Review Leads ↗
                       </Link>
@@ -798,58 +774,27 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {isProcessingBatch ? (
-                <div className="w-full p-5 border border-card-border bg-[#fdfaf6] rounded-xl space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 text-primary animate-spin" />
-                      <span className="text-xs font-bold text-primary uppercase tracking-widest">
-                        Processing {batchProgress.current} / {batchProgress.total} Leads
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleStopBatch}
-                      className="text-[10px] font-bold text-error hover:text-white uppercase tracking-widest flex items-center gap-1 transition-all duration-200 px-3 py-1.5 bg-error/10 hover:bg-error rounded-md hover:scale-105 active:scale-95 shadow-sm"
-                    >
-                      <X className="w-3 h-3" /> Stop
-                    </button>
-                  </div>
-                  
-                  <div className="w-full bg-stone-200/50 rounded-full h-2 overflow-hidden relative">
-                    <div 
-                      className="bg-primary h-full transition-all duration-300 relative" 
-                      style={{ width: `${Math.max(5, (batchProgress.current / batchProgress.total) * 100)}%` }}
-                    >
-                      <div className="absolute inset-0 bg-white/20 animate-pulse-subtle"></div>
-                    </div>
-                  </div>
-                  
-                  <p className="text-[11px] text-stone-500 font-medium flex items-center gap-1.5">
-                    <AlertCircle className="w-3.5 h-3.5 text-amber-500" /> Keep this tab open to ensure all leads are processed.
-                  </p>
-                </div>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())}
-                  className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim())
-                    ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
-                    : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
-                    }`}
-                >
-                  {manualLoading ? (
-                    <><Loader2 className="w-4 h-4 animate-spin" /> Preparing Batch...</>
-                  ) : (
-                    <><Mail className="w-4 h-4" /> {entryMode === 'paste' ? 'Extract & Save Contacts' : 'Add Recruiter'}</>
-                  )}
-                </button>
-              )}
+              <button
+                type="submit"
+                disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim()) || isProcessingBatch}
+                className={`w-full py-3 rounded-xl font-medium transition-all duration-200 text-sm flex items-center justify-center gap-2 border ${manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim()) || isProcessingBatch
+                  ? 'bg-[#f5f2e5] border-card-border text-stone-400 cursor-not-allowed'
+                  : 'bg-primary border-primary text-white cursor-pointer hover:scale-[1.01]'
+                  }`}
+              >
+                {manualLoading ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Preparing Batch...</>
+                ) : isProcessingBatch ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+                ) : (
+                  <><Mail className="w-4 h-4" /> {entryMode === 'paste' ? 'Extract & Save Contacts' : 'Add Recruiter'}</>
+                )}
+              </button>
             </form>
           )}
         </div>
 
-        {/* Column Right: Active Profile Summary */}
+      {/* Column Right: Active Profile Summary */}
         <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between min-h-145">
           <div className="space-y-6">
             <div className="flex items-center gap-3">
@@ -879,7 +824,7 @@ export default function Dashboard() {
               </div>
               <div className="space-y-1">
                 <span className="text-xs text-muted font-medium uppercase tracking-wider block">Biography Preview</span>
-                <p className="text-xs text-stone-600 leading-relaxed bg-[#f5f2e5] p-3 rounded-xl border border-card-border italic max-h-40 overflow-y-auto">
+                <p className="text-xs text-stone-600 leading-relaxed bg-[#f5f2e5] p-4 rounded-xl border border-card-border italic min-h-40 max-h-55 overflow-y-auto">
                   &ldquo;{profile.bio || 'Please configure your candidate hooks to personalize your cold outreach pitches.'}&rdquo;
                 </p>
               </div>
@@ -896,6 +841,42 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
+
+      {/* Global Processing Banner */}
+      {isProcessingBatch && (
+        <div className="glass-panel border border-primary/20 bg-primary/5 rounded-2xl p-6 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div 
+            className="absolute top-0 left-0 h-full bg-primary/10 transition-all duration-300" 
+            style={{ width: `${Math.max(2, (batchProgress.current / batchProgress.total) * 100)}%` }} 
+          >
+            <div className="absolute inset-0 bg-white/20 animate-pulse-subtle"></div>
+          </div>
+          
+          <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center gap-4 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 shadow-sm border border-primary/15">
+              <Loader2 className="w-5 h-5 text-primary animate-spin" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-primary uppercase tracking-widest">
+                Processing {batchProgress.current} / {batchProgress.total} Leads
+              </h3>
+              <p className="text-xs text-stone-600 mt-1 flex items-center gap-1.5 font-medium">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-600" /> Keep this tab open until processing finishes.
+              </p>
+            </div>
+          </div>
+          
+          <div className="relative z-10">
+            <button
+              type="button"
+              onClick={handleStopBatch}
+              className="px-4 py-2 bg-error/10 text-error hover:bg-error hover:text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
+            >
+              <X className="w-3.5 h-3.5" /> Stop Processing
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Quick Action Navigation panel */}
       <div className="glass-panel rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">

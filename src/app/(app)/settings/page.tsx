@@ -108,25 +108,25 @@ export default function SettingsPage() {
       const res = await fetch('/api/generate-default-template', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          bio: profile.bio, 
-          targetRole: profile.targetRole, 
+        body: JSON.stringify({
+          bio: profile.bio,
+          targetRole: profile.targetRole,
           primaryAI,
           name: profile.name,
-          links: links 
+          links: links
         })
       });
       const data = await res.json();
       if (res.ok && data.template) {
         const newSubject = data.subject || profile.defaultSubject;
         const newTemplate = data.template;
-        
-        setProfile(prev => ({ 
-          ...prev, 
+
+        setProfile(prev => ({
+          ...prev,
           defaultSubject: newSubject,
-          defaultTemplate: newTemplate 
+          defaultTemplate: newTemplate
         }));
-        
+
         // Auto-save
         try {
           const formData = new FormData();
@@ -137,7 +137,7 @@ export default function SettingsPage() {
           formData.append('defaultSubject', newSubject);
           formData.append('defaultTemplate', newTemplate);
           formData.append('links', JSON.stringify(links.map(({ label, url }) => ({ label, url }))));
-          
+
           const saveRes = await fetch('/api/settings', { method: 'POST', body: formData });
           if (saveRes.ok) {
             const saveData = await saveRes.json();
@@ -174,7 +174,7 @@ export default function SettingsPage() {
       formData.append('defaultTemplate', profile.defaultTemplate || '');
       formData.append('links', JSON.stringify(links.map(({ label, url }) => ({ label, url }))));
       if (resumeFile) formData.append('file', resumeFile);
-      
+
       const res = await fetch('/api/settings', { method: 'POST', body: formData });
       if (res.ok) {
         const data = await res.json();

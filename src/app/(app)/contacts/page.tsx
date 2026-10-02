@@ -905,29 +905,30 @@ function ContactsWorkspaceContent() {
         <div ref={leftPanelRef} className="flex flex-col min-h-0 w-full">
 
           {/* Table Actions Toolbar */}
-          <div className="glass-panel rounded-2xl px-6 py-4 flex flex-row items-center justify-between gap-4 shrink-0 mb-4">
+          <div className="glass-panel rounded-2xl px-4 py-3 flex flex-row items-center justify-between gap-3 shrink-0 mb-4">
             {/* Left: Search input and Filter */}
-            <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div className="flex items-center gap-2.5 flex-1 min-w-0">
               <div className={`relative flex-1 ${selectedContact ? 'max-w-35 sm:max-w-45 md:max-w-60' : 'md:w-96'} shrink-0`}>
-                <Search className="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Search leads..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full glass-input pl-11 pr-4 py-2.5 rounded-xl text-sm"
+                  className="w-full glass-input pl-10 pr-3 py-2 rounded-xl text-xs"
                 />
               </div>
 
               <button
                 onClick={() => setIsAdvancedFiltersOpen(true)}
-                className={`px-3 py-2.5 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer
+                title="Advanced Filters"
+                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0
                   ${(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all')
                     ? 'bg-primary text-white hover:bg-primary/95 border border-primary'
                     : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'}`}
               >
                 <Filter className="w-3.5 h-3.5" />
-                <span className={`hidden ${selectedContact ? '' : 'sm:inline'}`}>Advanced Filters</span>
+                <span className={`hidden ${selectedContact ? 'xl:inline' : 'sm:inline'}`}>Filters</span>
                 {(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all') && (
                   <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
                 )}
@@ -935,16 +936,16 @@ function ContactsWorkspaceContent() {
             </div>
 
             {/* Right: Actions */}
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
 
               {contacts.length > 0 && (
                 <button
                   onClick={handleClearAll}
                   title="Clear All Contacts"
-                  className="px-3 py-2 rounded-lg border border-error/30 text-error hover:bg-error/5 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
+                  className="px-3 py-2 rounded-xl border border-error/30 text-error hover:bg-error/5 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  <span className={`hidden ${selectedContact ? '' : 'sm:inline'}`}>Clear All</span>
+                  <span className={`hidden ${selectedContact ? 'xl:inline' : 'sm:inline'}`}>Clear All</span>
                 </button>
               )}
               <button
@@ -954,10 +955,10 @@ function ContactsWorkspaceContent() {
                   setShowAddModal(true);
                 }}
                 title="Add Contact"
-                className="px-3 py-2 rounded-lg bg-primary hover:bg-primary/95 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs"
+                className="px-3 py-2 rounded-xl bg-primary hover:bg-primary/95 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span className={`hidden ${selectedContact ? '' : 'sm:inline'}`}>Add Contact</span>
+                <span className={`hidden ${selectedContact ? 'xl:inline' : 'sm:inline'}`}>Add Contact</span>
               </button>
             </div>
           </div>
