@@ -21,6 +21,7 @@ import {
   X
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
+import SmartRoleRecommendation from '@/components/SmartRoleRecommendation';
 import Link from 'next/link';
 import { useAppStore } from '@/store/appStore';
 
@@ -474,6 +475,9 @@ export default function Dashboard() {
           <p className="text-xs text-muted mt-2">SMTP delivery errors</p>
         </div>
       </div>
+
+      {/* Smart Role Recommendation Banner */}
+      <SmartRoleRecommendation />
 
       {/* Top row: 2 columns — Recruiter Leads Input (PDF / Manual) + Active Profile Summary */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

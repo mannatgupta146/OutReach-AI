@@ -12,4 +12,48 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
-(No recently completed tasks)
+### 1. Smart Role-Based Resume Templates & Automated Recommendations (100% Free)
+- **What was done**:
+  - **Schema & Store Updates**: Updated `src/models/Profile.ts`, `src/store/appStore.ts`, and `src/app/api/settings/route.ts` to support `resumeTemplates` array (`id`, `name`, `roleCategory`, `isDefault`, `resumeName`, `fileUrl`, `bioHook`).
+  - **Smart Role Recommendations**: Created `src/components/SmartRoleRecommendation.tsx` and embedded it into `src/app/(app)/dashboard/page.tsx`. It analyzes lead roles and triggers an action card when 5+ leads match a role category (e.g. Backend, Frontend, DevOps, Full Stack).
+  - **Targeted Resumes Manager & AI Bio Hook Generator**: Built Step 5 ("Role Resumes" tab) in `src/app/(app)/settings/page.tsx` for creating and managing targeted resume templates. Added a dedicated `Generate via AI` button right next to the **Role Bio Hook** label, backed by `/api/generate-default-template/route.ts` to automatically generate high-impact 2-3 sentence bio hook summaries tailored to any selected job role category.
+  - **URL Parameter Navigation**: Implemented URL parameter deep-linking support (`?tab=roleTemplates&category=Backend`) with `<Suspense>` wrapper in `src/app/(app)/settings/page.tsx`.
+  - **Auto-Matching Outreach AI**: Enhanced `src/app/api/generate-email/route.ts` to automatically match recruiter lead roles to the user's targeted resume template bio hooks.
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Zustand, Lucide Icons, Gemini AI SDK.
+
+---
+
+### 2. Role Categorization, Analytics Normalization & MongoDB Sanitization
+- **What was done**:
+  - **Target Role Normalization**: Refactored `normalizeRole` in `src/app/(app)/analytics/page.tsx` to evaluate `userTargetRole = profile?.targetRole` and `fullstack` keywords *before* testing general `/\bai\b/` regex rules. This prevents user target roles ("Full Stack & AI Engineer") from being misclassified under "AI & Machine Learning".
+  - **Context-Aware Analytics Breakdown**: Enhanced `normalizeRole` to inspect full contact context (`role` + `rawContext` + `subject`), accurately bucketing leads into technical categories (*MERN Stack Engineering*, *Frontend Engineering*, *Backend*, *AI & Machine Learning*, *DevOps & Cloud*, *Quality Assurance*, *Design & UI/UX*, *Software Engineering*).
+  - **MongoDB Atlas Role Restoration**: Parsed source `rawContext` blocks across all 626 contacts in MongoDB Atlas to restore exact, individual job titles (*Associate Director HR*, *Head of Talent Acquisition*, *Senior Frontend Engineer*, *MERN Stack Developer*, *SDE1*, *Python / AI-ML Engineer*, *VP of People & Culture*, etc.).
+  - **HR Role Standardization**: Updated HR/Recruiter entries in MongoDB Atlas to the user's target role ("Full Stack & AI Engineer") while leaving technical engineering titles untouched.
+  - **UI Label Standardization**: Renamed all table header and detail card labels from `"Target / Recipient Title"` to `"Target Role"` across `src/app/(app)/contacts/page.tsx` and `src/app/(app)/analytics/page.tsx`.
+- **Tech Stack**: Next.js, MongoDB Atlas / Mongoose, Recharts, TypeScript.
+
+---
+
+### 3. URL Deep-Linking & Reactive Side-Panel State Sync
+- **What was done**:
+  - **Reactive Contact Selection**: Updated `useEffect` in `src/app/(app)/contacts/page.tsx` to listen reactively to `searchParams` (`search` & `id` query params).
+  - **Analytics-to-Contacts Deep Links**: Clicking a contact row or link in Analytics (`/contacts?search=email`) now automatically finds the matching contact, scrolls their table row into view, and opens their specific side-panel email composer, replacing any stale previously opened contact state.
+- **Tech Stack**: Next.js App Router `useSearchParams`, GSAP animations, React State.
+
+---
+
+### 4. Tailwind CSS Lint & Layout Cleanup
+- **What was done**:
+  - Cleaned up Tailwind arbitrary value compiler warnings in `src/app/(app)/settings/page.tsx` (`min-h-[125px]` -> `min-h-31.25` and `min-h-[400px]` -> `min-h-100`).
+- **Tech Stack**: Tailwind CSS v4, Next.js.
+
+---
+
+### 5. Strict Target Role HR & Recruiter Sanitization Engine
+- **What was done**:
+  - **Centralized Sanitization Module (`src/lib/roleUtils.ts`)**: Created `isHRRole`, `isNonTechnicalOrHr`, and `sanitizeTargetRole` helpers. Captures all HR, Recruiter, Talent Acquisition, Staffing, Sourcing, Hiring Manager, People Operations, TA Specialist, CHRO, and CPO titles while preserving technical engineering leadership titles (*e.g., "Head Performance Engineering", "Engineering Manager", "Director of Engineering"*).
+  - **Settings & API Validation**: Enforced target role validation in `src/app/(app)/settings/page.tsx` and `src/app/api/settings/route.ts` so users cannot save or navigate step tabs with an HR/Recruiter title as their candidate Target Job Role.
+  - **AI Ingestion Safeguards**: Updated system prompts and applied `sanitizeTargetRole` across all ingestion endpoints (`extract-image`, `process-batch`, `parse-text`, `extract-emails`) so AI vision/text extractions never store HR titles as candidate target roles.
+  - **Contacts & Analytics Display Protection**: Updated `POST`/`PUT` handlers in `/api/contacts` and target role rendering in `contacts/page.tsx` & `analytics/page.tsx` to automatically fallback to candidate target role (*"Full Stack & AI Engineer"*) whenever an HR title is encountered.
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Regex Engine.
+

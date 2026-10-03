@@ -31,3 +31,21 @@ This document details the implementation strategies, API requirements, and schem
   - **Column Mapping UI**: Build an interactive modal where users can drag/drop or map their CSV headers (e.g., "First Name", "Email Address") to the application's required schema (`name`, `email`, `company`, `role`).
   - **Batch API Transport**: Send the mapped, normalized JSON payload to a dedicated `/api/import-contacts` route in manageable chunks (e.g., 100 per request).
   - **Database Persistence**: Use the E11000-safe bulk insert logic (defined in Feature B) to commit these contacts, ensuring duplicates are silently skipped.
+
+---
+
+## 2. Open-Source & Freemium Monetization Architecture
+
+### D. Smart Role-Based Resume Templates & Automated Recommendations
+- **Goal**: Open-source core product for community adoption while introducing a Pro/Freemium tier for multi-resume management and smart role-based recommendations.
+- **Architecture & Implementation Strategy**:
+  - **Pattern Detection System (`lib/analytics.ts` / `appStore.ts`)**:
+    - Track lead category frequencies as contacts are added (e.g., Backend, Frontend, DevOps, ML/AI).
+    - When a user reaches a threshold (e.g., 10+ leads of a single role type like "Backend Engineer"), trigger an intelligent recommendation banner on the Dashboard / Outreach workspace.
+    - **Prompt Banner**: *"You've targeted 10 Backend Engineer roles! Attaching a dedicated Backend Resume Template boosts candidate response rates."*
+  - **Multi-Resume Template Management (`Profile.ts` / `settings/page.tsx`)**:
+    - **Database Level**: Upgrade candidate `Profile` schema to support an array of `resumeTemplates` (`{ id, title, roleCategory, isDefault, fileUrl, bioHook }`).
+    - **Selection Logic**: When generating cold emails or sending batches, automatically match the contact's `role` to the candidate's corresponding targeted resume template, falling back to default.
+  - **Freemium Tier Gating**:
+    - **Community (Open-Source / Free)**: 1 default active profile and resume attachment.
+    - **Pro / Paid Tier**: Unlimited specialized role-based resume templates, AI resume-tailoring recommendations, and multi-profile identity switching.

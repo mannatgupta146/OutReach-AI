@@ -5,6 +5,7 @@ import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
 import { generateStructuredData } from '@/lib/ai';
+import { sanitizeTargetRole } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest) {
           email: e, 
           rawContext,
           name: name?.trim() || '',
-          role: role?.trim() || '',
+          role: sanitizeTargetRole(role),
           company: company?.trim() || '',
           status: 'extracted' 
         });
@@ -172,7 +173,7 @@ export async function POST(req: NextRequest) {
 
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the primary Target Job Role the candidate is applying for from their text context.
-IMPORTANT: Extract the EXACT primary job title posted (e.g. "Software Engineer", "Backend Developer"). Do NOT extract secondary skills or focus areas (like "Front-End Development") as the job title if an explicit official title like "Software Engineer" is present at the top. Do not confuse the recruiter's job title with the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
+IMPORTANT: Extract the EXACT primary job title posted (e.g. "Software Engineer", "Backend Developer"). The Target Job Role MUST be an engineering candidate role (e.g. "Full Stack & AI Engineer", "Backend Developer"). NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank ("").
 If a name is missing, use "Hiring Team". If a company is missing, you MUST infer it from the email domain (e.g., john@acme.com -> "Acme").
 
 CANDIDATE BIO FOR ROLE MATCHING:
@@ -193,7 +194,7 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           if (target) {
             if (aiResult.name) target.name = aiResult.name;
             if (aiResult.company) target.company = aiResult.company;
-            if (aiResult.role) target.role = aiResult.role;
+            if (aiResult.role) target.role = sanitizeTargetRole(aiResult.role);
           }
         }
       }
@@ -209,7 +210,7 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           email: data.email,
           name: data.name,
           company: data.company,
-          role: data.role,
+          role: sanitizeTargetRole(data.role),
           rawContext: data.rawContext,
           status: 'extracted'
         });

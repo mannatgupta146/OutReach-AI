@@ -213,6 +213,14 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Completed a full sweep of the codebase to update the project name from "JobReach" to "OutReach AI".
 - **Implementation**: Updated the animated GSAP `<Preloader />` character array (`outreachLetters`), all `README.md` references, and database connection strings to reflect the finalized OutReach AI branding.
 
+### AA. Targeted Resume Templates, Analytics Normalization & Reactive URL Sync
+- **Decision**: Implemented role-based resume templates (`resumeTemplates`), automated recommendations banner, AI-driven bio hook summaries (`/api/generate-default-template`), context-aware role normalization engine on Analytics (`normalizeRole`), and reactive search parameter routing (`useSearchParams`) on Contacts.
+- **Rationale**: Elevates cold email reply rates by matching lead roles to targeted resumes and specialized bio hooks, while providing real-time data integrity on Analytics role breakdown charts and seamless split-screen composer navigation.
+
+### AB. Strict Target Role HR & Recruiter Sanitization Engine
+- **Decision**: Implemented `isHRRole`, `isNonTechnicalOrHr`, and `sanitizeTargetRole` helpers in `src/lib/roleUtils.ts` and integrated them across all Settings input validation handlers, API endpoints (`/api/settings`, `/api/contacts`, `/api/extract-image`, `/api/process-batch`, `/api/parse-text`, `/api/extract-emails`), and UI table rendering hooks (`contacts/page.tsx`, `analytics/page.tsx`).
+- **Rationale**: Guarantees that HR, Recruiter, Talent Acquisition, or Sourcing titles can never be set, extracted, or displayed as candidate Target Job Roles, preserving the integrity of candidate target role matching and Analytics role distribution charts.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -221,10 +229,10 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 2. **MongoDB Schemas**: Formulated cached connection singleton (`db.ts`) and schemas (`Contact.ts` and `Profile.ts`).
 3. **Outbound APIs**: Created backend routers for image parsing (`/api/extract-image`), text parsing (`/api/parse-text`), lead updates (`/api/contacts`), AI draft generation (`/api/generate-email`), Nodemailer sending (`/api/send-email`), profile settings (`/api/settings`), and SMTP diagnostics (`/api/settings/test-smtp`).
 4. **Visual Dashboard Console**: Built four highly interactive, styled cream/beige screens:
-   - **Dashboard**: Central metrics (derived from Zustand store), profile configs, and a unified uploader dropzone (accepts PDF, image, paste, and manual entry tabs).
-   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, Advanced Filters modal (Date Range, Target Roles, Send Attempts), clickable table header sorting, compact single-line rows with `group-hover` tooltips, and split-screen GSAP-animated email editor.
-   - **Analytics Dashboard**: Tracks Campaign KPIs, engagement metrics (open/reply rates), sending velocity, and recipient role distributions with auto-scrolling charts and a 2-page PDF export system.
-   - **Settings Hub**: 4-step wizard (Profile → Biography → Links → Template), masked environment variables panel, SMTP diagnostics, and dynamic profile links manager.
+   - **Dashboard**: Central metrics (derived from Zustand store), profile configs, smart role recommendation banner (`SmartRoleRecommendation.tsx`), and unified uploader dropzone.
+   - **Contacts Leads Table**: Responsive grid, manual creation modal, search keyword filters, Advanced Filters modal (Date Range, Target Roles, Send Attempts), clickable table header sorting (`Target Role`), compact single-line rows with `group-hover` tooltips, reactive URL parameter search sync (`useSearchParams`), and split-screen GSAP-animated email editor.
+   - **Analytics Dashboard**: Tracks Campaign KPIs, engagement metrics (open/reply rates), sending velocity, and context-aware role distribution engine (`normalizeRole`) with auto-scrolling charts and a 2-page PDF export system.
+   - **Settings Hub**: 5-step wizard (Profile → Biography → Links → Template → Role Resumes), AI Bio Hook generator (`/api/generate-default-template`), masked environment variables panel, SMTP diagnostics, and dynamic profile links manager.
    - **Documentation**: Structured sidebar navigation with thematic section icons, in-page TOC, and detailed setup guides.
 5. **Global Background Context**: Integrated `BulkActionProvider` to let operations run without UI screen interruption.
 6. **Zustand Global Cache**: Profile and contacts data cached in `appStore.ts` — zero redundant DB fetches on client-side navigation.
@@ -233,7 +241,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 9. **Duplicate Detection (Safety Guard)**: Implemented verification checks in the API layer to detect and skip duplicate email addresses on imports and reject duplicate manual inserts.
 10. **Live Email Preview Tab**: Integrated a segmented control switch toggle (`Edit Draft` / `Preview Email`) rendering a styled mock desktop email browser containing formatting outputs and active signature URL links.
 11. **Pause & Stop Engine**: Robust concurrency engine with execution locks (`isExecuting` ref) and stop buttons to halt background generation/sending tasks instantly.
-12. **Documentation Suite**: Added root guides (`README.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`, `NextTask`).
+12. **Documentation Suite**: Added root guides (`README.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`, `NextTask`, `OngoingTasks`).
 
 ---
 

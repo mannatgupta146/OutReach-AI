@@ -49,7 +49,7 @@ export default function AnalyticsDashboard() {
   const handlePdfPreset = (mode: '1day' | '1week' | '1month' | 'all' | 'custom') => {
     setPdfDateMode(mode);
     if (mode === 'custom') return; // Don't alter existing dates when entering custom mode
-    
+
     let days: number | null = null;
     if (mode === '1day') days = 0;
     else if (mode === '1week') days = 6;
@@ -69,12 +69,12 @@ export default function AnalyticsDashboard() {
       setPdfEndDate(endStr);
       return;
     }
-    
+
     if (days > 0) {
       today.setDate(today.getDate() - days);
     }
     const startStr = today.toISOString().split('T')[0];
-    
+
     setPdfStartDate(startStr);
     setPdfEndDate(endStr);
   };
@@ -242,12 +242,16 @@ export default function AnalyticsDashboard() {
 
   // Normalize roles helper
   const normalizeRole = (rawRole: string | undefined) => {
-    if (!rawRole) return profile?.targetRole || 'Target Role (Not Set)';
+    const userTargetRole = profile?.targetRole || 'Full Stack & AI Engineer';
+    if (!rawRole) return userTargetRole;
     const r = rawRole.trim();
-    if (r.toLowerCase() === 'unknown' || r.toLowerCase() === 'not provided' || r.toLowerCase() === 'no role') return profile?.targetRole || 'Target Role (Not Set)';
+    if (r.toLowerCase() === 'unknown' || r.toLowerCase() === 'not provided' || r.toLowerCase() === 'no role') return userTargetRole;
     const lower = r.toLowerCase();
     if (isHRRole(lower)) {
-      return profile?.targetRole || 'Target Role (Not Set)';
+      return userTargetRole;
+    }
+    if (lower === userTargetRole.toLowerCase() || lower.includes('fullstack') || lower.includes('full-stack') || lower.includes('full stack')) {
+      return userTargetRole;
     }
     if (lower.includes('ui/ux') || lower.includes('design') || lower.includes('graphic')) {
       return 'Design & UI/UX';
@@ -267,9 +271,6 @@ export default function AnalyticsDashboard() {
     }
     if (lower.includes('backend') || lower.includes('back-end') || lower.includes('back end') || lower.includes('ruby') || lower.includes('rails')) {
       return 'Backend';
-    }
-    if (lower.includes('fullstack') || lower.includes('full-stack') || lower.includes('full stack')) {
-      return 'Fullstack Engineering';
     }
     if (/\bqa\b/.test(lower) || lower.includes('test') || lower.includes('quality') || /\bsdet\b/.test(lower)) {
       return 'Quality Assurance & Testing';
@@ -389,13 +390,13 @@ export default function AnalyticsDashboard() {
     const velocityRows = (() => {
       const tmp: { key: string; date: string; count: number; companies: string[] }[] = [];
       const end = new Date(refDate);
-      
+
       let startD = new Date(end);
       startD.setDate(startD.getDate() - 29); // fallback to 30 days window if no start date
       if (pdfStartDate) {
-         startD = new Date(pdfStartDate);
+        startD = new Date(pdfStartDate);
       }
-      
+
       const diffTime = Math.abs(end.getTime() - startD.getTime());
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       const daysToIterate = Math.max(0, Math.min(diffDays, 60)); // limit to 60 days
@@ -415,10 +416,10 @@ export default function AnalyticsDashboard() {
         const key = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
         const bucket = tmp.find(b => b.key === key);
         if (bucket) {
-            bucket.count += 1;
-            if (c.company && !bucket.companies.includes(c.company)) {
-                bucket.companies.push(c.company);
-            }
+          bucket.count += 1;
+          if (c.company && !bucket.companies.includes(c.company)) {
+            bucket.companies.push(c.company);
+          }
         }
       });
       // Show all days in the selected range to give an accurate timeline representation
@@ -426,10 +427,10 @@ export default function AnalyticsDashboard() {
     })();
 
     const maxCount = Math.max(...velocityRows.map(b => b.count), 1);
-    const velocityRowsHTML = velocityRows.length === 0 
+    const velocityRowsHTML = velocityRows.length === 0
       ? '<tr><td colspan="2" style="padding:14px;text-align:center;color:#a8a29e;font-size:12px;">No emails sent in this period.</td></tr>'
       : velocityRows.map(b => {
-          return `
+        return `
           <tr class="tbl-row">
             <td style="width:100px;padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#57534e;vertical-align:top;">${b.date}</td>
             <td style="padding:14px;border-bottom:1px solid #EAE6DB;vertical-align:top;">
@@ -907,9 +908,9 @@ export default function AnalyticsDashboard() {
                           </div>
                         </div>
 
-                        {/* 2. Target / Recipient Title */}
+                        {/* 2. Target Role */}
                         <div className="flex flex-col sm:col-span-4">
-                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Target / Recipient Title</span>
+                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Target Role</span>
                           <div className="relative flex items-center pt-1 gap-1.5">
                             {isHRRole(contact.role) && (
                               <div className="shrink-0 flex items-center justify-center relative group/icon" title="Hiring Manager / Recruiter">
@@ -1141,9 +1142,9 @@ export default function AnalyticsDashboard() {
                           </div>
                         </div>
 
-                        {/* 2. Target / Recipient Title */}
+                        {/* 2. Target Role */}
                         <div className="flex flex-col sm:col-span-4">
-                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Target / Recipient Title</span>
+                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Target Role</span>
                           <div className="relative flex items-center pt-1 gap-1.5">
                             {isHRRole(contact.role) && (
                               <div className="shrink-0 flex items-center justify-center relative group/icon" title="Hiring Manager / Recruiter">

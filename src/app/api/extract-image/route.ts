@@ -4,6 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { extractFromImage } from '@/lib/ai';
+import { sanitizeTargetRole } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
     // Call AI vision model
     let parsed: any = {};
     try {
-      const prompt = `Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, target job role the candidate is applying for, and any surrounding job description details). IMPORTANT: If the image mentions MULTIPLE emails for the SAME job posting (e.g. "send to hr@company.com and cc person@company.com"), COMBINE them into a single comma-separated string in the email field instead of returning them as separate leads. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. If the image mentions MULTIPLE Target Job Roles, review the candidate's bio provided below and select the single Target Job Role that BEST MATCHES the candidate's experience. If the image only mentions the recruiter's title and no specific target role, leave the target role blank. Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string (comma-separated if multiple for same job)", "company": "string (optional)", "name": "string (optional)", "role": "string (Target Job Role, or empty string)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.\n\nCANDIDATE BIO FOR ROLE MATCHING:\n${candidateBio}`;
+      const prompt = `Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, target job role the candidate is applying for, and any surrounding job description details). IMPORTANT: If the image mentions MULTIPLE emails for the SAME job posting (e.g. "send to hr@company.com and cc person@company.com"), COMBINE them into a single comma-separated string in the email field instead of returning them as separate leads. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering candidate role (e.g. "Full Stack & AI Engineer", "Backend Developer"). NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the image only mentions the recruiter's title and no specific target role, leave the target role blank (""). Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string (comma-separated if multiple for same job)", "company": "string (optional)", "name": "string (optional)", "role": "string (Target Job Role, or empty string)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.\n\nCANDIDATE BIO FOR ROLE MATCHING:\n${candidateBio}`;
       parsed = await extractFromImage(base64Image, mimeType, prompt, true, primaryAI);
     } catch (e: any) {
       console.error('Vision extraction failed', e);
@@ -65,7 +66,7 @@ export async function POST(req: NextRequest) {
       const rawContext = typeof lead.rawContext === 'object' ? JSON.stringify(lead.rawContext) : String(lead.rawContext || '');
       const name = lead.name || '';
       const company = lead.company || '';
-      const role = lead.role || '';
+      const role = sanitizeTargetRole(lead.role);
 
       let contact = await Contact.findOne({ email });
 

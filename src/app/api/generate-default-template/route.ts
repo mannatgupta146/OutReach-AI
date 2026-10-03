@@ -3,7 +3,30 @@ import { generateText } from '@/lib/ai';
 
 export async function POST(req: NextRequest) {
   try {
-    const { bio, targetRole, primaryAI = 'gemini', name = '', links = [] } = await req.json();
+    const { type, bio, targetRole, roleCategory, primaryAI = 'gemini', name = '', links = [] } = await req.json();
+
+    // Handle Targeted Role Bio Hook generation
+    if (type === 'bioHook') {
+      const category = roleCategory || targetRole || 'Software Engineer';
+      const systemPrompt = `You are an expert tech resume writer and recruiter copywriter.
+Candidate Name: ${name || 'Candidate'}
+Candidate General Bio: ${bio || 'Experienced software engineer'}
+Targeted Job Role Category: ${category}
+
+Write a concise, high-impact 2-3 sentence bio hook summary tailored specifically for a recruiter hiring for a ${category} role.
+Highlight key relevant skills, technical capabilities, and value proposition for a ${category} position based on the candidate's background.
+
+Rules:
+1. Keep it strictly 2 to 3 sentences maximum.
+2. Do NOT use markdown code blocks, quotes, or conversational intros. Output ONLY the summary text.
+3. Keep tone professional, confident, and direct.`;
+
+      const bioHook = await generateText(systemPrompt, true, primaryAI);
+      if (!bioHook) {
+        return NextResponse.json({ error: 'Failed to generate bio hook' }, { status: 500 });
+      }
+      return NextResponse.json({ bioHook: bioHook.trim() });
+    }
 
     if (!bio || !targetRole) {
       return NextResponse.json({ error: 'Biography and Target Role are required' }, { status: 400 });

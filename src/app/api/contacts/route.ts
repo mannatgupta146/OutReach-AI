@@ -3,6 +3,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
+import { sanitizeTargetRole } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
       email,
       name,
       company,
-      role,
+      role: sanitizeTargetRole(role),
       status: 'extracted',
     });
 
@@ -90,7 +91,7 @@ export async function PUT(req: NextRequest) {
     if (name !== undefined) contact.name = name;
     if (email !== undefined) contact.email = email;
     if (company !== undefined) contact.company = company;
-    if (role !== undefined) contact.role = role;
+    if (role !== undefined) contact.role = sanitizeTargetRole(role);
     if (status !== undefined) contact.status = status;
     if (subject !== undefined) contact.subject = subject;
     if (emailBody !== undefined) contact.body = emailBody;

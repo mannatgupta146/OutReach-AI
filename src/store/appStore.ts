@@ -3,6 +3,15 @@ import { persist } from 'zustand/middleware';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+export interface ResumeTemplate {
+  id: string;
+  name: string;
+  roleCategory: string;
+  resumeName: string;
+  hasResume?: boolean;
+  bioHook?: string;
+}
+
 export interface Profile {
   name: string;
   email: string;
@@ -10,6 +19,7 @@ export interface Profile {
   targetRole?: string;
   resumeName: string;
   hasResume: boolean;
+  resumeTemplates?: ResumeTemplate[];
   defaultSubject?: string;
   defaultTemplate?: string;
   links?: { label: string; url: string; preset?: boolean }[];
@@ -98,6 +108,7 @@ export const useAppStore = create<AppState>()(
                 targetRole: data.targetRole || '',
                 resumeName: data.resumeName || '',
                 hasResume: data.hasResume || false,
+                resumeTemplates: data.resumeTemplates || [],
                 defaultSubject: data.defaultSubject || '',
                 defaultTemplate: data.defaultTemplate || '',
                 links: (data.links || []).map((l: any) => ({

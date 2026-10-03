@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
-import { isHRRole } from '@/lib/roleUtils';
+import { isHRRole, sanitizeTargetRole } from '@/lib/roleUtils';
 import { useSearchParams } from 'next/navigation';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
 import {
@@ -269,39 +269,62 @@ function ContactsWorkspaceContent() {
 
 
 
-  // Restore selected contact on mount once contacts are loaded
-  // Priority: 1) Most recent contact matching the current filter, 2) saved localStorage contact, 3) nothing
+  // Restore/select contact once contacts are loaded
+  // Priority: 1) URL search parameter match, 2) saved localStorage contact, 3) first contact in filter
   useEffect(() => {
-    if (contactsLoaded && storeContacts.length > 0 && !selectedContact) {
-      const savedId = localStorage.getItem('jobreach_contacts_selected');
-      const currentFilter = localStorage.getItem('jobreach_contacts_status') || 'all';
+    if (contactsLoaded && storeContacts.length > 0) {
+      const searchParam = searchParams?.get('search')?.trim().toLowerCase();
+      const idParam = searchParams?.get('id');
 
-      // Build the same filtered set as the table uses (status only, to avoid dependency on all filter state)
-      const filterCandidates = (storeContacts as Contact[]).filter(c => {
-        if (currentFilter === 'all') return true;
-        return c.status === currentFilter;
-      });
+      if (searchParam || idParam) {
+        const match = (storeContacts as Contact[]).find(c =>
+          (idParam && c._id === idParam) ||
+          (searchParam && (
+            c.email.toLowerCase().includes(searchParam) ||
+            (c.name && c.name.toLowerCase().includes(searchParam)) ||
+            (c.company && c.company.toLowerCase().includes(searchParam))
+          ))
+        );
+        if (match && selectedContact?._id !== match._id) {
+          handleSelectContact(match);
+          setTimeout(() => {
+            const row = document.getElementById(`contact-row-${match._id}`);
+            if (row) {
+              row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 200);
+          return;
+        }
+      }
 
-      // Sort by createdAt desc to find the most recent in the current filter
-      const sortedCandidates = [...filterCandidates].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
+      if (!selectedContact) {
+        const savedId = localStorage.getItem('jobreach_contacts_selected');
+        const currentFilter = localStorage.getItem('jobreach_contacts_status') || 'all';
 
-      // If the saved contact exists AND is in the current filter, restore it
-      const savedInFilter = savedId ? sortedCandidates.find(c => c._id === savedId) : null;
-      const toOpen: Contact | undefined = savedInFilter || sortedCandidates[0];
+        const filterCandidates = (storeContacts as Contact[]).filter(c => {
+          if (currentFilter === 'all') return true;
+          return c.status === currentFilter;
+        });
 
-      if (toOpen) {
-        handleSelectContact(toOpen);
-        setTimeout(() => {
-          const row = document.getElementById(`contact-row-${toOpen._id}`);
-          if (row) {
-            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        }, 300);
+        const sortedCandidates = [...filterCandidates].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+
+        const savedInFilter = savedId ? sortedCandidates.find(c => c._id === savedId) : null;
+        const toOpen: Contact | undefined = savedInFilter || sortedCandidates[0];
+
+        if (toOpen) {
+          handleSelectContact(toOpen);
+          setTimeout(() => {
+            const row = document.getElementById(`contact-row-${toOpen._id}`);
+            if (row) {
+              row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+          }, 200);
+        }
       }
     }
-  }, [contactsLoaded, storeContacts]);
+  }, [contactsLoaded, storeContacts, searchParams]);
 
   // Add contact manually
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -905,10 +928,10 @@ function ContactsWorkspaceContent() {
         <div ref={leftPanelRef} className="flex flex-col min-h-0 w-full">
 
           {/* Table Actions Toolbar */}
-          <div className="glass-panel rounded-2xl px-4 py-3 flex flex-row items-center justify-between gap-3 shrink-0 mb-4">
+          <div className="glass-panel rounded-2xl px-4 py-3 flex flex-row items-center justify-between gap-2.5 shrink-0 mb-4">
             {/* Left: Search input and Filter */}
-            <div className="flex items-center gap-2.5 flex-1 min-w-0">
-              <div className={`relative flex-1 ${selectedContact ? 'max-w-35 sm:max-w-45 md:max-w-60' : 'md:w-96'} shrink-0`}>
+            <div className="flex items-center gap-2 flex-1 min-w-0">
+              <div className="relative flex-1 min-w-0">
                 <Search className="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -927,8 +950,8 @@ function ContactsWorkspaceContent() {
                     ? 'bg-primary text-white hover:bg-primary/95 border border-primary'
                     : 'bg-white border border-stone-200 text-stone-700 hover:bg-stone-50'}`}
               >
-                <Filter className="w-3.5 h-3.5" />
-                <span className={`hidden ${selectedContact ? 'xl:inline' : 'sm:inline'}`}>Filters</span>
+                <Filter className="w-4 h-4" />
+                <span className={selectedContact ? 'hidden 2xl:inline' : 'hidden md:inline'}>Filters</span>
                 {(filterStartDate || filterEndDate || filterRoles.length > 0 || filterSendAttempts !== 'all') && (
                   <span className="w-2 h-2 rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]" />
                 )}
@@ -936,7 +959,7 @@ function ContactsWorkspaceContent() {
             </div>
 
             {/* Right: Actions */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
 
               {contacts.length > 0 && (
                 <button
@@ -944,8 +967,8 @@ function ContactsWorkspaceContent() {
                   title="Clear All Contacts"
                   className="px-3 py-2 rounded-xl border border-error/30 text-error hover:bg-error/5 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 shrink-0"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span className={`hidden ${selectedContact ? 'xl:inline' : 'sm:inline'}`}>Clear All</span>
+                  <Trash2 className="w-4 h-4" />
+                  <span className={selectedContact ? 'hidden 2xl:inline' : 'hidden md:inline'}>Clear All</span>
                 </button>
               )}
               <button
@@ -957,8 +980,8 @@ function ContactsWorkspaceContent() {
                 title="Add Contact"
                 className="px-3 py-2 rounded-xl bg-primary hover:bg-primary/95 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs shrink-0"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span className={`hidden ${selectedContact ? 'xl:inline' : 'sm:inline'}`}>Add Contact</span>
+                <Plus className="w-4 h-4" />
+                <span className={selectedContact ? 'hidden 2xl:inline' : 'hidden md:inline'}>Add Contact</span>
               </button>
             </div>
           </div>
@@ -1028,7 +1051,7 @@ function ContactsWorkspaceContent() {
                         >
                           Recruiter {sortField === 'recruiter' ? (sortDir === 'asc' ? '↑' : '↓') : <span className="opacity-30">↕</span>}
                         </th>
-                        <th className="p-3 whitespace-nowrap">Target / Recipient Title</th>
+                        <th className="p-3 whitespace-nowrap">Target Role</th>
                         <th className="p-3 whitespace-nowrap">Email</th>
                         <th
                           className="p-3 cursor-pointer hover:text-white transition-colors select-none whitespace-nowrap"
@@ -1080,10 +1103,10 @@ function ContactsWorkspaceContent() {
                                   <Briefcase className="w-3.5 h-3.5 text-amber-500" />
                                 </div>
                               )}
-                              <span className="block truncate max-w-full">{contact.role || '-'}</span>
-                              {contact.role && (
+                              <span className="block truncate max-w-full">{sanitizeTargetRole(contact.role) || storeProfile?.targetRole || 'Full Stack & AI Engineer'}</span>
+                              {(sanitizeTargetRole(contact.role) || storeProfile?.targetRole) && (
                                 <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
-                                  <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">{contact.role}</span>
+                                  <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">{sanitizeTargetRole(contact.role) || storeProfile?.targetRole || 'Full Stack & AI Engineer'}</span>
                                 </div>
                               )}
                             </div>
@@ -1121,13 +1144,13 @@ function ContactsWorkspaceContent() {
 
                           {/* Actions */}
                           <td className="py-4 px-3 text-right pr-4 space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                onClick={() => setViewingContext(contact.rawContext || "This lead was added manually. No original job description or context was provided.")}
-                                title="View PDF Context"
-                                className={`p-1.5 rounded border border-card-border transition-colors cursor-pointer ${contact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                              </button>
+                            <button
+                              onClick={() => setViewingContext(contact.rawContext || "This lead was added manually. No original job description or context was provided.")}
+                              title="View PDF Context"
+                              className={`p-1.5 rounded border border-card-border transition-colors cursor-pointer ${contact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               onClick={(e) => openEdit(contact, e)}
                               title="Edit Details"
@@ -1195,13 +1218,13 @@ function ContactsWorkspaceContent() {
 
                 {/* Actions Header (Close editor, Edit Lead, View Context) */}
                 <div className="flex items-center gap-1.5 shrink-0 ml-4">
-                    <button
-                      onClick={() => setViewingContext(selectedContact.rawContext || "This lead was added manually. No original job description or context was provided.")}
-                      title="View Context Source"
-                      className={`p-1.5 rounded-lg border border-card-border transition-colors cursor-pointer ${selectedContact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                    </button>
+                  <button
+                    onClick={() => setViewingContext(selectedContact.rawContext || "This lead was added manually. No original job description or context was provided.")}
+                    title="View Context Source"
+                    className={`p-1.5 rounded-lg border border-card-border transition-colors cursor-pointer ${selectedContact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     onClick={(e) => openEdit(selectedContact, e)}
                     title="Edit Contact"

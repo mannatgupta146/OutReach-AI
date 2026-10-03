@@ -22,6 +22,14 @@ export async function GET() {
       links: profile.links || [],
       resumeName: profile.resumeName,
       hasResume: !!profile.resumeBase64,
+      resumeTemplates: (profile.resumeTemplates || []).map((t: any) => ({
+        id: t.id || t._id?.toString(),
+        name: t.name,
+        roleCategory: t.roleCategory,
+        resumeName: t.resumeName,
+        hasResume: !!t.resumeBase64,
+        bioHook: t.bioHook || ''
+      })),
       defaultSubject: profile.defaultSubject || '',
       defaultTemplate: profile.defaultTemplate || '',
     });
@@ -31,6 +39,8 @@ export async function GET() {
 }
 
 // POST: Save candidate settings/profile and upload resume
+import { isHRRole } from '@/lib/roleUtils';
+
 export async function POST(req: NextRequest) {
   try {
     await connectDB();
@@ -40,9 +50,14 @@ export async function POST(req: NextRequest) {
     const email = formData.get('email') as string || '';
     const bio = formData.get('bio') as string || '';
     const targetRole = formData.get('targetRole') as string || '';
+
+    if (targetRole && isHRRole(targetRole)) {
+      return NextResponse.json({ error: 'Target Job Role must be a technical candidate role (e.g. Full Stack & AI Engineer, Backend Developer), not an HR or Recruiter title.' }, { status: 400 });
+    }
     const defaultSubject = formData.get('defaultSubject') as string || '';
     const defaultTemplate = formData.get('defaultTemplate') as string || '';
     const linksRaw = formData.get('links') as string || '[]';
+    const resumeTemplatesRaw = formData.get('resumeTemplates') as string || null;
     const file = formData.get('file') as File | null;
 
     let links: { label: string; url: string }[] = [];
@@ -63,6 +78,15 @@ export async function POST(req: NextRequest) {
     if (formData.has('defaultSubject')) profile.defaultSubject = defaultSubject;
     if (formData.has('defaultTemplate')) profile.defaultTemplate = defaultTemplate;
     profile.links = links;
+
+    if (resumeTemplatesRaw) {
+      try {
+        const templatesData = JSON.parse(resumeTemplatesRaw);
+        profile.resumeTemplates = templatesData;
+      } catch (err) {
+        console.error('Failed to parse resumeTemplates JSON:', err);
+      }
+    }
 
     console.log('[API] Saving Profile. defaultTemplate length:', defaultTemplate.length);
 
@@ -86,6 +110,14 @@ export async function POST(req: NextRequest) {
         links: profile.links,
         resumeName: profile.resumeName,
         hasResume: !!profile.resumeBase64,
+        resumeTemplates: (profile.resumeTemplates || []).map((t: any) => ({
+          id: t.id || t._id?.toString(),
+          name: t.name,
+          roleCategory: t.roleCategory,
+          resumeName: t.resumeName,
+          hasResume: !!t.resumeBase64,
+          bioHook: t.bioHook || ''
+        })),
         defaultSubject: profile.defaultSubject || '',
         defaultTemplate: profile.defaultTemplate || '',
       }

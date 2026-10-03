@@ -26,6 +26,21 @@ export async function POST(req: NextRequest) {
     const candidateBio = profile?.bio || 'A professional looking for new career opportunities.';
     const candidateLinks: { label: string; url: string }[] = profile?.links || [];
 
+    // Auto-match targeted resume template bioHook if role matches
+    let effectiveBio = candidateBio;
+    let matchedTpl: any = null;
+    if (profile?.resumeTemplates && profile.resumeTemplates.length > 0 && (contact.role || contact.rawContext)) {
+      const roleText = `${contact.role || ''} ${contact.rawContext || ''}`.toLowerCase();
+      matchedTpl = profile.resumeTemplates.find((t: any) => {
+        if (!t.roleCategory) return false;
+        const catKeywords = t.roleCategory.toLowerCase().split(/[\s/]+/);
+        return catKeywords.some((kw: string) => kw.length > 2 && roleText.includes(kw));
+      });
+      if (matchedTpl && matchedTpl.bioHook) {
+        effectiveBio = `[Targeted ${matchedTpl.roleCategory} Bio]: ${matchedTpl.bioHook}\n\n[General Background]: ${candidateBio}`;
+      }
+    }
+
     // Set contact status to generating
     const isRegeneration = contact.status === 'generated';
     contact.status = 'generating';
@@ -60,15 +75,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Format links cleanly for prompt & signature
+    const formattedLinks = candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n');
+    const linksSection = formattedLinks ? `\nProfile Links:\n${formattedLinks}` : '';
+    const signatureLinks = formattedLinks ? `\n${formattedLinks}` : '';
+
     const prompt = `You are an expert cold email copywriter helping job seekers send outreach emails to recruiters and hiring managers.
 
 CANDIDATE PROFILE:
 Name: ${candidateName}
 Email: ${candidateEmail}
 Bio / Experience:
-${candidateBio}${candidateLinks.length > 0 ? `
-Profile Links:
-${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n')}` : ''}
+${effectiveBio}${linksSection}
 
 RECRUITER / JOB CONTEXT:
 Target Email(s): ${contact.email}
@@ -101,8 +119,7 @@ WRITING RULES (follow exactly):
 - STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body with no modifications. Ensure it is plain text (no HTML tags like <div>, <br>, etc.):
 
   Best regards,
-  ${candidateName}
-  ${candidateLinks.filter(l => l.url).length > 0 ? `${candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\\n')}` : ''}
+  ${candidateName}${signatureLinks}
 
 Return ONLY valid JSON in this exact format:
 {
@@ -140,13 +157,11 @@ Return ONLY valid JSON in this exact format:
         .replace(/\[Company Name\]/gi, tplCompany)
         .replace(/\[Your Name\]/gi, candidateName)
         .replace(/\[Name\]/gi, candidateName);
-        
-      const signatureLinks = candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n');
-      
+
       if (body.includes('[Links]')) {
-        body = body.replace(/\[Links\]/gi, signatureLinks);
+        body = body.replace(/\[Links\]/gi, formattedLinks);
       } else {
-        const signature = `Best regards,\n${candidateName}\n${signatureLinks}`;
+        const signature = `Best regards,\n${candidateName}${signatureLinks}`;
         if (!body.includes(candidateName)) {
           body += `\n\n${signature}`;
         }
@@ -196,30 +211,21 @@ Return ONLY valid JSON in this exact format:
     }
 
     if (!aiResult) {
-      // Template Fallback Strategy
-      const tplName = contact.name || '[Hiring Manager Name]';
-      const tplRole = contact.role || '[Job Title]';
-      const tplCompany = contact.company || '[Company Name]';
-      const signatureLinks = candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n');
+      // Template Fallback Strategy using matched Targeted Role Template
+      const tplName = contact.name || 'Hiring Team';
+      const tplRole = contact.role || profile?.targetRole || 'Software Engineer';
+      const tplCompany = contact.company || 'your company';
+
+      const pitchContent = matchedTpl?.bioHook
+        ? matchedTpl.bioHook
+        : `I am writing to express my interest in the ${tplRole} position at ${tplCompany}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.`;
 
       aiResult = {
         name: contact.name || '',
         company: contact.company || '',
         role: contact.role || '',
-        subject: `Application for ${tplRole} position - ${candidateName}`,
-        body: `Hi ${tplName},
-
-I came across the ${tplRole} opportunity at ${tplCompany} and would love to be considered for the role.
-
-I have [X years] of experience in [Key Skills] and believe my background aligns well with the position.
-
-I’ve attached my resume for your reference. I’d appreciate it if you could consider my profile for any relevant openings.
-
-Thank you for your time.
-
-Best regards,
-${candidateName}
-${signatureLinks}`
+        subject: `Application for ${tplRole} Role at ${tplCompany}`,
+        body: `Hi ${tplName},\n\n${pitchContent}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`
       };
     }
 

@@ -1,5 +1,15 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
+export interface IResumeTemplate {
+  id: string;
+  name: string;
+  roleCategory: string; // e.g. "Backend", "Frontend", "Fullstack", "DevOps", "Data", "AI/ML", "Mobile"
+  resumeName: string;
+  resumeBase64?: string;
+  resumeMimeType?: string;
+  bioHook?: string;
+}
+
 export interface IProfile extends Document {
   name: string;
   email: string;
@@ -7,8 +17,9 @@ export interface IProfile extends Document {
   targetRole?: string;
   links?: { label: string; url: string }[];
   resumeName?: string;
-  resumeBase64?: string; // Stored as base64 to prevent local disk persistence issues
+  resumeBase64?: string;
   resumeMimeType?: string;
+  resumeTemplates?: IResumeTemplate[];
   defaultSubject?: string;
   defaultTemplate?: string;
   aiRegenerateCount: number;
@@ -30,6 +41,20 @@ const ProfileSchema: Schema = new Schema(
     resumeName: { type: String, required: false },
     resumeBase64: { type: String, required: false },
     resumeMimeType: { type: String, default: 'application/pdf' },
+    resumeTemplates: {
+      type: [
+        {
+          id: { type: String },
+          name: { type: String, default: '' },
+          roleCategory: { type: String, default: '' },
+          resumeName: { type: String, default: '' },
+          resumeBase64: { type: String, default: '' },
+          resumeMimeType: { type: String, default: 'application/pdf' },
+          bioHook: { type: String, default: '' },
+        }
+      ],
+      default: [],
+    },
     aiRegenerateCount: { type: Number, default: 0 },
     lastAiRegenerateAt: { type: Date, required: false },
     defaultSubject: { type: String, default: '' },
