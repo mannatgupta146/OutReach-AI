@@ -36,8 +36,16 @@ export async function POST(req: NextRequest) {
         const catKeywords = t.roleCategory.toLowerCase().split(/[\s/]+/);
         return catKeywords.some((kw: string) => kw.length > 2 && roleText.includes(kw));
       });
-      if (matchedTpl && matchedTpl.bioHook) {
-        effectiveBio = `[Targeted ${matchedTpl.roleCategory} Bio]: ${matchedTpl.bioHook}\n\n[General Background]: ${candidateBio}`;
+      if (matchedTpl) {
+        const rawContent = matchedTpl.template || matchedTpl.bioHook || '';
+        const cleanedBioContext = rawContent
+          .replace(/^Hi\s+\[Recruiter Name\],?\s*/i, '')
+          .replace(/Best regards,[\s\S]*$/i, '')
+          .replace(/\[Your Name\][\s\S]*$/i, '')
+          .trim();
+        if (cleanedBioContext) {
+          effectiveBio = `[Targeted ${matchedTpl.roleCategory} Candidate Context]: ${cleanedBioContext}\n\n[General Background]: ${candidateBio}`;
+        }
       }
     }
 
@@ -108,7 +116,7 @@ WRITING RULES (follow exactly):
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
 - DO NOT use em dashes (—) anywhere in the email. Use a period or rewrite the sentence instead.
 - DO NOT use commas before "and" or "but" in any sentence (no Oxford commas). If the candidate's bio uses them, strip them out.
-- DO NOT end the email with a question. End with a confident, forward-looking statement instead.
+- CALL TO ACTION: End the second body paragraph with the clean, direct call-to-action question: "Could we set up a 15-minute call next week?"
 - Write in first-person, natural, human voice. Not robotic or formal.
 - The "Target Job Role" represents the position the candidate is applying for. You MUST pitch the candidate specifically for this role (e.g. "I am writing to express my interest in the [Target Role] position at [Company]").
 - Mention the company name naturally.
@@ -216,25 +224,58 @@ Return ONLY valid JSON in this exact format:
       const tplRole = contact.role || profile?.targetRole || 'Software Engineer';
       const tplCompany = contact.company || 'your company';
 
-      const pitchContent = matchedTpl?.bioHook
-        ? matchedTpl.bioHook
-        : `I am writing to express my interest in the ${tplRole} position at ${tplCompany}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.`;
+      let fallbackSubject = matchedTpl?.subject
+        ? matchedTpl.subject.replace(/\[Recruiter Name\]/gi, tplName).replace(/\[Company\]/gi, tplCompany)
+        : `Application for ${tplRole} Role at ${tplCompany}`;
+
+      let fallbackBody = matchedTpl?.template
+        ? matchedTpl.template.replace(/\[Recruiter Name\]/gi, tplName).replace(/\[Company\]/gi, tplCompany)
+        : matchedTpl?.bioHook
+          ? `Hi ${tplName},\n\n${matchedTpl.bioHook}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`
+          : `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position at ${tplCompany}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
 
       aiResult = {
         name: contact.name || '',
         company: contact.company || '',
         role: contact.role || '',
-        subject: `Application for ${tplRole} Role at ${tplCompany}`,
-        body: `Hi ${tplName},\n\n${pitchContent}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`
+        subject: fallbackSubject,
+        body: fallbackBody
       };
     }
 
-    // Save generated details to contact
+    // Helper to sanitize em-dashes and strip any leaked prompt instruction lines
+    const cleanText = (text?: string): string => {
+      if (!text) return '';
+      let cleaned = text.replace(/[\u2014\u2013\u2011]/g, '-');
+      const lines = cleaned.split('\n');
+      const filtered = lines.filter(line => {
+        const trimmed = line.trim().toLowerCase();
+        if (!trimmed) return true;
+        if (
+          trimmed.startsWith('/-') ||
+          trimmed.startsWith('*-') ||
+          trimmed.includes('em/en dashes') ||
+          trimmed.includes('standard hyphen used') ||
+          trimmed.includes('paragraph 1') ||
+          trimmed.includes('paragraph 2') ||
+          trimmed.includes('value prop') ||
+          trimmed.includes('must tailor to') ||
+          trimmed.includes('strict dash rule') ||
+          trimmed.includes('rules:')
+        ) {
+          return false;
+        }
+        return true;
+      });
+      return filtered.join('\n').trim();
+    };
+
+    // Save generated details to contact with dash sanitization & leak cleaning
     if (aiResult.name) contact.name = aiResult.name;
     if (aiResult.company) contact.company = aiResult.company;
     if (aiResult.role) contact.role = aiResult.role;
-    if (aiResult.subject) contact.subject = aiResult.subject;
-    if (aiResult.body) contact.body = aiResult.body;
+    if (aiResult.subject) contact.subject = cleanText(aiResult.subject);
+    if (aiResult.body) contact.body = cleanText(aiResult.body);
 
     contact.status = 'generated';
     await contact.save();

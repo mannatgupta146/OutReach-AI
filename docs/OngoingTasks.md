@@ -57,3 +57,17 @@ This document is a fully independent tracker for active and recently completed i
   - **Contacts & Analytics Display Protection**: Updated `POST`/`PUT` handlers in `/api/contacts` and target role rendering in `contacts/page.tsx` & `analytics/page.tsx` to automatically fallback to candidate target role (*"Full Stack & AI Engineer"*) whenever an HR title is encountered.
 - **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Regex Engine.
 
+---
+
+### 6. Smart DB Role Classification, Intern Consolidation & AI Outreach Polish
+- **What was done**:
+  - **Auto-Detected Database Categories**: Configured Quick Select Category in `src/app/(app)/settings/page.tsx` to automatically extract, classify, and display target job categories from stored contacts in MongoDB (`detectedDbRoles`).
+  - **Intern & Trainee Consolidation**: Eliminated standalone `"Software Engineering Intern"` category pills. Intern, Trainee, Fresher, and Co-op roles are now automatically mapped into standard technical categories (`Software Engineer (SDE)` or domain-specific roles like `Frontend Developer` or `Backend Engineer`).
+  - **Slash Removal & Standard Naming**: Renamed category tags containing slashes to clean ampersand formats (`AI & Data Engineer`, `DevOps & Cloud Engineer`, `QA & Test Engineer`). Presets update dynamically across settings and `SmartRoleRecommendation.tsx`.
+  - **Category Deduplication**: Implemented case-insensitive normalized key indexing (`rolesMap`) ensuring zero duplicate category pills appear in the UI.
+  - **Preset Fallback & On-Demand Refresh**: Predefined presets are hidden when DB roles exist and only serve as an empty-state fallback. Added a compact `Refresh` button with a `RefreshCw` spinning animation to re-sync contacts from DB on demand.
+  - **AI Email Personalization Engine (`/api/generate-email/route.ts`)**: Integrated candidate biography (`profile.bio`) into Gemini AI prompts, banned em-dashes (`—`), en-dashes (`–`), and non-breaking hyphens (`‑`), prevented duplicate Calls-to-Action, and enforced `"Could we set up a 15-minute call next week?"` as the single unified CTA.
+  - **Tailwind v4 Linter Fixes**: Replaced legacy `hover:!bg-[var(--primary)]` with standard Tailwind v4 syntax (`hover:bg-primary! hover:border-primary!`).
+- **Tech Stack**: Next.js App Router, TypeScript, Zustand, Tailwind CSS v4, Gemini AI SDK.
+
+

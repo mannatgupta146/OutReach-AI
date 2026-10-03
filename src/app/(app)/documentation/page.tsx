@@ -18,7 +18,9 @@ import {
   Code,
   Copy,
   Check,
-  ChevronDown
+  ChevronDown,
+  Sparkles,
+  Target
 } from 'lucide-react';
 
 type SectionType = 'getting-started' | 'smtp-setup' | 'ai-personalization' | 'troubleshooting';
@@ -440,6 +442,36 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                   </div>
                 </div>
 
+                <div id="role-templates" className="pt-4 border-t border-card-border space-y-4 scroll-mt-20">
+                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-stone-600" /> Smart Role Resumes &amp; DB Auto-Detection
+                  </h3>
+                  <p className="text-sm text-stone-600 leading-relaxed">
+                    Under <strong className="text-stone-900 font-semibold">Settings &gt; 5. Role Resumes</strong>, you can configure targeted resume templates and AI bio hooks for distinct job categories (e.g. <em>Backend Engineer</em>, <em>Frontend Developer</em>, <em>Fullstack Engineer</em>, <em>AI &amp; Data Engineer</em>, <em>DevOps &amp; Cloud Engineer</em>, <em>QA &amp; Test Engineer</em>).
+                  </p>
+
+                  <div className="space-y-3 bg-[#f5f2e5]/40 border border-[#e6e2d3] rounded-xl p-4 text-xs font-medium text-stone-700">
+                    <div className="font-bold text-stone-900 flex items-center gap-1.5 text-sm">
+                      <Target className="w-4 h-4 text-stone-600" />
+                      Key Features &amp; Automations
+                    </div>
+                    <ul className="space-y-2 list-disc list-inside text-stone-600 leading-relaxed">
+                      <li>
+                        <strong className="text-stone-850">Automatic Database Detection:</strong> The Quick Select Category panel automatically scans target roles from your saved leads in MongoDB and displays your actual database job categories.
+                      </li>
+                      <li>
+                        <strong className="text-stone-850">Intern &amp; Trainee Consolidation:</strong> Intern, Trainee, Fresher, and Co-op titles are automatically mapped into core engineering categories (<code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Software Engineer (SDE)</code> or domain roles), eliminating fragmented standalone intern tags.
+                      </li>
+                      <li>
+                        <strong className="text-stone-850">Clean Ampersand Naming &amp; Deduplication:</strong> All category tags use clean ampersand titles (e.g. <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">AI &amp; Data Engineer</code>) and strict case-insensitive deduplication for clean UI pills.
+                      </li>
+                      <li>
+                        <strong className="text-stone-850">On-Demand Refresh:</strong> Click the compact <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Refresh</code> button to re-sync detected categories from your leads database anytime new contacts are added.
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+
                 <div id="ai-blueprint" className="pt-4 border-t border-card-border space-y-3 scroll-mt-20">
                   <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
                     <FileText className="w-5 h-5 text-stone-600" /> Output Email Structure
@@ -657,6 +689,11 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                 <li>
                   <button onClick={() => scrollToSection('ai-context')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
                     Job Posting Context
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => scrollToSection('role-templates')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
+                    Role Resumes &amp; DB Auto-Detection
                   </button>
                 </li>
                 <li>

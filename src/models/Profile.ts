@@ -4,7 +4,9 @@ export interface IResumeTemplate {
   id: string;
   name: string;
   roleCategory: string; // e.g. "Backend", "Frontend", "Fullstack", "DevOps", "Data", "AI/ML", "Mobile"
-  resumeName: string;
+  subject?: string;
+  template?: string; // Full role-specific email template body
+  resumeName?: string;
   resumeBase64?: string;
   resumeMimeType?: string;
   bioHook?: string;
@@ -47,6 +49,8 @@ const ProfileSchema: Schema = new Schema(
           id: { type: String },
           name: { type: String, default: '' },
           roleCategory: { type: String, default: '' },
+          subject: { type: String, default: '' },
+          template: { type: String, default: '' },
           resumeName: { type: String, default: '' },
           resumeBase64: { type: String, default: '' },
           resumeMimeType: { type: String, default: 'application/pdf' },

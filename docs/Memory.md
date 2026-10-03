@@ -63,6 +63,18 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   - **Dashboard Metrics**: Reassigned the "AI Drafts" metric card to Purple to visually detach it from the "Total Leads" (Orange) card, reinforcing the app's established "Purple = AI" visual language. The Total Leads card was updated to `orange-600` to match the Sidebar theme.
   - **Button Palette Strategy**: Tested gradients, greens, and oranges for action buttons, but ultimately settled on keeping primary user flows (`+ Add Contact`, `Send Batch`, `Send Email`) mapped strictly to the primary Blue brand color (`bg-primary`) to maintain a highly professional, cohesive app aesthetic without a "clown car" effect.
 
+### M. Dynamic DB Role Classification & Intern Consolidation
+- **Decision**: Implemented an automated database category extraction engine (`detectedDbRoles`) in `src/app/(app)/settings/page.tsx` that categorizes candidate contacts while consolidating all intern/trainee titles.
+- **Rationale**: Standalone "Intern" categories created fragmented templates. Mapping all Interns/Freshers into standard engineering roles (`Software Engineer (SDE)` or domain-specific categories) ensures candidates present standard professional roles in their templates.
+
+### N. AI Outreach Prompt Rules & Punctuation Sanitization
+- **Decision**: Programmatically sanitized Gemini AI email generation output (`cleanGeneratedEmailText`) to enforce single CTAs and replace em/en-dashes with standard hyphens/commas.
+- **Rationale**: LLMs frequently produce overly complex AI punctuation (`—`, `–`) and duplicate CTAs that trigger spam filters. Enforcing strict programmatic sanitization ensures human-like, deliverable email body text.
+
+### O. Tailwind CSS v4 Hover Priority Overrides
+- **Decision**: Adopted `hover:bg-primary! hover:border-primary!` syntax for active pills.
+- **Rationale**: Standard Tailwind CSS v4 prefers trailing exclamation marks (`!`) for important overrides, preventing `.bg-primary:hover` rules in global CSS from shifting active pill colors on hover.
+
 ---
 
 ## 2. Bug History & Resolutions

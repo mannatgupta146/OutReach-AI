@@ -114,6 +114,8 @@ export async function POST(req: NextRequest) {
           id: t.id || t._id?.toString(),
           name: t.name,
           roleCategory: t.roleCategory,
+          subject: t.subject || '',
+          template: t.template || '',
           resumeName: t.resumeName,
           hasResume: !!t.resumeBase64,
           bioHook: t.bioHook || ''

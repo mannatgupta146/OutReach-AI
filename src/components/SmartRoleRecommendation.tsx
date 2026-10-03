@@ -9,8 +9,8 @@ const ROLE_CATEGORIES = [
   { key: 'Backend', keywords: ['backend', 'back-end', 'node', 'python', 'java', 'golang', 'go ', 'django', 'spring', 'express', 'nest'] },
   { key: 'Frontend', keywords: ['frontend', 'front-end', 'react', 'vue', 'angular', 'next', 'ui/ux', 'web developer'] },
   { key: 'Fullstack', keywords: ['fullstack', 'full-stack', 'full stack', 'web engineer'] },
-  { key: 'DevOps / Cloud', keywords: ['devops', 'sre', 'cloud', 'aws', 'kubernetes', 'docker', 'infrastructure'] },
-  { key: 'Data / AI / ML', keywords: ['data', 'machine learning', 'ai', 'ml', 'nlp', 'data scientist', 'data engineer'] },
+  { key: 'DevOps & Cloud', keywords: ['devops', 'sre', 'cloud', 'aws', 'kubernetes', 'docker', 'infrastructure'] },
+  { key: 'AI & Data', keywords: ['data', 'machine learning', 'ai', 'ml', 'nlp', 'data scientist', 'data engineer'] },
   { key: 'Mobile', keywords: ['mobile', 'ios', 'android', 'react native', 'flutter', 'swift', 'kotlin'] },
 ];
 

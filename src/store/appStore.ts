@@ -7,7 +7,9 @@ export interface ResumeTemplate {
   id: string;
   name: string;
   roleCategory: string;
-  resumeName: string;
+  subject?: string;
+  template?: string;
+  resumeName?: string;
   hasResume?: boolean;
   bioHook?: string;
 }

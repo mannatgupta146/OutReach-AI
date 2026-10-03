@@ -1,34 +1,115 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateText } from '@/lib/ai';
 
+/**
+ * Sanitizes generated template text:
+ * 1. Converts all em-dashes (—), en-dashes (–), and non-breaking hyphens (‑) to standard '-'
+ * 2. Removes any leaked prompt instructions, bullet headers, or meta-rule lines.
+ */
+function cleanGeneratedEmailText(text: string): string {
+  if (!text) return '';
+
+  // Standardize hyphens
+  let cleaned = text.replace(/[\u2014\u2013\u2011]/g, '-');
+
+  // Strip rule leakage or instruction headers
+  const lines = cleaned.split('\n');
+  const filtered = lines.filter(line => {
+    const trimmed = line.trim().toLowerCase();
+    if (!trimmed) return true;
+
+    if (
+      trimmed.startsWith('/-') ||
+      trimmed.startsWith('*-') ||
+      trimmed.includes('em/en dashes') ||
+      trimmed.includes('standard hyphen used') ||
+      trimmed.includes('paragraph 1') ||
+      trimmed.includes('paragraph 2') ||
+      trimmed.includes('value prop') ||
+      trimmed.includes('must tailor to') ||
+      trimmed.includes('strict dash rule') ||
+      trimmed.includes('output format must be') ||
+      trimmed.includes('candidate biography / context') ||
+      trimmed.includes('rules:') ||
+      trimmed.includes('[paragraph')
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  return filtered.join('\n').trim();
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { type, bio, targetRole, roleCategory, primaryAI = 'gemini', name = '', links = [] } = await req.json();
 
-    // Handle Targeted Role Bio Hook generation
-    if (type === 'bioHook') {
+    // Handle Targeted Role Template (Subject + Email Body) generation
+    if (type === 'roleTemplate' || type === 'bioHook') {
       const category = roleCategory || targetRole || 'Software Engineer';
-      const systemPrompt = `You are an expert tech resume writer and recruiter copywriter.
-Candidate Name: ${name || 'Candidate'}
-Candidate General Bio: ${bio || 'Experienced software engineer'}
-Targeted Job Role Category: ${category}
+      const signatureLinks = (links as { label: string; url: string }[])
+        .filter(l => l.label)
+        .map(l => `${l.label}: ${l.url || `[${l.label} URL]`}`)
+        .join('\n');
+      const signatureName = name || '[Your Name]';
+      const candidateBioContext = bio && bio.trim() ? bio.trim() : 'Software Engineer with experience in modern software development.';
 
-Write a concise, high-impact 2-3 sentence bio hook summary tailored specifically for a recruiter hiring for a ${category} role.
-Highlight key relevant skills, technical capabilities, and value proposition for a ${category} position based on the candidate's background.
+      const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
+Candidate Name: ${signatureName}
+Candidate Biography Context: ${candidateBioContext}
+Targeted Role Category: ${category}
 
-Rules:
-1. Keep it strictly 2 to 3 sentences maximum.
-2. Do NOT use markdown code blocks, quotes, or conversational intros. Output ONLY the summary text.
-3. Keep tone professional, confident, and direct.`;
+Write a clean, highly targeted cold email template pitching a recruiter for a ${category} role.
 
-      const bioHook = await generateText(systemPrompt, true, primaryAI);
-      if (!bioHook) {
-        return NextResponse.json({ error: 'Failed to generate bio hook' }, { status: 500 });
+CRITICAL CONSTRAINTS:
+1. Output ONLY the raw email text. DO NOT write meta-comments, bullet points, rule summaries, prompt notes, or header titles.
+2. Use the exact placeholders [Recruiter Name] and [Company].
+3. Use ONLY standard hyphens (-). DO NOT use em dashes or en dashes anywhere.
+4. Integrate the candidate's actual biography details (degree, skills, achievements) into the background pitch for ${category}.
+5. Write exactly TWO short paragraphs. End Paragraph 2 with a single call to action question: "Could we set up a 15-minute call next week?". DO NOT repeat the call to action anywhere else.
+6. NO Oxford commas.
+
+Required Output Format:
+
+Subject: ${category} Role Opportunity - ${signatureName}
+
+Hi [Recruiter Name],
+
+[First paragraph intro using candidate bio context tailored to ${category}]
+
+[Second paragraph value prop tailored to [Company], ending with single call to action question]
+
+Best regards,
+${signatureName}
+${signatureLinks || '[Links]'}`;
+
+      let raw = '';
+      try {
+        raw = await generateText(systemPrompt, true, primaryAI);
+      } catch (genErr) {
+        console.warn('AI generation timed out or failed in generate-default-template, using fallback template.', genErr);
       }
-      return NextResponse.json({ bioHook: bioHook.trim() });
+
+      if (!raw || !raw.trim()) {
+        const fallbackSubject = `${category} Role Opportunity - ${signatureName}`;
+        const fallbackTemplate = `Hi [Recruiter Name],\n\nHope you're well. I'm reaching out to express my strong interest in ${category} engineering opportunities at [Company].\n\nWith solid technical experience and expertise tailored for ${category} roles, I am confident in bringing immediate value to your engineering team. Could we set up a 15-minute call next week?\n\nBest regards,\n${signatureName}\n${signatureLinks || '[Links]'}`;
+        return NextResponse.json({ subject: cleanGeneratedEmailText(fallbackSubject), template: cleanGeneratedEmailText(fallbackTemplate), bioHook: cleanGeneratedEmailText(fallbackTemplate) });
+      }
+
+      let subject = `${category} Role - ${signatureName}`;
+      let templateText = cleanGeneratedEmailText(raw);
+
+      const subjectMatch = templateText.match(/^Subject:\s*(.*)/im);
+      if (subjectMatch) {
+        subject = cleanGeneratedEmailText(subjectMatch[1].trim());
+        templateText = cleanGeneratedEmailText(templateText.replace(subjectMatch[0], '').trim());
+      }
+
+      return NextResponse.json({ subject, template: templateText, bioHook: templateText });
     }
 
-    if (!bio || !targetRole) {
+    if (!bio || !bio.trim()) {
       return NextResponse.json({ error: 'Biography and Target Role are required' }, { status: 400 });
     }
 
@@ -37,33 +118,32 @@ Rules:
       .map(l => `${l.label}: ${l.url || `[${l.label} URL]`}`)
       .join('\n');
     const signatureName = name || '[Your Name]';
+    const targetRoleName = targetRole || 'Software Engineer';
 
     const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
-The user is a candidate looking for a job.
-Candidate's Target Role: ${targetRole}
-Candidate's Bio: ${bio}
-Candidate's Name: ${name || 'the candidate'}
+Candidate Name: ${signatureName}
+Target Role: ${targetRoleName}
+Candidate Biography: ${bio}
 
-Your task is to write a highly effective, concise, and professional default cold email template for this candidate.
-This template will be used when the candidate is emailing a recruiter without a specific Job Description.
+Write a clean, professional default cold email template for this candidate.
 
-Rules:
-1. You MUST use the exact placeholders [Recruiter Name] and [Company] for the recipient and company. DO NOT replace them with real names or leave them blank. DO NOT use markdown asterisks around them.
-2. Keep the body text concise. DO NOT use commas before conjunctions like 'and' or 'but' (e.g. no Oxford commas, do not write ", and").
-3. Structure it in exactly TWO paragraphs:
-   - Paragraph 1: Greeting and a strong introduction based on the bio (e.g. "Hope you're well. I'm a...").
-   - Paragraph 2: Value proposition and eagerness to join [Company], immediately followed by a closing line ("I'm eager to bring... Would love to discuss...").
-4. The subject line should be compelling and include the candidate's name or [Company] (e.g., "${targetRole} – ${signatureName}").
-5. DO NOT use commas before "and" or "but" in any sentence (no Oxford commas). If the candidate's bio uses them, remove them.
-6. Output the FULL email structure EXACTLY as follows (do not include markdown blocks or pleasantries):
+CRITICAL CONSTRAINTS:
+1. Output ONLY the raw email text. DO NOT include meta-comments, rule notes, or bullet points.
+2. Use exact placeholders [Recruiter Name] and [Company].
+3. Use ONLY standard hyphens (-). DO NOT use em/en dashes.
+4. Incorporate real details from the candidate's biography.
+5. Exactly TWO paragraphs ending Paragraph 2 with: "Could we set up a 15-minute call next week?". DO NOT repeat the question.
+6. NO Oxford commas.
 
-Subject: [Write a compelling subject line here]
+Required Output Format:
+
+Subject: ${targetRoleName} Opportunity - ${signatureName}
 
 Hi [Recruiter Name],
 
-[Write paragraph 1 here]
+[Paragraph 1 based on bio context]
 
-[Write paragraph 2 here]
+[Paragraph 2 tailored to [Company], ending with single call to action question]
 
 Best regards,
 ${signatureName}
@@ -75,13 +155,13 @@ ${signatureLinks || '[Links]'}`;
       return NextResponse.json({ error: 'Failed to generate template' }, { status: 500 });
     }
 
-    let rawTemplate = template;
+    let rawTemplate = cleanGeneratedEmailText(template);
     let subject = '';
 
     const subjectMatch = rawTemplate.match(/^Subject:\s*(.*)/im);
     if (subjectMatch) {
-      subject = subjectMatch[1].trim();
-      rawTemplate = rawTemplate.replace(subjectMatch[0], '').trim();
+      subject = cleanGeneratedEmailText(subjectMatch[1].trim());
+      rawTemplate = cleanGeneratedEmailText(rawTemplate.replace(subjectMatch[0], '').trim());
     }
 
     return NextResponse.json({ subject, template: rawTemplate });
