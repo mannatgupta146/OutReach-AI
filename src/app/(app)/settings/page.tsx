@@ -236,10 +236,39 @@ function SettingsContent() {
     setActiveTab(nextTab);
   };
 
+  const normalizeCategoryKey = (cat?: string): string => {
+    if (!cat) return '';
+    const lower = cat.toLowerCase().trim();
+    if (lower.includes('fullstack') || lower.includes('full stack') || lower.includes('full-stack')) return 'fullstack engineer';
+    if (lower.includes('frontend') || lower.includes('front-end') || lower.includes('front end')) return 'frontend developer';
+    if (lower.includes('backend') || lower.includes('back-end') || lower.includes('back end')) return 'backend engineer';
+    if (lower.includes('ai') || lower.includes('data') || lower.includes('machine learning')) return 'ai & data engineer';
+    if (lower.includes('devops') || lower.includes('cloud')) return 'devops & cloud engineer';
+    if (lower.includes('qa') || lower.includes('testing')) return 'qa & test engineer';
+    if (lower.includes('mobile') || lower.includes('ios') || lower.includes('android')) return 'mobile developer';
+    if (lower.includes('sde') || lower.includes('swe') || lower.includes('software')) return 'software engineer (sde)';
+    return lower;
+  };
+
+  const handleSelectCategory = (category: string) => {
+    setNewTplCategory(category);
+    const existingTpl = resumeTemplates.find(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(category));
+    if (existingTpl) {
+      handleEditRoleTemplate(existingTpl);
+      setExpandedTplId(existingTpl.id);
+    } else {
+      setEditingTplId(null);
+      setNewTplName(`${category} Resume Template`);
+      setNewTplSubject(`${category} Role Opportunity - ${profile.name || 'Mannat Gupta'}`);
+      setNewTplTemplate('');
+      setNewTplBioHook('');
+    }
+  };
+
   const handleAddRoleTemplate = async () => {
     const finalCategory = newTplCategory.trim() || 'Backend';
     const finalName = newTplName.trim() || `${finalCategory} Email & Resume Template`;
-    const finalSubject = newTplSubject.trim() || `${finalCategory} Role Opportunity – ${profile.name || '[Your Name]'}`;
+    const finalSubject = newTplSubject.trim() || `${finalCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`;
     const finalTemplate = newTplTemplate.trim() || newTplBioHook.trim();
 
     if (isNonTechnicalOrHr(finalCategory)) {
@@ -248,8 +277,9 @@ function SettingsContent() {
     }
 
     let updatedTemplates;
-    if (editingTplId) {
-      updatedTemplates = resumeTemplates.map(t => t.id === editingTplId ? {
+    const targetId = editingTplId || resumeTemplates.find(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(finalCategory))?.id;
+    if (targetId) {
+      updatedTemplates = resumeTemplates.map(t => t.id === targetId ? {
         ...t,
         name: finalName,
         roleCategory: finalCategory,
@@ -870,7 +900,7 @@ function SettingsContent() {
                       }}
                       onBlur={() => handleSilentSave()}
                       className="w-full h-full glass-input px-4 py-3.5 rounded-xl text-sm font-sans leading-relaxed text-stone-700 resize-none font-normal custom-scrollbar"
-                      placeholder="Use placeholders like [Recruiter Name] and [Company]."
+                      placeholder={`Hi [Recruiter Name],\n\nI am writing to express my strong interest in engineering opportunities at [Company]. With expertise in building scalable cloud systems and modern web applications, I am confident in bringing immediate value to your team.\n\nCould we set up a 15-minute call next week to discuss potential roles?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}`}
                     />
                   </div>
                   <p className="text-[11px] text-stone-400 mt-2 ml-1">
@@ -983,47 +1013,47 @@ function SettingsContent() {
                     <div className="flex flex-wrap gap-2 pt-1">
                       {detectedDbRoles.length > 0 ? (
                         detectedDbRoles.map(({ role }) => {
-                          const isSelected = newTplCategory.toLowerCase() === role.toLowerCase();
+                          const isSelected = normalizeCategoryKey(newTplCategory) === normalizeCategoryKey(role);
+                          const isSaved = resumeTemplates.some(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(role));
                           return (
                             <button
                               key={`db-${role}`}
                               type="button"
-                              onClick={() => {
-                                setNewTplCategory(role);
-                                if (!newTplName || newTplName.includes('Resume Template')) {
-                                  setNewTplName(`${role} Resume Template`);
-                                }
-                              }}
-                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                              onClick={() => handleSelectCategory(role)}
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
                                 isSelected
                                   ? 'bg-primary text-white border-primary shadow-xs hover:bg-primary! hover:border-primary!'
-                                  : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
+                                  : isSaved
+                                    ? 'bg-emerald-50/90 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                    : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
                               }`}
+                              title={isSaved ? `${role} template already saved - click to edit` : `Select ${role}`}
                             >
-                              {role}
+                              {isSaved && <Check className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
+                              <span>{role}</span>
                             </button>
                           );
                         })
                       ) : (
                         ['Backend', 'Frontend', 'Fullstack', 'DevOps & Cloud', 'AI & Data', 'Mobile', 'QA & Testing'].map((preset) => {
-                          const isSelected = newTplCategory.toLowerCase() === preset.toLowerCase();
+                          const isSelected = normalizeCategoryKey(newTplCategory) === normalizeCategoryKey(preset);
+                          const isSaved = resumeTemplates.some(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(preset));
                           return (
                             <button
                               key={`preset-${preset}`}
                               type="button"
-                              onClick={() => {
-                                setNewTplCategory(preset);
-                                if (!newTplName || newTplName.includes('Resume Template')) {
-                                  setNewTplName(`${preset} Resume Template`);
-                                }
-                              }}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                              onClick={() => handleSelectCategory(preset)}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
                                 isSelected
                                   ? 'bg-primary text-white border-primary shadow-xs hover:bg-primary! hover:border-primary!'
-                                  : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
+                                  : isSaved
+                                    ? 'bg-emerald-50/90 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                    : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
                               }`}
+                              title={isSaved ? `${preset} template already saved - click to edit` : `Select ${preset}`}
                             >
-                              {preset}
+                              {isSaved && <Check className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
+                              <span>{preset}</span>
                             </button>
                           );
                         })
@@ -1064,14 +1094,14 @@ function SettingsContent() {
                         </button>
                       </div>
                     </div>
-                    <div className="w-full h-80 relative">
+                    <div className="w-full h-96 relative">
                       <HighlightedTextarea
                         value={newTplTemplate}
                         onChange={(e) => {
                           setNewTplTemplate(e.target.value);
                           setNewTplBioHook(e.target.value);
                         }}
-                        placeholder={`Hi [Recruiter Name],\n\nI'm writing to express my interest in ${newTplCategory || 'Backend'} positions at [Company]...\n\nBest regards,\n${profile.name || '[Your Name]'}`}
+                        placeholder={`Hi [Recruiter Name],\n\nI am a B.E. CSE graduate and Full Stack & AI Engineer specializing in crafting high-performance ${newTplCategory || 'Backend'} systems and modern web applications.\n\nAt [Company], I can help optimize API response times, scale cloud infrastructure, and deliver high-impact features. Could we set up a 15-minute call next week to discuss how I can contribute?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}\n${(links || []).filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n') || 'GitHub: https://github.com/mannatgupta146\nLinkedIn: https://www.linkedin.com/in/mannatgupta146/'}`}
                         className="w-full h-full glass-input px-4 py-3.5 rounded-xl text-sm font-sans leading-relaxed text-stone-800 resize-none font-normal custom-scrollbar border border-stone-300 focus-within:border-amber-500 bg-white/90"
                       />
                     </div>
@@ -1186,7 +1216,7 @@ function SettingsContent() {
                             {/* Collapsible Email Body Preview - only rendered when user clicks 'View' */}
                             {isExpanded && (tpl.template || tpl.bioHook) && (
                               <div className="pt-2 animate-fade-in">
-                                <div className="p-4 bg-stone-50/90 border border-stone-200/80 rounded-xl text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-80 overflow-y-auto custom-scrollbar font-sans shadow-inner">
+                                <div className="p-4 bg-stone-50/90 border border-stone-200/80 rounded-xl text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans shadow-inner">
                                   <span className="text-stone-500 font-bold block text-[10px] uppercase tracking-wider mb-2 pb-1 border-b border-stone-200/60">
                                     Role Email Body Template:
                                   </span>

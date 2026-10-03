@@ -70,4 +70,14 @@ This document is a fully independent tracker for active and recently completed i
   - **Tailwind v4 Linter Fixes**: Replaced legacy `hover:!bg-[var(--primary)]` with standard Tailwind v4 syntax (`hover:bg-primary! hover:border-primary!`).
 - **Tech Stack**: Next.js App Router, TypeScript, Zustand, Tailwind CSS v4, Gemini AI SDK.
 
+---
+
+### 7. AI Role Template Sanitization, Prompt Normalization & Timeout Extension
+- **What was done**:
+  - **Prompt Rule & Q&A Filtering (`cleanGeneratedEmailText`)**: Updated `cleanGeneratedEmailText` in `src/app/api/generate-default-template/route.ts` with regex filters `/\?\s*(?:degree|skills|achievements|yes|no|checked|ok|true|false)\b/i` and rule prefix guards (`plainText.startsWith('rule')`) to strip LLM meta-commentary echoes (e.g. `* *Exactly TWO paragraphs?* Yes`, `* Rule 4: Integrate...`) and attribute bullet headers (`Degree:`, `Skills:`) while preserving candidate bio lines.
+  - **Decoupled Subject Line Extraction**: Decoupled `Subject:` extraction from email body cleaning in `/api/generate-default-template/route.ts`, preventing `search(/^Subject:/im)` from prematurely slicing off `Hi [Recruiter Name],` and sentence 1 of paragraph 1.
+  - **30s Request Timeout & 2048 Output Tokens**: Extended `generateText` HTTP timeouts from **10s to 30s** (`signal: AbortSignal.timeout(30000)`) and set `maxOutputTokens: 2048` across all AI providers in `src/lib/ai.ts`, eliminating mid-sentence fetch aborts (`...with hands-on`).
+  - **Prose-Only System Prompts**: Refactored system prompts in `/api/generate-default-template/route.ts` into clean paragraph directives forbidding bullet points (`*`), markdown bold (`**`), and attribute headers, requesting flowing 2-paragraph prose starting directly with `Subject:`.
+- **Tech Stack**: Next.js App Router, TypeScript, Gemini AI SDK, Mistral AI, Groq, OpenRouter.
+
 

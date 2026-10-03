@@ -9,32 +9,54 @@ import { generateText } from '@/lib/ai';
 function cleanGeneratedEmailText(text: string): string {
   if (!text) return '';
 
-  // Standardize hyphens
+  // 1. Standardize all em-dashes (—), en-dashes (–), and non-breaking hyphens (‑) to standard '-'
   let cleaned = text.replace(/[\u2014\u2013\u2011]/g, '-');
 
-  // Strip rule leakage or instruction headers
+  // 2. Strip rule leakage, instruction headers, checklist validation lines, or meta-comments
   const lines = cleaned.split('\n');
-  const filtered = lines.filter(line => {
+  const filtered = lines.map(line => {
+    let currentLine = line;
+    // Strip standalone or leading paragraph header tags if LLM echoes them e.g. "[Paragraph 1]" or "Paragraph 1:"
+    currentLine = currentLine.replace(/^\[(?:Paragraph|First paragraph|Second paragraph|Paragraph 1|Paragraph 2)[^\]]*\]\s*/i, '');
+    currentLine = currentLine.replace(/^(?:Paragraph 1|Paragraph 2|First Paragraph|Second Paragraph):\s*/i, '');
+    return currentLine;
+  }).filter(line => {
     const trimmed = line.trim().toLowerCase();
     if (!trimmed) return true;
 
+    // Strip markdown formatting characters to inspect line content intent
+    const plainText = trimmed.replace(/[\*\_\`]/g, '').trim();
+    const strippedPrefix = plainText.replace(/^[\-\#•\d\.\s]+/, '').trim();
+
+    // Filter out rule compliance or bullet breakdown lines e.g. "* Rule 1:", "* Degree:", "* Key achievements", "Checklist:"
     if (
-      trimmed.startsWith('/-') ||
-      trimmed.startsWith('*-') ||
-      trimmed.includes('em/en dashes') ||
-      trimmed.includes('standard hyphen used') ||
-      trimmed.includes('paragraph 1') ||
-      trimmed.includes('paragraph 2') ||
-      trimmed.includes('value prop') ||
-      trimmed.includes('must tailor to') ||
-      trimmed.includes('strict dash rule') ||
-      trimmed.includes('output format must be') ||
-      trimmed.includes('candidate biography / context') ||
-      trimmed.includes('rules:') ||
-      trimmed.includes('[paragraph')
+      plainText.startsWith('checklist') ||
+      plainText.startsWith('validation') ||
+      plainText.startsWith('verification') ||
+      plainText.startsWith('rule') ||
+      plainText.startsWith('constraint') ||
+      plainText.startsWith('strict constraint') ||
+      plainText.startsWith('required output format') ||
+      strippedPrefix.startsWith('rule') ||
+      strippedPrefix.startsWith('output only') ||
+      strippedPrefix.startsWith('exact placeholders') ||
+      strippedPrefix.startsWith('standard hyphens') ||
+      strippedPrefix.startsWith('degree:') ||
+      strippedPrefix.startsWith('skills:') ||
+      strippedPrefix.startsWith('key achievements') ||
+      strippedPrefix.startsWith('achievements:') ||
+      strippedPrefix.includes('em/en dashes') ||
+      strippedPrefix.includes('oxford commas') ||
+      strippedPrefix.includes('strict dash rule')
     ) {
       return false;
     }
+
+    // Filter out Q&A / rule verification echoes (e.g. "* Rule 4: Integrate...? Degree: B.E. CSE...", "* Exactly TWO paragraphs? Yes", "? Checked")
+    if (/\?\s*(?:degree|skills|achievements|yes|no|checked|ok|true|false)\b/i.test(plainText)) {
+      return false;
+    }
+
     return true;
   });
 
@@ -56,29 +78,30 @@ export async function POST(req: NextRequest) {
       const candidateBioContext = bio && bio.trim() ? bio.trim() : 'Software Engineer with experience in modern software development.';
 
       const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
+
 Candidate Name: ${signatureName}
-Candidate Biography Context: ${candidateBioContext}
-Targeted Role Category: ${category}
+Candidate Biography: ${candidateBioContext}
+Target Role Category: ${category}
 
-Write a clean, highly targeted cold email template pitching a recruiter for a ${category} role.
+Write a clean, high-converting cold email pitching a recruiter for a ${category} role at [Company].
 
-CRITICAL CONSTRAINTS:
-1. Output ONLY the raw email text. DO NOT write meta-comments, bullet points, rule summaries, prompt notes, or header titles.
-2. Use the exact placeholders [Recruiter Name] and [Company].
-3. Use ONLY standard hyphens (-). DO NOT use em dashes or en dashes anywhere.
-4. Integrate the candidate's actual biography details (degree, skills, achievements) into the background pitch for ${category}.
-5. Write exactly TWO short paragraphs. End Paragraph 2 with a single call to action question: "Could we set up a 15-minute call next week?". DO NOT repeat the call to action anywhere else.
-6. NO Oxford commas.
+INSTRUCTIONS:
+1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
+2. Use exact placeholders [Recruiter Name] and [Company].
+3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
+4. Write exactly TWO short paragraphs. End paragraph 2 with "Could we set up a 15-minute call next week?".
+5. Use standard hyphens (-) only. Do not use Oxford commas.
+6. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
-Required Output Format:
+Example Output Format:
 
 Subject: ${category} Role Opportunity - ${signatureName}
 
 Hi [Recruiter Name],
 
-[First paragraph intro using candidate bio context tailored to ${category}]
+I am a candidate specializing in ${category} with a strong background in software engineering, modern frameworks, and building scalable web applications.
 
-[Second paragraph value prop tailored to [Company], ending with single call to action question]
+At [Company], I can help optimize backend systems, scale infrastructure, and deliver high-impact features. Could we set up a 15-minute call next week?
 
 Best regards,
 ${signatureName}
@@ -98,13 +121,20 @@ ${signatureLinks || '[Links]'}`;
       }
 
       let subject = `${category} Role - ${signatureName}`;
-      let templateText = cleanGeneratedEmailText(raw);
+      let templateText = raw.trim();
 
+      // Standardize dashes first
+      templateText = templateText.replace(/[\u2014\u2013\u2011]/g, '-');
+
+      // Extract subject line if present
       const subjectMatch = templateText.match(/^Subject:\s*(.*)/im);
       if (subjectMatch) {
-        subject = cleanGeneratedEmailText(subjectMatch[1].trim());
-        templateText = cleanGeneratedEmailText(templateText.replace(subjectMatch[0], '').trim());
+        subject = subjectMatch[1].replace(/[\*\_\`]/g, '').trim();
+        templateText = templateText.replace(subjectMatch[0], '').trim();
       }
+
+      // Clean the email body text
+      templateText = cleanGeneratedEmailText(templateText);
 
       return NextResponse.json({ subject, template: templateText, bioHook: templateText });
     }
@@ -121,29 +151,30 @@ ${signatureLinks || '[Links]'}`;
     const targetRoleName = targetRole || 'Software Engineer';
 
     const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
+
 Candidate Name: ${signatureName}
 Target Role: ${targetRoleName}
 Candidate Biography: ${bio}
 
-Write a clean, professional default cold email template for this candidate.
+Write a clean, professional default cold email template for this candidate pitching a recruiter at [Company].
 
-CRITICAL CONSTRAINTS:
-1. Output ONLY the raw email text. DO NOT include meta-comments, rule notes, or bullet points.
+INSTRUCTIONS:
+1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
-3. Use ONLY standard hyphens (-). DO NOT use em/en dashes.
-4. Incorporate real details from the candidate's biography.
-5. Exactly TWO paragraphs ending Paragraph 2 with: "Could we set up a 15-minute call next week?". DO NOT repeat the question.
-6. NO Oxford commas.
+3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
+4. Write exactly TWO short paragraphs. End paragraph 2 with "Could we set up a 15-minute call next week?".
+5. Use standard hyphens (-) only. Do not use Oxford commas.
+6. Your response MUST start directly with "Subject: ${targetRoleName} Opportunity - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
-Required Output Format:
+Example Output Format:
 
 Subject: ${targetRoleName} Opportunity - ${signatureName}
 
 Hi [Recruiter Name],
 
-[Paragraph 1 based on bio context]
+I am a candidate specializing in ${targetRoleName} with experience building scalable applications and reliable software solutions.
 
-[Paragraph 2 tailored to [Company], ending with single call to action question]
+At [Company], I can help deliver impactful features and drive engineering efficiency. Could we set up a 15-minute call next week?
 
 Best regards,
 ${signatureName}
@@ -155,14 +186,20 @@ ${signatureLinks || '[Links]'}`;
       return NextResponse.json({ error: 'Failed to generate template' }, { status: 500 });
     }
 
-    let rawTemplate = cleanGeneratedEmailText(template);
-    let subject = '';
+    let subject = `${targetRoleName} Opportunity - ${signatureName}`;
+    let rawTemplate = template.trim();
 
+    // Standardize dashes first
+    rawTemplate = rawTemplate.replace(/[\u2014\u2013\u2011]/g, '-');
+
+    // Extract subject line if present
     const subjectMatch = rawTemplate.match(/^Subject:\s*(.*)/im);
     if (subjectMatch) {
-      subject = cleanGeneratedEmailText(subjectMatch[1].trim());
-      rawTemplate = cleanGeneratedEmailText(rawTemplate.replace(subjectMatch[0], '').trim());
+      subject = subjectMatch[1].replace(/[\*\_\`]/g, '').trim();
+      rawTemplate = rawTemplate.replace(subjectMatch[0], '').trim();
     }
+
+    rawTemplate = cleanGeneratedEmailText(rawTemplate);
 
     return NextResponse.json({ subject, template: rawTemplate });
   } catch (error: any) {

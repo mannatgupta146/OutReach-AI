@@ -233,6 +233,14 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Implemented `isHRRole`, `isNonTechnicalOrHr`, and `sanitizeTargetRole` helpers in `src/lib/roleUtils.ts` and integrated them across all Settings input validation handlers, API endpoints (`/api/settings`, `/api/contacts`, `/api/extract-image`, `/api/process-batch`, `/api/parse-text`, `/api/extract-emails`), and UI table rendering hooks (`contacts/page.tsx`, `analytics/page.tsx`).
 - **Rationale**: Guarantees that HR, Recruiter, Talent Acquisition, or Sourcing titles can never be set, extracted, or displayed as candidate Target Job Roles, preserving the integrity of candidate target role matching and Analytics role distribution charts.
 
+### AC. AI Role Template Sanitization, Prompt Normalization & Timeout Extension
+- **Decision**: Enhanced `src/app/api/generate-default-template/route.ts` and `src/lib/ai.ts` to guarantee clean, non-truncated 2-paragraph email template generations.
+- **Rationale & Fixes**:
+  1. **Rule Leakage & Q&A Filtering**: LLMs (Gemini, Mistral) occasionally echoed rule compliance lines (e.g., `* *Exactly TWO paragraphs?* Yes`, `* Rule 4: Integrate...`) or bullet attribute breakdowns (`Degree:`, `Skills:`). `cleanGeneratedEmailText` was updated with regex filters `/\?\s*(?:degree|skills|achievements|yes|no|checked|ok|true|false)\b/i` and prefix guards (`plainText.startsWith('rule')`) to strip meta-commentary while keeping the candidate's actual biography lines intact.
+  2. **Decoupled Subject Line Extraction**: Subject extraction was decoupled from body cleaning, preventing `cleaned.search(/^Subject:/im)` from prematurely slicing off `Hi [Recruiter Name],` and the start of Paragraph 1.
+  3. **Timeout Extension**: Increased `generateText` HTTP timeouts from **10s to 30s** (`signal: AbortSignal.timeout(30000)`) and set `maxOutputTokens: 2048` across AI providers (`src/lib/ai.ts`), eliminating mid-sentence fetch aborts (`...with hands-on`).
+  4. **Prose Instructions**: Updated system prompts to strictly forbid bullet points (`*`), markdown bold (`**`), and attribute headers, requesting flowing 2-paragraph prose starting with `Subject:`.
+
 ---
 
 ## 4. Current Status: What's Done

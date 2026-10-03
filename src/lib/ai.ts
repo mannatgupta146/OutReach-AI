@@ -31,7 +31,7 @@ export async function generateText(
         messages: [{ role: 'user', content: prompt }],
         max_tokens: 2048
       }),
-      signal: AbortSignal.timeout(10000)
+      signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) throw new Error(`OpenRouter Error: ${await response.text()}`);
     const data = await response.json();
@@ -42,8 +42,8 @@ export async function generateText(
     const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${mistralKey}` },
-      body: JSON.stringify({ model: mistralModel, messages: [{ role: 'user', content: prompt }] }),
-      signal: AbortSignal.timeout(10000)
+      body: JSON.stringify({ model: mistralModel, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
+      signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) throw new Error(`Mistral Error: ${await response.text()}`);
     const data = await response.json();
@@ -54,8 +54,8 @@ export async function generateText(
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
-      body: JSON.stringify({ model: groqModel, messages: [{ role: 'user', content: prompt }] }),
-      signal: AbortSignal.timeout(10000)
+      body: JSON.stringify({ model: groqModel, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
+      signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) throw new Error(`Groq Error: ${await response.text()}`);
     const data = await response.json();
@@ -68,9 +68,9 @@ export async function generateText(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 1024 }
+        generationConfig: { maxOutputTokens: 2048 }
       }),
-      signal: AbortSignal.timeout(10000)
+      signal: AbortSignal.timeout(30000)
     });
     if (!response.ok) throw new Error(`Gemini Error: ${await response.text()}`);
     const data = await response.json();
