@@ -224,14 +224,27 @@ Return ONLY valid JSON in this exact format:
       const tplRole = contact.role || profile?.targetRole || 'Software Engineer';
       const tplCompany = contact.company || 'your company';
 
+      const replacePlaceholders = (textStr: string) => {
+        return textStr
+          .replace(/\[Recruiter Name\]/gi, tplName)
+          .replace(/\[Company\]/gi, tplCompany)
+          .replace(/\[Company Name\]/gi, tplCompany)
+          .replace(/\[Target Role\]/gi, tplRole)
+          .replace(/\[Job Title\]/gi, tplRole)
+          .replace(/\[Your Name\]/gi, candidateName)
+          .replace(/\[Name\]/gi, candidateName)
+          .replace(/\[Links\]/gi, formattedLinks)
+          .replace(/\*\*(.*?)\*\*/g, '$1');
+      };
+
       let fallbackSubject = matchedTpl?.subject
-        ? matchedTpl.subject.replace(/\[Recruiter Name\]/gi, tplName).replace(/\[Company\]/gi, tplCompany)
+        ? replacePlaceholders(matchedTpl.subject)
         : `Application for ${tplRole} Role at ${tplCompany}`;
 
       let fallbackBody = matchedTpl?.template
-        ? matchedTpl.template.replace(/\[Recruiter Name\]/gi, tplName).replace(/\[Company\]/gi, tplCompany)
+        ? replacePlaceholders(matchedTpl.template)
         : matchedTpl?.bioHook
-          ? `Hi ${tplName},\n\n${matchedTpl.bioHook}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`
+          ? replacePlaceholders(`Hi [Recruiter Name],\n\n${matchedTpl.bioHook}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`)
           : `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position at ${tplCompany}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
 
       aiResult = {

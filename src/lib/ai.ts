@@ -29,7 +29,7 @@ export async function generateText(
       body: JSON.stringify({
         model: openrouterModel,
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 2048
+        max_tokens: 1024
       }),
       signal: AbortSignal.timeout(30000)
     });
@@ -134,7 +134,7 @@ export async function generateStructuredData(
 
   const runGemini = async () => {
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
+      let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -142,11 +142,29 @@ export async function generateStructuredData(
           generationConfig: schema ? {
             responseMimeType: "application/json",
             responseSchema: schema,
-            maxOutputTokens: 8192
-          } : { maxOutputTokens: 8192 }
+            maxOutputTokens: 4096
+          } : { maxOutputTokens: 4096 }
         }),
         signal: AbortSignal.timeout(45000)
       });
+
+      if (!response.ok && (response.status === 503 || response.status === 429)) {
+        // Quick 1.2s delay & retry on temporary 503 high demand spike
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: schema ? {
+              responseMimeType: "application/json",
+              responseSchema: schema,
+              maxOutputTokens: 4096
+            } : { maxOutputTokens: 4096 }
+          }),
+          signal: AbortSignal.timeout(45000)
+        });
+      }
 
       if (!response.ok) {
         const errText = await response.text();
@@ -184,7 +202,7 @@ export async function generateStructuredData(
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' }
         }),
-        signal: AbortSignal.timeout(10000)
+        signal: AbortSignal.timeout(15000)
       });
 
       if (!response.ok) {
@@ -215,7 +233,7 @@ export async function generateStructuredData(
           model: groqModel,
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
-          max_tokens: 8192
+          max_tokens: 4096
         }),
         signal: AbortSignal.timeout(15000)
       });
@@ -250,7 +268,7 @@ export async function generateStructuredData(
           model: openrouterModel,
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
-          max_tokens: 2048
+          max_tokens: 1024
         }),
         signal: AbortSignal.timeout(15000)
       });

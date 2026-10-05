@@ -241,6 +241,13 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. **Timeout Extension**: Increased `generateText` HTTP timeouts from **10s to 30s** (`signal: AbortSignal.timeout(30000)`) and set `maxOutputTokens: 2048` across AI providers (`src/lib/ai.ts`), eliminating mid-sentence fetch aborts (`...with hands-on`).
   4. **Prose Instructions**: Updated system prompts to strictly forbid bullet points (`*`), markdown bold (`**`), and attribute headers, requesting flowing 2-paragraph prose starting with `Subject:`.
 
+### AD. OpenRouter Credit Token Optimization, Gemini 503 Auto-Retry & Robust Role Template Placeholder Fallback
+- **Decision**: Resolved API failures (OpenRouter 402, Gemini 503) and upgraded saved role template fallback processing in `src/lib/ai.ts` and `src/app/api/generate-email/route.ts`.
+- **Rationale & Fixes**:
+  1. **OpenRouter Token Optimization (`max_tokens: 1024`)**: Requesting `max_tokens: 2048` triggered OpenRouter Error `402 Payment Required` when user account balances only allowed up to ~2016 tokens. Lowered `max_tokens` for OpenRouter across `generateText`, `generateStructuredData`, and `extractFromImage` to `1024` tokens, keeping requests well within key limits without throwing 402 errors.
+  2. **Gemini 503 Auto-Retry**: Added a 1.2-second pause and automatic single-retry loop (`if (!response.ok && (response.status === 503 || response.status === 429))`) in `runGemini` inside `src/lib/ai.ts` to cleanly recover from transient Google Gemini model overload spikes (`UNAVAILABLE`).
+  3. **Comprehensive Placeholder Replacement for Saved Role Templates**: Upgraded the fallback template engine in `/api/generate-email/route.ts` to replace all template tokens (`[Recruiter Name]`, `[Company]`, `[Company Name]`, `[Target Role]`, `[Job Title]`, `[Your Name]`, `[Name]`, `[Links]`) and strip markdown bold wrappers (`**[Recruiter Name]**`), ensuring candidates' saved role templates render completely whenever AI providers failover.
+
 ---
 
 ## 4. Current Status: What's Done

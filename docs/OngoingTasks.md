@@ -80,4 +80,13 @@ This document is a fully independent tracker for active and recently completed i
   - **Prose-Only System Prompts**: Refactored system prompts in `/api/generate-default-template/route.ts` into clean paragraph directives forbidding bullet points (`*`), markdown bold (`**`), and attribute headers, requesting flowing 2-paragraph prose starting directly with `Subject:`.
 - **Tech Stack**: Next.js App Router, TypeScript, Gemini AI SDK, Mistral AI, Groq, OpenRouter.
 
+---
+
+### 8. OpenRouter Credit Token Optimization, Gemini 503 Auto-Retry & Role Template Fallback
+- **What was done**:
+  - **OpenRouter Token Optimization (`max_tokens: 1024`)**: Reduced `max_tokens` from 2048 to 1024 across OpenRouter calls in `src/lib/ai.ts`, eliminating `402 Payment Required` errors for accounts with limited credit balances.
+  - **Gemini 503 Auto-Retry**: Added a 1.2-second pause and retry loop in `runGemini` inside `src/lib/ai.ts` to automatically recover from temporary 503 high-demand server spikes (`UNAVAILABLE`).
+  - **Saved Role Template Placeholder Fallback**: Updated `/api/generate-email/route.ts` so fallback templates populated from candidate's saved **Role Resumes** automatically replace `[Recruiter Name]`, `[Company]`, `[Company Name]`, `[Target Role]`, `[Job Title]`, `[Your Name]`, `[Name]`, `[Links]` and strip markdown formatting.
+- **Tech Stack**: Next.js App Router, TypeScript, OpenRouter API, Gemini AI SDK, Mongoose.
+
 
