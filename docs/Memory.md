@@ -248,6 +248,13 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   2. **Gemini 503 Auto-Retry**: Added a 1.2-second pause and automatic single-retry loop (`if (!response.ok && (response.status === 503 || response.status === 429))`) in `runGemini` inside `src/lib/ai.ts` to cleanly recover from transient Google Gemini model overload spikes (`UNAVAILABLE`).
   3. **Comprehensive Placeholder Replacement for Saved Role Templates**: Upgraded the fallback template engine in `/api/generate-email/route.ts` to replace all template tokens (`[Recruiter Name]`, `[Company]`, `[Company Name]`, `[Target Role]`, `[Job Title]`, `[Your Name]`, `[Name]`, `[Links]`) and strip markdown bold wrappers (`**[Recruiter Name]**`), ensuring candidates' saved role templates render completely whenever AI providers failover.
 
+### AE. Dashboard Paste Form Detected Emails Container Capping & Overflow Guard
+- **Decision**: Fixed UI layout overflow in `src/app/(app)/dashboard/page.tsx` when candidates paste large text blocks containing dozens or hundreds of recruiter emails.
+- **Rationale & Fixes**:
+  - The `Detected emails:` container previously rendered an un-capped flex wrap of pill spans. For large inputs (80+ emails), the box expanded downwards, pushing form elements out of bounds and covering up the `Next Steps` text and the `Extract & Save Contacts` submit button.
+  - Applied `max-h-24 overflow-y-auto` and `shrink-0` to cap the detected email preview container height at ~96px with a smooth scrollbar.
+  - Added a dynamic header showing total email count e.g. `📧 Detected emails (81):` and a `Scroll to view all` helper indicator when >8 emails are present.
+
 ---
 
 ## 4. Current Status: What's Done

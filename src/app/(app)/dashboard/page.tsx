@@ -541,8 +541,8 @@ export default function Dashboard() {
 
           {/* Render Mode A: File Leads Uploader (PDF or Image) */}
           {entryMode === 'upload' && (
-            <form onSubmit={handleFileLeadsUpload} className="h-92.5 flex flex-col justify-between space-y-4">
-              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-6 text-center flex-1 flex flex-col items-center justify-center bg-black/20 relative group min-h-50">
+            <form onSubmit={handleFileLeadsUpload} className="h-96 flex flex-col justify-between space-y-4">
+              <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-6 text-center flex-1 flex flex-col items-center justify-center bg-black/20 relative group min-h-45">
                 {!leadsFile && (
                   <input
                     type="file"
@@ -640,9 +640,9 @@ export default function Dashboard() {
 
           {/* Render Mode B: Paste Job Text / Mode C: Manual Form */}
           {(entryMode === 'paste' || entryMode === 'manual') && (
-            <form onSubmit={handleManualSubmit} className="h-92.5 flex flex-col justify-between space-y-4">
+            <form onSubmit={handleManualSubmit} className="h-96 flex flex-col justify-between space-y-4">
               {entryMode === 'paste' ? (
-                <div className="space-y-2 flex-1 flex flex-col">
+                <div className="space-y-2 flex-1 flex flex-col min-h-0">
                   <label className="block text-xs font-semibold text-muted uppercase tracking-wider">
                     Paste Job Opening / WhatsApp Recruiter Message
                   </label>
@@ -656,11 +656,11 @@ export default function Dashboard() {
                       setDetectedEmails(Array.from(new Set(found.map(em => em.toLowerCase()))));
                     }}
                     placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."
-                    className="w-full flex-1 min-h-35 glass-input px-4 py-3 rounded-xl text-xs resize-none font-mono leading-relaxed"
+                    className="w-full flex-1 min-h-24 glass-input px-4 py-3 rounded-xl text-xs resize-none font-mono leading-relaxed"
                     required
                   />
                   {detectedEmails.length > 1 && (
-                    <div className="flex items-center gap-2 pt-1">
+                    <div className="flex items-center gap-2 pt-0.5 shrink-0">
                       <input
                         type="checkbox"
                         id="combineEmails"
@@ -674,11 +674,22 @@ export default function Dashboard() {
                     </div>
                   )}
                   {detectedEmails.length > 0 && (
-                    <div className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl">
-                      <p className="text-xs font-semibold text-stone-700 mb-1">📧 Detected emails:</p>
-                      <div className="flex flex-wrap gap-1.5">
+                    <div className="p-2 bg-stone-50 border border-stone-200 rounded-xl space-y-1 shrink-0">
+                      <div className="flex items-center justify-between">
+                        <p className="text-[11px] font-semibold text-stone-700">
+                          📧 Detected emails ({detectedEmails.length}):
+                        </p>
+                        {detectedEmails.length > 6 && (
+                          <span className="text-[10px] font-medium text-stone-500">
+                            Scroll to view all
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1 max-h-16 overflow-y-auto pr-1">
                         {detectedEmails.map(e => (
-                          <span key={e} className="px-2 py-0.5 bg-white border border-stone-200 rounded-full text-xs font-mono text-stone-800">{e}</span>
+                          <span key={e} className="px-2 py-0.5 bg-white border border-stone-200 rounded-full text-[10px] font-mono text-stone-800 shadow-2xs">
+                            {e}
+                          </span>
                         ))}
                       </div>
                     </div>

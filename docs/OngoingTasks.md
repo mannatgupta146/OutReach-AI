@@ -89,4 +89,13 @@ This document is a fully independent tracker for active and recently completed i
   - **Saved Role Template Placeholder Fallback**: Updated `/api/generate-email/route.ts` so fallback templates populated from candidate's saved **Role Resumes** automatically replace `[Recruiter Name]`, `[Company]`, `[Company Name]`, `[Target Role]`, `[Job Title]`, `[Your Name]`, `[Name]`, `[Links]` and strip markdown formatting.
 - **Tech Stack**: Next.js App Router, TypeScript, OpenRouter API, Gemini AI SDK, Mongoose.
 
+---
+
+### 9. Dashboard Detected Emails UI Overflow & Scroll Capping
+- **What was done**:
+  - **Scroll Capping & Max Height**: Updated `Detected emails:` container in `src/app/(app)/dashboard/page.tsx` with `max-h-24 overflow-y-auto` and `shrink-0`.
+  - **Dynamic Count Badge**: Added real-time count summary (`📧 Detected emails (${detectedEmails.length}):`) and "Scroll to view all" hint when 8+ emails are detected.
+  - **Layout Preservation**: Prevents large pasted email lists (80+ leads) from expanding the form height or overlapping the "Extract & Save Contacts" submit button.
+- **Tech Stack**: Next.js App Router, Tailwind CSS, React State.
+
 
