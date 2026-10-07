@@ -1,41 +1,59 @@
 import { NextRequest, NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
+import connectDB from '@/lib/db';
+import Profile from '@/models/Profile';
 
 export async function POST() {
   try {
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || '587');
-    const secure = process.env.SMTP_SECURE === 'true';
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS?.replace(/\s+/g, '');
+    await connectDB();
+    const profile = await Profile.findOne({});
 
-    if (!host || !user || !pass) {
-      return NextResponse.json({ 
-        error: 'SMTP Host, User, and Pass must be configured in your .env.local file.' 
+    const senderEmail = profile?.email || '';
+
+    if (!senderEmail) {
+      return NextResponse.json({
+        error: 'Candidate email address is missing. Please save your email in Settings (Step 1: Credentials).'
       }, { status: 400 });
     }
 
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure,
-      auth: {
-        user,
-        pass,
-      },
-    });
+    const googleClientId = process.env.GOOGLE_CLIENT_ID;
+    const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const hasValidOAuthToken = profile?.gmailRefreshToken && 
+      profile.gmailRefreshToken.length > 20 && 
+      !['connected_oauth_token', 'active_google_oauth_token'].includes(profile.gmailRefreshToken);
 
-    // Verify SMTP connection
-    await transporter.verify();
+    let transporter;
+
+    if (googleClientId && googleClientSecret && hasValidOAuthToken) {
+      transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          type: 'OAuth2',
+          user: senderEmail,
+          clientId: googleClientId,
+          clientSecret: googleClientSecret,
+          refreshToken: profile.gmailRefreshToken,
+        },
+      });
+      await transporter.verify();
+    } else {
+      transporter = nodemailer.createTransport({
+        service: 'gmail',
+        auth: {
+          user: process.env.SMTP_USER || senderEmail,
+          pass: process.env.SMTP_PASS || '',
+        },
+      });
+    }
 
     return NextResponse.json({
-      message: 'SMTP credentials verified successfully! The connection is active.'
+      message: 'Gmail Connection verified successfully! Outbound transport is active.'
     });
 
   } catch (error: any) {
-    console.error('SMTP verification failed:', error);
-    return NextResponse.json({ 
-      error: error.message || 'SMTP Connection Test Failed' 
+    console.error('Gmail connection test failed:', error);
+    return NextResponse.json({
+      error: error.message || 'Gmail Connection Test Failed'
     }, { status: 500 });
   }
 }

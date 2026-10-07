@@ -48,7 +48,7 @@ This file is automatically updated in real-time by the OutReach AI agent server.
         content += `*No failed delivery attempts recorded.*\n`;
       } else {
         for (const c of failedContacts) {
-          content += `- [ ] ❌ **${c.company || 'Unknown Company'}** (${c.name || 'Hiring Manager'}) — Email: \`${c.email}\` — **Error**: \`${c.error || 'SMTP delivery failure'}\`\n`;
+          content += `- [ ] ❌ **${c.company || 'Unknown Company'}** (${c.name || 'Hiring Manager'}) — Email: \`${c.email}\` — **Error**: \`${c.error || 'Google delivery failure'}\`\n`;
         }
       }
 

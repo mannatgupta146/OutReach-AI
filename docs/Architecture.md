@@ -1,6 +1,6 @@
 # System Architecture & Data Flows - OutReach AI
 
-OutReach AI is structured as a single-workspace, full-stack Next.js application that integrates with a MongoDB database and external AI/SMTP service providers.
+OutReach AI is structured as a single-workspace, full-stack Next.js application that integrates with a MongoDB database and external AI/Google service providers.
 
 ---
 
@@ -64,11 +64,11 @@ flowchart TD
     %% Email Delivery Flow
     Model_Contact -->|Read Email Subject & Body| API_Send
     Model_Profile -->|Read Resume Base64 Buffer| API_Send
-    API_Send -->|Create SMTP Connection| SMTP_Transporter[Nodemailer Transport]
-    SMTP_Transporter -->|Attach Resume & Send| Recruiter_Inbox([Recruiter Email Inbox])
+    API_Send -->|Create OAuth Connection| OAuth_Transporter[Nodemailer Transport]
+    OAuth_Transporter -->|Attach Resume & Send| Recruiter_Inbox([Recruiter Email Inbox])
 
     %% Diagnostics Flow
-    API_TestSMTP -->|Verify Auth credentials| SMTP_Server([Outbound SMTP Server])
+    API_TestSMTP -->|Verify Google Auth credentials| Google_Auth_Server([Google Auth Server])
 ```
 
 ---
@@ -97,13 +97,13 @@ flowchart TD
 5. If AI APIs fail or timeout, the system falls back to an explicit bracketed template (`[Job Title]`, `[Company Name]`) to guarantee a working draft.
 6. The API route updates the contact in MongoDB, flags status as `generated`, and syncs state to the global store.
 
-### C. SMTP Dispatching Sequence
+### C. 1-Click Gmail OAuth Direct Dispatching Sequence
 1. The user triggers email dispatching for a `generated` contact.
-2. The server fetches the contact details (subject and body) and the candidate profile (which holds `resumeBase64` and `resumeName`).
-3. The server converts `resumeBase64` into a standard binary `Buffer`.
-4. It sets up a Nodemailer transporter using credentials from `.env.local` (e.g. `SMTP_PASS` App Password).
-5. The transporter sends the email, automatically appending the resume buffer as an attachment.
-6. On success, the contact's status in MongoDB is updated to `sent` with a timestamp. On failure, it is marked as `failed` with the SMTP error log recorded.
+2. The server fetches the contact details (subject and body) and the candidate profile (`resumeBase64`, `resumeName`, and `gmailRefreshToken`).
+3. **Transport Protocol**: Nodemailer connects via 1-Click Google OAuth2 (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `gmailRefreshToken`) using connection pooling (`pool: true`).
+4. The server converts `resumeBase64` into a standard binary `Buffer` and attaches it to the email payload.
+5. Nodemailer sends the email over pooled sockets. On success, contact status is updated to `sent` with a timestamp (`sentAt`). On failure, it is marked as `failed` with recorded error diagnostics.
+6. **Non-Blocking Background Tracker**: The server fires `updateOutboundStatusMarkdown()` asynchronously in the background (`.catch()`), allowing the HTTP response to return immediately without waiting for disk I/O.
 7. **Exponential Backoff:** If a server-level HTTP 500/504 error is encountered during the bulk send client loop, the engine automatically catches the error and retries the fetch up to 3 times, with exponentially increasing delays (1s, 2s, 4s).
 8. **Retry Recovery:** If an email fully fails after 3 attempts (e.g. credential mismatch or strict rate limit), users can seamlessly trigger a recovery using the "Retry Failed" UI button that isolates `failed` contacts that already have a `body` and pushes them through the dispatch loop again.
 

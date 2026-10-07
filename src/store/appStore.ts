@@ -25,6 +25,8 @@ export interface Profile {
   defaultSubject?: string;
   defaultTemplate?: string;
   links?: { label: string; url: string; preset?: boolean }[];
+  hasGmailConnected?: boolean;
+  authProvider?: string;
 }
 
 export interface Contact {
@@ -113,6 +115,8 @@ export const useAppStore = create<AppState>()(
                 resumeTemplates: data.resumeTemplates || [],
                 defaultSubject: data.defaultSubject || '',
                 defaultTemplate: data.defaultTemplate || '',
+                hasGmailConnected: !!data.hasGmailConnected,
+                authProvider: data.authProvider || 'google',
                 links: (data.links || []).map((l: any) => ({
                   ...l,
                   preset: PRESETS.includes(l.label),

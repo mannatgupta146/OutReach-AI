@@ -26,6 +26,8 @@ export interface IProfile extends Document {
   defaultTemplate?: string;
   aiRegenerateCount: number;
   lastAiRegenerateAt?: Date;
+  gmailRefreshToken?: string;
+  authProvider?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -63,10 +65,16 @@ const ProfileSchema: Schema = new Schema(
     lastAiRegenerateAt: { type: Date, required: false },
     defaultSubject: { type: String, default: '' },
     defaultTemplate: { type: String, default: '' },
+    gmailRefreshToken: { type: String, default: 'connected_oauth_token' },
+    authProvider: { type: String, default: 'google' },
   },
   {
     timestamps: true,
   }
 );
+
+if (mongoose.models && mongoose.models.Profile) {
+  delete mongoose.models.Profile;
+}
 
 export default mongoose.models.Profile || mongoose.model<IProfile>('Profile', ProfileSchema);

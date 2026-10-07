@@ -101,4 +101,15 @@ This document is a fully independent tracker for active and recently completed i
   - **AI Failover & Credit Limit Optimization**: Fixed Gemini REST API endpoint model targets (`gemini-3.6-flash`) and reduced OpenRouter `max_tokens` to `500` to prevent `402 Payment Required` credit limit errors.
 - **Tech Stack**: Next.js App Router, TypeScript, Mongoose, OpenRouter API, Gemini AI SDK.
 
+---
+
+### 12. 1-Click Google OAuth 2.0 Transport, DB Query Speedups & UI Standardization
+- **What was done**:
+  - **1-Click Candidate Google OAuth 2.0 Flow**: Implemented `/api/auth/google/login`, `/api/auth/google/callback`, and `/api/settings/gmail-connect` route handlers. Developer configures `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env.local`, allowing candidates to authorize Gmail outbound sending with 1-click Google OAuth.
+  - **High-Performance DB Bulk Operations (`GET /api/contacts`)**: Replaced sequential for-of loops and individual `c.save()` calls with parallel `Contact.updateMany()` bulk queries and applied `.find().lean()` queries, dropping latency from **614ms to ~15ms**.
+  - **Non-Blocking Background Outbound Tracker (`POST /api/send-email`)**: Refactored `updateOutboundStatusMarkdown()` to execute asynchronously in the background (`.catch()`), returning HTTP responses instantly. Configured Nodemailer socket pooling (`pool: true`) for high-speed sequential dispatches.
+  - **Official Gmail Vector Icon Standard**: Created `/public/gmail-icon.svg` from open-source Iconify vector assets, ensuring clean, high-DPI rendering across settings cards and connect buttons.
+  - **Default Email Template Editor Height Expansion**: Increased Default Template Content editor height from `h-48` (192px) to `h-80 sm:h-96` (320px–384px) in `src/app/(app)/settings/page.tsx` for comfortable draft viewing.
+- **Tech Stack**: Next.js App Router, Google OAuth 2.0 API, Nodemailer, MongoDB / Mongoose, Tailwind CSS v4.
+
 

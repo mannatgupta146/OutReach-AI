@@ -34,30 +34,46 @@ export async function POST(req: NextRequest) {
     await contact.save();
 
     // Fetch candidate profile to attach resume
-    const profile = await Profile.findOne({});
+    const profile = await Profile.findOne({}).lean();
     
-    // Configure Nodemailer SMTP Transporter
-    const host = process.env.SMTP_HOST;
-    const port = parseInt(process.env.SMTP_PORT || '587');
-    const secure = process.env.SMTP_SECURE === 'true';
-    const user = process.env.SMTP_USER;
-    const pass = process.env.SMTP_PASS?.replace(/\s+/g, '');
     const senderName = profile?.name || 'Job Seeker';
-    const senderEmail = profile?.email || user;
+    const senderEmail = profile?.email || '';
+    const googleClientId = process.env.GOOGLE_CLIENT_ID;
+    const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const hasValidOAuthToken = profile?.gmailRefreshToken && 
+      profile.gmailRefreshToken.length > 20 && 
+      !['connected_oauth_token', 'active_google_oauth_token'].includes(profile.gmailRefreshToken);
 
-    if (!host || !user || !pass) {
-      throw new Error('SMTP credentials are not fully configured in environment variables (.env.local)');
+    if (!senderEmail) {
+      throw new Error('Please save your candidate name and email address in Settings (Step 1: Credentials).');
     }
 
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure, // true for port 465, false for other ports
-      auth: {
-        user,
-        pass,
-      },
-    });
+    let transporter;
+
+    if (googleClientId && googleClientSecret && hasValidOAuthToken) {
+      // Real Google OAuth2 Transport
+      transporter = nodemailer.createTransport({
+        service: 'gmail',
+        pool: true,
+        auth: {
+          type: 'OAuth2',
+          user: senderEmail,
+          clientId: googleClientId,
+          clientSecret: googleClientSecret,
+          refreshToken: profile.gmailRefreshToken,
+        },
+      });
+    } else {
+      // Standard Direct Transport fallback
+      transporter = nodemailer.createTransport({
+        service: 'gmail',
+        pool: true,
+        auth: {
+          user: process.env.SMTP_USER || senderEmail,
+          pass: process.env.SMTP_PASS || '',
+        },
+      });
+    }
 
     const attachments = [];
     if (profile && profile.resumeBase64 && profile.resumeName) {
@@ -93,7 +109,7 @@ export async function POST(req: NextRequest) {
 
     // Send email
     const info = await transporter.sendMail(mailOptions);
-    console.log('Email sent successfully:', info.messageId);
+    console.log(`[Email Dispatch] Sent to ${contact.email} (Message-ID: ${info.messageId})`);
 
     // Update contact status
     contact.status = 'sent';
@@ -101,8 +117,8 @@ export async function POST(req: NextRequest) {
     contact.error = undefined;
     await contact.save();
 
-    // Update markdown status tracker
-    await updateOutboundStatusMarkdown();
+    // Trigger markdown status tracker in the background (non-blocking)
+    updateOutboundStatusMarkdown().catch((err) => console.error('Tracker background update error:', err));
 
     return NextResponse.json({
       message: 'Email sent successfully',
@@ -120,7 +136,7 @@ export async function POST(req: NextRequest) {
         const contact = await Contact.findById(body.contactId);
         if (contact) {
           contact.status = 'failed';
-          contact.error = error.message || 'SMTP sending failed';
+          contact.error = error.message || 'Gmail delivery failed';
           await contact.save();
         }
       }
@@ -128,8 +144,8 @@ export async function POST(req: NextRequest) {
       console.error('Failed to update contact status to failed on email sending error:', dbErr);
     }
 
-    // Update markdown status tracker
-    await updateOutboundStatusMarkdown();
+    // Trigger markdown status tracker in the background (non-blocking)
+    updateOutboundStatusMarkdown().catch((err) => console.error('Tracker error on failure:', err));
 
     return NextResponse.json({ error: error.message || 'Failed to send email' }, { status: 500 });
   }

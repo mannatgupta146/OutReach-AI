@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) - OutReach AI
 
 ## 1. Executive Summary
-OutReach AI is a desktop/SaaS tool designed for active job seekers to automate and scale their recruiter outreach. Instead of manually copy-pasting recruiter emails, custom-drafting 50+ cold emails, and sending them one-by-one, OutReach AI does it in bulk. It extracts leads from a PDF document, uses AI (Gemini or Mistral) to craft custom-tailored cover messages referencing recruiter context, and dispatches them with the candidate's resume attached using standard SMTP.
+OutReach AI is a desktop/SaaS tool designed for active job seekers to automate and scale their recruiter outreach. Instead of manually copy-pasting recruiter emails, custom-drafting 50+ cold emails, and sending them one-by-one, OutReach AI does it in bulk. It extracts leads from a PDF document, uses AI (Gemini or Mistral) to craft custom-tailored cover messages referencing recruiter context, and dispatches them with the candidate's resume attached using 1-Click Google OAuth Direct Transport.
 
 ---
 
@@ -41,8 +41,8 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Table Density & Tooltips**: Denser layouts with custom `group-hover` CSS tooltips to view truncated columns without native tooltip delay.
 - **Manual Adjustments**: Ability to edit the Subject line and Body content of the generated email and save it.
 - **Advanced Filters**: A robust modal containing multi-select target roles (extracted automatically from the DB), extraction date ranges, and send-attempt counters to efficiently segment and organize leads over 500+ records.
-- **Sequential SMTP Sender**: Sends emails to recruiters with the resume attached.
-- **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (e.g. 5 seconds) between dispatches to respect SMTP server spam rate limits.
+- **Sequential Outbound Sender**: Sends emails to recruiters with the resume attached.
+- **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (e.g. 5 seconds) between dispatches to respect Google API rate limits.
 - **Fault-Tolerant Retry Engine**: Injects exponential backoff (1s, 2s, 4s) into the sending client loop to recover from temporary HTTP 500/504 errors, alongside a smart UI action button to selectively re-queue permanently failed sends without deleting their generated drafts.
 
 ### F. Analytics & Reporting
@@ -52,7 +52,7 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Interactive Reports**: Both sending velocity and role distribution charts serve as interactive filters, allowing users to instantly view the corresponding contacts. Includes a highly polished 2-page PDF export for offline review.
 
 ### G. Integrations Diagnostics & Profile Links
-- **SMTP Tester**: Form showing loaded `.env` environment variables and a button to test transporter credentials in real-time, outputting connection results or debug error logs.
+- **Google Connection Diagnostics**: Form showing loaded `.env` environment variables and a button to test connection in real-time, outputting connection results or debug error logs.
 - **Dynamic Links Manager**: Manage optional profile links (such as GitHub, LinkedIn, Portfolio, or custom names) with quick toggle presets or manual custom link fields in Settings. Links automatically parse and append dynamically as a footer to generated emails, and render as clickable HTML links when delivered.
 
 ---

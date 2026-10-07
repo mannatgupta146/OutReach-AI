@@ -126,7 +126,7 @@ export default function SidebarNav() {
                     <span
                       className={`transition-all ${activeSection === "smtp-setup" ? "text-stone-900 font-extrabold" : "text-stone-500"}`}
                     >
-                      SMTP Configuration
+                      Google OAuth Setup
                     </span>
                   </Link>
 

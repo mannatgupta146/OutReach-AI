@@ -474,7 +474,7 @@ export default function Dashboard() {
           <h3 className="text-3xl font-bold mt-2 text-red-700">
             {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-red-700" /> : stats.failed}
           </h3>
-          <p className="text-xs text-muted mt-2">SMTP delivery errors</p>
+          <p className="text-xs text-muted mt-2">Email delivery errors</p>
         </div>
       </div>
 
@@ -899,7 +899,7 @@ export default function Dashboard() {
       <div className="glass-panel rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
           <h3 className="text-base font-semibold text-white">Next Steps</h3>
-          <p className="text-xs text-muted mt-1">Proceed to review contacts, generate AI drafts, and configure SMTP settings.</p>
+          <p className="text-xs text-muted mt-1">Proceed to review contacts, generate AI drafts, and configure Google Gmail settings.</p>
         </div>
         <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center shrink-0">
           <Link

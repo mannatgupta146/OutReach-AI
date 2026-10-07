@@ -44,8 +44,8 @@ OutReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 ## 5. Helper Engines & Libraries
 - **Mistral Vision API (Pixtral)**: Evaluated via standard `fetch` completions hitting the `pixtral-12b-2409` vision endpoint.
   - **Why?**: Handles base64 image strings directly, enabling high-performance visual OCR and context extraction from recruiter screenshots.
-- **Nodemailer (v6.x) & Exponential Backoff**: Standard SMTP client for Node.js combined with a custom client-side exponential backoff loop.
-  - **Why?**: Allows secure connections to mail exchange servers (such as Gmail's `smtp.gmail.com`) using custom port configurations, SSL/TLS, attachments, and simultaneous HTML + text rendering. The backoff loop (1s, 2s, 4s) protects against intermittent socket drops or strict spam rate limits.
+- **Nodemailer (v6.x) & Exponential Backoff**: Direct Gmail OAuth 2.0 transport client for Node.js combined with a custom client-side exponential backoff loop.
+  - **Why?**: Direct Gmail connection (`service: 'gmail'`) eliminates manual host/port/SSL configurations, ensuring seamless HTML + text rendering and PDF resume attachments. The backoff loop (1s, 2s, 4s) protects against socket drops or rate limit spikes.
 - **Quadruple LLM Failover Engine (Gemini, Mistral, Groq, OpenRouter)**: Serves as the AI engine for personalized cold email generation (`gemini-3.6-flash`, `mistral-medium-latest`, `openai/gpt-oss-120b`, `openai/gpt-4o`).
   - **Why?**: Bypasses free-tier rate limits and 429 Resource Exhausted errors. Optimized token limits (`max_tokens: 500` on OpenRouter) prevent `402 Payment Required` credit exhaustion. Zero external SDK package dependencies, keeping bundling and deployments fast via native `fetch`.
 - **Role Normalization & Seniority Sanitizer (`src/lib/roleUtils.ts`)**: Centralized regex engine providing `isHRRole`, `isNonTechnicalOrHr`, `sanitizeTargetRole`, and `cleanSeniorityPrefixes`.
@@ -58,5 +58,5 @@ OutReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 ---
 
 ## 6. Security & Configuration
-- **dotenv / Next.js Environment Handling**: Handles keys and SMTP passwords using a local `.env.local` file.
+- **dotenv / Next.js Environment Handling**: Handles API keys and Google credentials using a local `.env.local` file.
 - **Credential Masking**: Sensitive variables (like API keys and passwords) are kept strictly on the server and are masked/hidden in the Settings client browser layout.

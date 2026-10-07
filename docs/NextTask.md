@@ -44,12 +44,14 @@ This document details the implementation strategies, API requirements, and schem
     - Display remaining template credits and monthly email quota badges in the dashboard header and side panel.
     - Block AI generation or SMTP dispatch when credits/quotas expire, triggering a upgrade/top-up modal.
 
-### D. Direct Gmail OAuth 2.0 API Integration (1-Click Google Authorization)
-- **Goal**: Replace manual SMTP App Passwords setup with a 1-click "Connect Gmail Account" Google OAuth 2.0 authorization button, providing zero-friction onboarding for multi-user scaling.
+### D. Direct Gmail OAuth 2.0 API Integration (1-Click Candidate Authorization)
+- **Goal**: Provide a zero-friction 1-click "Connect Gmail" authorization button. Candidates never handle API keys or secrets — the app handles token exchange seamlessly during sign-in.
 - **Architecture & Implementation Strategy**:
-  - **OAuth Scope**: Request `https://www.googleapis.com/auth/gmail.send` during user Google Sign-In via `NextAuth.js` or `googleapis` SDK.
-  - **Token Storage (`User.ts` / `Profile.ts`)**: Encrypt and store the candidate's Google `refresh_token` in the database.
-  - **Direct Dispatch Engine (`/api/send-email/route.ts`)**:
-    - Use `google.auth.OAuth2` client to automatically refresh short-lived `access_token`s on demand.
-    - Send outbound MIME messages (with attached PDF resume base64) directly via `gmail.users.messages.send({ userId: 'me', requestBody: { raw: base64Mime } })` or Nodemailer with `auth: { type: 'OAuth2', user, clientId, clientSecret, refreshToken }`.
-  - **Fallback Transport**: Allow users to toggle between 1-Click Gmail OAuth 2.0 and Custom SMTP server credentials.
+  - **App-Level Developer Credentials**: Developer sets `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` once on the server in `.env.local`.
+  - **Candidate 1-Click Consent**: Candidate clicks "Connect Gmail Account". NextAuth / Google OAuth prompts for `https://www.googleapis.com/auth/gmail.send` permission.
+  - **Automated Token Storage**: Server automatically receives and encrypts the candidate's `refresh_token` into `Profile.gmailRefreshToken`.
+  - **Zero-Friction Dispatch Engine (`/api/send-email/route.ts`)**: Server pairs app developer credentials (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`) with the candidate's `profile.gmailRefreshToken` behind the scenes, delivering emails securely without prompting the candidate for technical inputs.
+
+
+[browser] THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
+[browser] THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.

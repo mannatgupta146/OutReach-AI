@@ -25,7 +25,8 @@ import {
   ChevronDown,
   ChevronUp,
   Database,
-  RefreshCw
+  RefreshCw,
+  Mail
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
@@ -50,8 +51,51 @@ function SettingsContent() {
     resumeName: '',
     hasResume: false,
     defaultSubject: '',
-    defaultTemplate: ''
+    defaultTemplate: '',
+    hasGmailConnected: false,
+    authProvider: 'google'
   });
+  const [isConnectingGmail, setIsConnectingGmail] = useState(false);
+
+  const handleConnectGmail = async (action: 'connect' | 'disconnect') => {
+    setIsConnectingGmail(true);
+    setProfileMessage({ text: '', type: '' });
+    if (action === 'connect') {
+      window.location.href = '/api/auth/google/login';
+      return;
+    }
+    try {
+      const res = await fetch('/api/settings/gmail-connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setProfile(prev => ({
+          ...prev,
+          hasGmailConnected: data.hasGmailConnected,
+          authProvider: data.authProvider
+        }));
+        if (storeProfile) {
+          setStoreProfile({
+            ...storeProfile,
+            hasGmailConnected: data.hasGmailConnected,
+            authProvider: data.authProvider
+          });
+        }
+        window.dispatchEvent(new Event('profileUpdated'));
+        setProfileMessage({ text: data.message, type: 'success' });
+      } else {
+        setProfileMessage({ text: data.error || 'Failed to disconnect Gmail', type: 'error' });
+      }
+    } catch (err: any) {
+      setProfileMessage({ text: err.message || 'Error disconnecting Gmail', type: 'error' });
+    } finally {
+      setIsConnectingGmail(false);
+    }
+  };
+
   const [links, setLinks] = useState<{ label: string; url: string; preset?: boolean }[]>([]);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -102,49 +146,30 @@ function SettingsContent() {
 
       const rLower = clean.toLowerCase();
 
-      // 1. Full Stack (Full Stack & AI Engineer, Full Stack Developer, MERN, etc.)
       if (rLower.includes('full stack') || rLower.includes('fullstack') || rLower.includes('full-stack') || rLower.includes('mern')) {
         return 'Fullstack Engineer';
       }
-
-      // 2. AI & Data Engineer (Python / AI-ML Engineer, AI Engineer, Jr. AI Engineer, Agentic AI, etc.)
       if (/\b(ai|ml|genai|agentic|machine learning|deep learning|data scientist|data engineer|nlp)\b/i.test(rLower) || rLower.includes('ai-ml') || rLower.includes('ai/ml')) {
         return 'AI & Data Engineer';
       }
-
-      // 3. Frontend Developer
       if (rLower.includes('frontend') || rLower.includes('front-end') || rLower.includes('react') || rLower.includes('vue') || rLower.includes('ui/ux') || rLower.includes('web developer')) {
         return 'Frontend Developer';
       }
-
-      // 4. Backend Engineer
       if (rLower.includes('backend') || rLower.includes('back-end') || rLower.includes('microservices') || rLower.includes('node') || rLower.includes('java') || rLower.includes('golang') || rLower.includes('django') || rLower.includes('rails') || rLower.includes('spring')) {
         return 'Backend Engineer';
       }
-
-      // 5. QA & Test Engineer
       if (rLower.includes('qa') || rLower.includes('testing') || rLower.includes('test engineer') || rLower.includes('quality assurance') || rLower.includes('sdet')) {
         return 'QA & Test Engineer';
       }
-
-      // 6. DevOps & Cloud Engineer
       if (rLower.includes('devops') || rLower.includes('sre') || rLower.includes('cloud') || rLower.includes('aws') || rLower.includes('kubernetes') || rLower.includes('docker')) {
         return 'DevOps & Cloud Engineer';
       }
-
-      // 7. Mobile Developer
       if (rLower.includes('mobile') || rLower.includes('ios') || rLower.includes('android') || rLower.includes('flutter') || rLower.includes('swift') || rLower.includes('kotlin')) {
         return 'Mobile Developer';
       }
-
-      // 8. Software Engineer (SDE / SWE / Software Developer / Intern / Trainee)
       if (/\b(sde|swe|software|engineer|developer|technical staff|intern|trainee|fresher|co-op)\b/i.test(rLower) || rLower.includes('sde') || rLower.includes('swe') || rLower.includes('intern')) {
         return 'Software Engineer (SDE)';
       }
-
-      if (rLower === 'backend') return 'Backend Engineer';
-      if (rLower === 'frontend') return 'Frontend Developer';
-      if (rLower === 'fullstack') return 'Fullstack Engineer';
 
       return clean.charAt(0).toUpperCase() + clean.slice(1);
     };
@@ -160,17 +185,16 @@ function SettingsContent() {
       }
     }
 
-    return Object.values(rolesMap)
-      .sort((a, b) => b.count - a.count);
+    return Object.values(rolesMap).sort((a, b) => b.count - a.count);
   }, [contacts]);
 
-  // Load from store (no DB call if already cached)
+  // Load from store on mount
   useEffect(() => {
     loadProfile();
     loadContacts();
   }, []);
 
-  // Check URL query parameters reactively for auto-navigating to targeted templates
+  // Check URL query parameters reactively for auto-navigating to targeted templates and handling OAuth callback messages
   useEffect(() => {
     if (tabParam === 'roleTemplates') {
       setActiveTab('roleTemplates');
@@ -179,7 +203,15 @@ function SettingsContent() {
       setNewTplCategory(catParam);
       setNewTplName(`${catParam} Resume Template`);
     }
-  }, [tabParam, catParam]);
+    const gmailConnectedParam = searchParams?.get('gmail_connected');
+    const errorParam = searchParams?.get('error');
+    if (gmailConnectedParam === 'true') {
+      setProfileMessage({ text: 'Gmail account successfully authorized & connected via Google OAuth 2.0!', type: 'success' });
+      loadProfile();
+    } else if (errorParam) {
+      setProfileMessage({ text: `Google OAuth Error: ${errorParam}`, type: 'error' });
+    }
+  }, [tabParam, catParam, searchParams]);
 
   // Sync local form from store when store data is ready
   useEffect(() => {
@@ -193,6 +225,8 @@ function SettingsContent() {
         hasResume: storeProfile.hasResume,
         defaultSubject: storeProfile.defaultSubject || '',
         defaultTemplate: storeProfile.defaultTemplate || '',
+        hasGmailConnected: !!storeProfile.hasGmailConnected,
+        authProvider: storeProfile.authProvider || 'google'
       });
       const presetsList = ['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'];
       setLinks(
@@ -549,9 +583,11 @@ function SettingsContent() {
           resumeName: data.profile.resumeName,
           hasResume: data.profile.hasResume,
           links: updatedLinks,
+          hasGmailConnected: data.profile.hasGmailConnected ?? profile.hasGmailConnected,
+          authProvider: data.profile.authProvider || profile.authProvider || 'google'
         };
         // @ts-ignore
-        setProfile({ ...updated, links: undefined });
+        setProfile(prev => ({ ...prev, ...updated, links: undefined }));
         setLinks(updatedLinks);
         setStoreProfile(updated); // Sync global cache
         setResumeFile(null);
@@ -612,11 +648,10 @@ function SettingsContent() {
                     key={step.id}
                     type="button"
                     onClick={() => handleTabChange(step.id as any)}
-                    className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer outline-none ${
-                      isActive
+                    className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer outline-none ${isActive
                         ? 'bg-white text-stone-900 border border-stone-300/90 shadow-xs'
                         : 'text-stone-600 border border-transparent hover:text-stone-900 hover:bg-white/60'
-                    }`}
+                      }`}
                   >
                     <IconComponent className={`w-3.5 h-3.5 ${isActive ? 'text-primary' : 'text-stone-400'}`} />
                     <span className="truncate">{step.label}</span>
@@ -668,6 +703,60 @@ function SettingsContent() {
                       placeholder="recruiter@company.com"
                       required
                     />
+                  </div>
+
+                  {/* Direct Connector Card */}
+                  <div className="p-4.5 rounded-2xl border border-stone-200/80 bg-linear-to-b from-white to-stone-50/80 shadow-xs space-y-3.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-stone-50 border border-stone-200/80 shadow-xs flex items-center justify-center shrink-0">
+                          <img src="/gmail-icon.svg" alt="Gmail" className="w-5 h-5 shrink-0 object-contain" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs font-extrabold text-stone-900 uppercase tracking-wider">Direct Email Connector</h4>
+                          <p className="text-[11px] text-stone-500 font-medium">1-Click Google OAuth Transport</p>
+                        </div>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${profile.hasGmailConnected
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-stone-100 text-stone-600 border border-stone-200'
+                        }`}>
+                        {profile.hasGmailConnected && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+                        {profile.hasGmailConnected ? 'Gmail Connected' : 'Disconnected'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-stone-100">
+                      <p className="text-[12px] text-stone-600 font-medium max-w-sm">
+                        {profile.hasGmailConnected
+                          ? 'Your Gmail account is authorized for direct email sending.'
+                          : 'Connect your account to send outreach emails directly via 1-Click Google OAuth.'}
+                      </p>
+                      {profile.hasGmailConnected ? (
+                        <button
+                          type="button"
+                          disabled={isConnectingGmail}
+                          onClick={() => handleConnectGmail('disconnect')}
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer"
+                        >
+                          Disconnect Account
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isConnectingGmail}
+                          onClick={() => handleConnectGmail('connect')}
+                          className="inline-flex items-center justify-center gap-2.5 px-4.5 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-stone-50 text-stone-900 border border-stone-300 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer active:scale-98 whitespace-nowrap shrink-0"
+                        >
+                          {isConnectingGmail ? (
+                            <Loader2 className="w-4 h-4 animate-spin text-stone-600" />
+                          ) : (
+                            <img src="/gmail-icon.svg" alt="Gmail" className="w-5 h-5 shrink-0 object-contain" />
+                          )}
+                          <span className="whitespace-nowrap">{isConnectingGmail ? 'Connecting...' : 'Connect Gmail'}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -890,7 +979,7 @@ function SettingsContent() {
                   <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-2">
                     Template Content
                   </label>
-                  <div className="w-full h-48">
+                  <div className="w-full h-80 sm:h-96">
                     <HighlightedTextarea
                       value={profile.defaultTemplate}
                       onChange={(e) => {
@@ -1020,13 +1109,12 @@ function SettingsContent() {
                               key={`db-${role}`}
                               type="button"
                               onClick={() => handleSelectCategory(role)}
-                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
-                                isSelected
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${isSelected
                                   ? 'bg-primary text-white border-primary shadow-xs hover:bg-primary! hover:border-primary!'
                                   : isSaved
                                     ? 'bg-emerald-50/90 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
                                     : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
-                              }`}
+                                }`}
                               title={isSaved ? `${role} template already saved - click to edit` : `Select ${role}`}
                             >
                               {isSaved && <Check className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
@@ -1043,13 +1131,12 @@ function SettingsContent() {
                               key={`preset-${preset}`}
                               type="button"
                               onClick={() => handleSelectCategory(preset)}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${
-                                isSelected
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${isSelected
                                   ? 'bg-primary text-white border-primary shadow-xs hover:bg-primary! hover:border-primary!'
                                   : isSaved
                                     ? 'bg-emerald-50/90 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
                                     : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
-                              }`}
+                                }`}
                               title={isSaved ? `${preset} template already saved - click to edit` : `Select ${preset}`}
                             >
                               {isSaved && <Check className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
@@ -1170,11 +1257,10 @@ function SettingsContent() {
                                 <button
                                   type="button"
                                   onClick={() => setExpandedTplId(isExpanded ? null : tpl.id)}
-                                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                                    isExpanded
+                                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${isExpanded
                                       ? 'bg-primary/10 text-primary border-primary/25 shadow-2xs'
                                       : 'bg-stone-100/80 text-stone-700 border-stone-200/80 hover:bg-stone-200/80 hover:text-stone-900'
-                                  }`}
+                                    }`}
                                   title={isExpanded ? 'Collapse template preview' : 'View full template'}
                                 >
                                   <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-primary' : 'text-stone-500'}`} />

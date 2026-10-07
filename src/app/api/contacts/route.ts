@@ -11,28 +11,25 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   try {
     await connectDB();
-    const contacts = await Contact.find({}).sort({ createdAt: -1 });
 
-    let requiresSave = false;
-    for (const c of contacts) {
-      if (c.status === 'generating') {
-        if (c.body && c.subject) {
-          c.status = 'generated';
-        } else {
-          c.status = 'extracted';
-        }
-        await c.save();
-        requiresSave = true;
-      } else if (c.status === 'sending') {
-        c.status = 'generated';
-        await c.save();
-        requiresSave = true;
-      }
-    }
+    // 1. Bulk cleanup any stale 'generating' or 'sending' statuses in a single DB query
+    await Promise.all([
+      Contact.updateMany(
+        { status: 'generating', subject: { $exists: true, $ne: '' }, body: { $exists: true, $ne: '' } },
+        { $set: { status: 'generated' } }
+      ),
+      Contact.updateMany(
+        { status: 'generating', $or: [{ subject: { $exists: false } }, { subject: '' }] },
+        { $set: { status: 'extracted' } }
+      ),
+      Contact.updateMany(
+        { status: 'sending' },
+        { $set: { status: 'generated' } }
+      )
+    ]);
 
-    if (requiresSave) {
-      await updateOutboundStatusMarkdown();
-    }
+    // 2. Fetch contacts as lean JS objects for maximum speed
+    const contacts = await Contact.find({}).sort({ createdAt: -1 }).lean();
 
     return NextResponse.json({ contacts });
   } catch (error: any) {

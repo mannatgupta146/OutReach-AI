@@ -31,8 +31,8 @@ const sectionHeaders = {
     desc: 'An overview of the OutReach platform, prerequisite requirements, and environment settings.'
   },
   'smtp-setup': {
-    title: 'SMTP Configuration',
-    desc: 'Connect your Gmail address safely using Google App Passwords and verify server connectivity.'
+    title: 'Gmail OAuth Setup',
+    desc: 'Connect your Gmail address safely using 1-Click Google OAuth and verify server connectivity.'
   },
   'ai-personalization': {
     title: 'AI Outreach Personalization',
@@ -131,52 +131,23 @@ function DocsContent() {
   const steps = [
     {
       num: '01',
-      title: 'Google Account Portal',
-      desc: (
-        <span>
-          Open the official{' '}
-          <a
-            href="https://myaccount.google.com/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-0.5 text-primary hover:underline font-bold"
-          >
-            Google Account portal
-            <ArrowRight className="w-3 h-3" />
-          </a>{' '}
-          for your Gmail account.
-        </span>
-      )
+      title: 'Navigate to Settings',
+      desc: <span>Open the <strong className="text-stone-900 font-semibold">Settings Hub</strong> inside OutReach AI.</span>
     },
     {
       num: '02',
-      title: 'Navigate to Security',
-      desc: <span>Click the <strong className="text-stone-900 font-semibold">Security</strong> tab on the left-side navigation panel.</span>
+      title: 'Click Connect Gmail',
+      desc: <span>Locate the Direct Email Connector card and click <strong className="text-stone-900 font-semibold">Connect Gmail</strong>.</span>
     },
     {
       num: '03',
-      title: 'Enable 2-Step Verification',
-      desc: <span>Under &ldquo;How you sign in to Google&rdquo;, switch <strong className="text-stone-900 font-semibold">2-Step Verification</strong> to <span className="text-emerald-600 font-bold">ON</span>.</span>
+      title: 'Authorize Account',
+      desc: <span>Sign in to your Google Account and grant <strong className="text-stone-900 font-semibold">Gmail Outbound Send</strong> permissions.</span>
     },
     {
       num: '04',
-      title: 'Search App Passwords',
-      desc: <span>Search for &ldquo;App passwords&rdquo; in the search box at the top of the portal.</span>
-    },
-    {
-      num: '05',
-      title: 'Generate secure Key',
-      desc: <span>Name the app (e.g. <code className="bg-[#f5f2e5] border border-[#e6e2d3] px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs font-semibold">OutReach AI</code>) and click <strong className="text-stone-900 font-semibold">Create</strong>.</span>
-    },
-    {
-      num: '06',
-      title: 'Copy the Passcode',
-      desc: <span>Copy the 16-character passcode inside the yellow popup box (e.g. <code className="bg-[#f5f2e5] border border-[#e6e2d3] px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs font-semibold">abcd efgh ijkl mnop</code>).</span>
-    },
-    {
-      num: '07',
-      title: 'Configure environment',
-      desc: <span>Paste it as <code className="bg-[#f5f2e5] border border-[#e6e2d3] px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs font-semibold">SMTP_PASS</code> inside <code className="bg-[#f5f2e5] border border-[#e6e2d3] px-1.5 py-0.5 rounded text-stone-900 font-mono text-xs font-semibold">.env.local</code>.</span>
+      title: 'Automated Transport Active',
+      desc: <span>Your Gmail connection is instantly activated with zero technical setup.</span>
     }
   ];
 
@@ -211,7 +182,7 @@ function DocsContent() {
                     OutReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, OutReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
                   </p>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
-                    Instead of copying and pasting static templates, OutReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches, and dispatch messages directly from your personal Gmail box using secure SMTP connections.
+                    Instead of copying and pasting static templates, OutReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches, and dispatch messages directly from your personal Gmail box using 1-Click Google OAuth Direct Transport.
                   </p>
                 </div>
 
@@ -229,12 +200,9 @@ function DocsContent() {
                         const envString = `# MongoDB Database Connection
 MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/jobreach
 
-# SMTP Server Credentials
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=yourname@gmail.com
-SMTP_PASS=abcd efgh ijkl mnop
+# Google OAuth Credentials
+GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your_google_client_secret
 
 # AI API Keys
 GEMINI_API_KEY=your_gemini_api_key_here
@@ -260,16 +228,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     >
                       {copiedEnv ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
                     </button>
-                    <div className="bg-stone-900 text-stone-100 p-5 rounded-xl font-mono text-[13px] overflow-x-auto shadow-sm select-all space-y-1">
+                    <div className="bg-stone-900 text-stone-100 p-5 rounded-xl font-mono text-[13px] overflow-x-auto shadow-sm select-text space-y-1">
                       <div className="text-stone-500"># MongoDB Database Connection</div>
                       <div className="text-emerald-400">MONGODB_URI=<span className="text-stone-300">mongodb+srv://&lt;username&gt;:&lt;password&gt;@cluster0.mongodb.net/jobreach</span></div>
                       <br />
-                      <div className="text-stone-500"># SMTP Server Credentials</div>
-                      <div className="text-emerald-400">SMTP_HOST=<span className="text-stone-300">smtp.gmail.com</span></div>
-                      <div className="text-emerald-400">SMTP_PORT=<span className="text-stone-300">587</span></div>
-                      <div className="text-emerald-400">SMTP_SECURE=<span className="text-stone-300">false</span> <span className="text-stone-500"># true for port 465, false for 587</span></div>
-                      <div className="text-emerald-400">SMTP_USER=<span className="text-stone-300">yourname@gmail.com</span></div>
-                      <div className="text-emerald-400">SMTP_PASS=<span className="text-stone-300">abcd efgh ijkl mnop</span> <span className="text-stone-500"># 16-character App Password</span></div>
+                      <div className="text-stone-500"># Google OAuth Credentials</div>
+                      <div className="text-emerald-400">GOOGLE_CLIENT_ID=<span className="text-stone-300">your_google_client_id.apps.googleusercontent.com</span></div>
+                      <div className="text-emerald-400">GOOGLE_CLIENT_SECRET=<span className="text-stone-300">your_google_client_secret</span></div>
                       <br />
                       <div className="text-stone-500"># AI API Keys</div>
                       <div className="text-emerald-400">GEMINI_API_KEY=<span className="text-stone-300">your_gemini_api_key_here</span></div>
@@ -325,16 +290,16 @@ OPENROUTER_MODEL=openai/gpt-4o`;
             {activeSection === 'smtp-setup' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div id="step-by-step" className="space-y-6 scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Play className="w-5 h-5 text-stone-600" /> Step-by-Step Setup</h3>
+                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Play className="w-5 h-5 text-stone-600" /> 1-Click Google OAuth Direct Setup</h3>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
-                    To send emails on your behalf, OutReach AI uses Nodemailer connected to a standard SMTP transfer layer. Because Google enforces strict authentication filters on Gmail, traditional account passwords will be rejected. You must set up a dedicated <strong className="text-stone-900 font-bold">App Password</strong>.
+                    To send emails on your behalf, OutReach AI uses <strong className="text-stone-900 font-bold">1-Click Google OAuth 2.0 Direct Transport</strong>. Simply click "Connect Gmail" in Settings to authorize outbound email dispatches.
                   </p>
 
                   <div className="space-y-8 pt-2">
                     {/* Steps instructions */}
                     <div className="space-y-5 max-w-2xl">
-                      <div className="p-4 bg-amber-50/60 border border-amber-200/60 rounded-xl text-sm text-amber-800 leading-relaxed">
-                        <strong className="font-extrabold text-amber-900">Security Requirement:</strong> App Passwords require 2-Step Verification to be turned <span className="font-black">ON</span>. If this settings is disabled, App Passwords will not show up in searches.
+                      <div className="p-4 bg-emerald-50/60 border border-emerald-200/60 rounded-xl text-sm text-emerald-900 leading-relaxed">
+                        <strong className="font-extrabold text-emerald-950">Zero-Friction Authentication:</strong> 1-Click Google OAuth manages tokens automatically. No technical configuration or passwords required.
                       </div>
 
                       <div className="relative border-l border-stone-200 ml-3 pl-6 space-y-5">
@@ -526,7 +491,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          Make sure your email address is correct in the settings. You cannot use your normal Google password here. You must use a special 16-letter "App Password" without any spaces.
+                          Click "Connect Gmail" in Settings to re-authorize your 1-Click Google OAuth session.
                         </p>
                       </div>
                     </div>

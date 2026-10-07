@@ -9,7 +9,7 @@ OutReach AI is an intelligent, full-stack Next.js application designed to automa
 ### 1. Prerequisites
 - **Node.js**: `v20+` or `v22+`
 - **MongoDB**: Ensure a local instance is running (`mongodb://localhost:27017/outreach`) or obtain a MongoDB Atlas URL.
-- **Outbound Email**: A Gmail or standard SMTP account. For Gmail, you will need to generate an **App Password** from your Google Account security settings.
+- **Outbound Email**: A Gmail account connected via 1-Click Google OAuth directly in Settings.
 
 ### 2. Installation
 Install the dependencies directly in the project directory:
@@ -26,8 +26,8 @@ Open [`.env.local`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/
 ```env
 MONGODB_URI=mongodb://127.0.0.1:27017/outreach
 MISTRAL_API_KEY=your_mistral_key
-SMTP_USER=your_email@gmail.com
-SMTP_PASS=your_gmail_app_password
+GOOGLE_CLIENT_ID=your_google_client_id
+GOOGLE_CLIENT_SECRET=your_google_client_secret
 ```
 
 ### 4. Running Locally
@@ -49,4 +49,4 @@ Additionally, detailed engineering files are maintained inside the [`docs/`](fil
 2. **[`TechStack.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/TechStack.md) (Technology Stack Specs)**: Detailed descriptions of the frontend styling (Tailwind CSS, Lucide Icons), backend (Next.js serverless routing), database models (Mongoose), and parsing engines used.
 3. **[`Architecture.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Architecture.md) (System Architecture & Data Flows)**: Features a Mermaid flow diagram detailing the upload, extraction, AI draft generation, and Nodemailer email dispatch sequences.
 4. **[`Context.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Context.md) (Business & Outbound Best Practices)**: Contains guidelines on cold email lengths, personalization styles, data security/privacy configurations, and Gmail anti-spam sending strategies.
-5. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md) (Developer logs & Decisions)**: Records architectural decisions (such as using SMTP App Passwords instead of OAuth 2.0 to reduce user friction) and notes on bugs resolved.
+5. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md) (Developer logs & Decisions)**: Records architectural decisions (such as using 1-Click Google OAuth Direct Transport) and notes on bugs resolved.

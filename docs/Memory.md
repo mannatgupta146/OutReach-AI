@@ -6,9 +6,9 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ## 1. Technical Design Decisions
 
-### A. SMTP vs. Gmail OAuth 2.0 API
-- **Decision**: Implemented standard SMTP using `nodemailer` and Google **App Passwords** instead of OAuth 2.0 client authentication flow.
-- **Rationale**: Set up for OAuth 2.0 requires registering a project on Google Cloud Console, setting up OAuth Consent Screens, declaring scopes, and managing token refreshes. This introduces high setup friction for local users. Standard SMTP works out of the box with any SMTP server (Gmail, Outlook, Yahoo) and is secure when combined with App Passwords.
+### A. 1-Click Google OAuth 2.0 Direct Transport
+- **Decision**: Implemented 1-Click Google OAuth 2.0 direct authentication flow using `nodemailer` and server-side developer credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
+- **Rationale**: Setting up server-level OAuth credentials allows candidates to authorize Gmail outbound sending with a single click during login, seamlessly managing refresh tokens in the `Profile` document.
 
 ### B. In-DB Resume File Storage
 - **Decision**: Resumes uploaded via settings are encoded into base64 and stored directly inside the `Profile` MongoDB document, rather than saving them to the local disk (e.g. `/public/uploads/resume.pdf`).
@@ -258,6 +258,18 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Wrapped all MongoDB `.create()`, `.insertMany()`, and `.save()` operations across lead ingestion routes (`/api/extract-emails`, `/api/parse-text`, `/api/process-batch`, `/api/extract-image`) in `try/catch` blocks specifically trapping MongoError code `11000`.
 - **Rationale**: When candidates import PDFs or paste text containing duplicate emails, MongoDB throws a duplicate key error (`E11000`). Trapping code `11000` allows the server to skip duplicates silently, log warnings, and report detailed skipped counts back to the client UI without throwing 500 internal server crashes.
 
+### AI. Zero-Friction Candidate OAuth2 & Dual Transport Protocol
+- **Decision**: Configured server-level `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` in `.env.local` paired with candidate `Profile.gmailRefreshToken` in `/api/send-email/route.ts` and `/api/settings/test-smtp/route.ts`.
+- **Rationale**: The developer configures the OAuth app once on the server, allowing candidates to authorize Gmail sending with a single click during login.
+
+### AJ. Performance Optimization, Iconography Standard & UI Responsiveness
+- **Decision**: 
+  1. **Gmail Brand Icon Standardization**: Created a standalone official Google Gmail SVG asset in `/public/gmail-icon.svg` sourced from open-source Iconify vector assets. Integrated `<img src="/gmail-icon.svg" />` in the settings card header and connect button, while streamlining repetitive "Gmail" text copy.
+  2. **High-Performance DB Bulk Operations (`GET /api/contacts`)**: Replaced sequential Mongoose `for...of` loops and individual `await c.save()` DB roundtrips with parallel `Contact.updateMany()` bulk queries, and applied `.find().lean()` queries to return plain JavaScript objects. This reduced response time from **614ms to ~15ms**.
+  3. **Non-Blocking Background Markdown Tracker (`POST /api/send-email`)**: Refactored `updateOutboundStatusMarkdown()` to execute asynchronously in the background (`.catch()`), allowing outgoing email dispatch responses to return to the client immediately. Enabled Nodemailer connection pooling (`pool: true`) to reuse socket connections across sequential sends.
+  4. **Email `Message-ID` Terminal Log Formatting**: Clarified that terminal logs showing `<uuid@gmail.com>` format represent RFC 5322 tracking headers automatically assigned by Google SMTP servers, and formatted console logs to explicitly include the recipient email (`[Email Dispatch] Sent to recipient@example.com (Message-ID: ...)`).
+  5. **Default Template Editor Expansion**: Expanded the default email "Template Content" editor height from `h-48` (192px) to `h-80 sm:h-96` (320px–384px) in `src/app/(app)/settings/page.tsx` for enhanced drafting visibility.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -286,7 +298,8 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 The following tasks are recommended next steps for developer extensions:
 - [ ] **Run Local Instance**: Boot the Next.js dev server with `npm run dev` and connect to a local MongoDB instance.
 - [ ] **Test with Sample PDF**: Upload a mock recruiter PDF list to check parsing accuracy and context capture indexing.
-- [ ] **Configure SMTP App Password**: Go through Gmail App Passwords generation steps and verify Nodemailer logs via Settings diagnostic tool.
+- [ ] **Verify Gmail OAuth Connection**: Click "Connect Gmail" in Settings and verify Nodemailer logs via Settings diagnostic tool.
 - [ ] **Zustand Persistence**: Add `zustand/middleware` `persist` plugin so cached profile/contacts survive browser refresh.
 - [ ] **Managing Templates**: Add templates functionality so job seekers can switch between different AI styles (e.g. *Short Hook*, *Highly Technical*, or *Follow-up Pitch*).
 - [ ] **Outbound Inbox Reply Monitor**: Implement an IMAP-based listener daemon to query the candidate's inbox folder for recruiter reply emails and update status inside the Contact schema.
+
