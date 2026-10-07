@@ -15,7 +15,15 @@ export async function GET() {
 
     let requiresSave = false;
     for (const c of contacts) {
-      if (c.status === 'generating' && c.body && c.subject) {
+      if (c.status === 'generating') {
+        if (c.body && c.subject) {
+          c.status = 'generated';
+        } else {
+          c.status = 'extracted';
+        }
+        await c.save();
+        requiresSave = true;
+      } else if (c.status === 'sending') {
         c.status = 'generated';
         await c.save();
         requiresSave = true;

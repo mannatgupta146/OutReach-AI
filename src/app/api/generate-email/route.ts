@@ -26,16 +26,59 @@ export async function POST(req: NextRequest) {
     const candidateBio = profile?.bio || 'A professional looking for new career opportunities.';
     const candidateLinks: { label: string; url: string }[] = profile?.links || [];
 
-    // Auto-match targeted resume template bioHook if role matches
+    // Template Matching Logic with Strict Role Differentiation
     let effectiveBio = candidateBio;
     let matchedTpl: any = null;
-    if (profile?.resumeTemplates && profile.resumeTemplates.length > 0 && (contact.role || contact.rawContext)) {
-      const roleText = `${contact.role || ''} ${contact.rawContext || ''}`.toLowerCase();
-      matchedTpl = profile.resumeTemplates.find((t: any) => {
-        if (!t.roleCategory) return false;
-        const catKeywords = t.roleCategory.toLowerCase().split(/[\s/]+/);
-        return catKeywords.some((kw: string) => kw.length > 2 && roleText.includes(kw));
-      });
+
+    const normalizeRole = (r?: string) => {
+      if (!r) return '';
+      return r
+        .toLowerCase()
+        .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '')
+        .replace(/[^a-z0-9]/g, '');
+    };
+    const contactRoleNorm = normalizeRole(contact.role);
+    const defaultRoleNorm = normalizeRole(profile?.targetRole);
+
+    // 1. If contact role is explicitly set and differs from candidate default role, search saved resumeTemplates
+    if (profile?.resumeTemplates && profile.resumeTemplates.length > 0 && contactRoleNorm && contactRoleNorm !== defaultRoleNorm) {
+      const contactRoleText = (contact.role || '').toLowerCase();
+      const contextText = (contact.rawContext || '').toLowerCase();
+      const fullTextLower = `${contactRoleText} ${contextText}`.trim();
+
+      let bestScore = 0;
+
+      for (const tpl of profile.resumeTemplates) {
+        if (!tpl.roleCategory && !tpl.name) continue;
+
+        const catLower = (tpl.roleCategory || '').toLowerCase().trim();
+        const catNorm = normalizeRole(tpl.roleCategory);
+        const tplNameLower = (tpl.name || '').toLowerCase().trim();
+
+        let score = 0;
+
+        // Exact or direct category match (highest precision)
+        if (catNorm && contactRoleNorm === catNorm) {
+          score += 20;
+        } else if (catLower && contactRoleText.includes(catLower)) {
+          score += 15;
+        } else if (catLower && fullTextLower.includes(catLower)) {
+          score += 10;
+        } else if (tplNameLower && fullTextLower.includes(tplNameLower)) {
+          score += 8;
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          matchedTpl = tpl;
+        }
+      }
+
+      // Only accept matchedTpl if confidence score is strong (>= 10)
+      if (bestScore < 10) {
+        matchedTpl = null;
+      }
+
       if (matchedTpl) {
         const rawContent = matchedTpl.template || matchedTpl.bioHook || '';
         const cleanedBioContext = rawContent
@@ -44,7 +87,7 @@ export async function POST(req: NextRequest) {
           .replace(/\[Your Name\][\s\S]*$/i, '')
           .trim();
         if (cleanedBioContext) {
-          effectiveBio = `[Targeted ${matchedTpl.roleCategory} Candidate Context]: ${cleanedBioContext}\n\n[General Background]: ${candidateBio}`;
+          effectiveBio = `[Targeted ${matchedTpl.roleCategory || matchedTpl.name} Candidate Context]: ${cleanedBioContext}\n\n[General Background]: ${candidateBio}`;
         }
       }
     }
@@ -150,64 +193,61 @@ Return ONLY valid JSON in this exact format:
       required: ["name", "company", "role", "subject", "body"]
     };
 
-    const hasJobDescription = contact.rawContext && contact.rawContext.trim().length > 10;
+    const forceAI = body.forceAI === true;
+    const templateToUse = matchedTpl?.template || matchedTpl?.bioHook || profile?.defaultTemplate;
+    const subjectToUse = matchedTpl?.subject || profile?.defaultSubject;
 
-    if (!hasJobDescription && profile?.defaultTemplate) {
-      const tplName = contact.name || 'Hiring Team';
-      const tplRole = contact.role || profile.targetRole || 'Software Engineer';
-      const tplCompany = contact.company || 'your company';
-      
-      let body = profile.defaultTemplate
-        .replace(/\[Recruiter Name\]/gi, tplName)
-        .replace(/\[Company\]/gi, tplCompany)
-        .replace(/\[Target Role\]/gi, tplRole)
-        .replace(/\[Job Title\]/gi, tplRole)
-        .replace(/\[Company Name\]/gi, tplCompany)
-        .replace(/\[Your Name\]/gi, candidateName)
-        .replace(/\[Name\]/gi, candidateName);
+    const tplName = contact.name || 'Hiring Team';
+    const tplRole = contact.role || profile?.targetRole || matchedTpl?.roleCategory || '';
+    const tplCompany = contact.company || 'your company';
 
-      if (body.includes('[Links]')) {
-        body = body.replace(/\[Links\]/gi, formattedLinks);
-      } else {
-        const signature = `Best regards,\n${candidateName}${signatureLinks}`;
-        if (!body.includes(candidateName)) {
-          body += `\n\n${signature}`;
-        }
-      }
-
-      let finalSubject = profile.defaultSubject || `Application for ${tplRole} position${tplCompany ? ` at ${tplCompany}` : ''} - ${candidateName}`;
-      
-      // Parse placeholders in the subject if any (including bold markdown)
-      finalSubject = finalSubject
+    const replacePlaceholders = (textStr: string) => {
+      if (!textStr) return '';
+      let res = textStr
         .replace(/\*\*\[Recruiter Name\]\*\*/gi, tplName)
         .replace(/\*\*\[Company\]\*\*/gi, tplCompany)
+        .replace(/\*\*\[Company Name\]\*\*/gi, tplCompany)
         .replace(/\*\*\[Target Role\]\*\*/gi, tplRole)
         .replace(/\*\*\[Job Title\]\*\*/gi, tplRole)
-        .replace(/\*\*\[Company Name\]\*\*/gi, tplCompany)
+        .replace(/\*\*\[Your Name\]\*\*/gi, candidateName)
         .replace(/\[Recruiter Name\]/gi, tplName)
         .replace(/\[Company\]/gi, tplCompany)
+        .replace(/\[Company Name\]/gi, tplCompany)
         .replace(/\[Target Role\]/gi, tplRole)
         .replace(/\[Job Title\]/gi, tplRole)
-        .replace(/\[Company Name\]/gi, tplCompany)
         .replace(/\[Your Name\]/gi, candidateName)
         .replace(/\[Name\]/gi, candidateName);
 
-      // Clean up any bold markdown from the body
-      body = body.replace(/\*\*(.*?)\*\*/g, '$1');
+      if (res.includes('[Links]')) {
+        res = res.replace(/\[Links\]/gi, formattedLinks);
+      }
+      return res.replace(/\*\*(.*?)\*\*/g, '$1');
+    };
 
-      // Legacy fallback: parse out Subject: if it was embedded inside defaultTemplate
-      const subjectMatch = body.match(/^Subject:\s*(.*)/im);
+    // Standard behavior: ALWAYS use saved role template or default template if present to save AI credits!
+    if (templateToUse) {
+      let bodyText = replacePlaceholders(templateToUse);
+
+      if (!templateToUse.includes('[Links]') && !bodyText.includes(candidateName)) {
+        bodyText += `\n\nBest regards,\n${candidateName}${signatureLinks}`;
+      }
+
+      let finalSub = subjectToUse
+        ? replacePlaceholders(subjectToUse)
+        : `Application for ${tplRole} position${tplCompany ? ` at ${tplCompany}` : ''} - ${candidateName}`;
+
+      const subjectMatch = bodyText.match(/^Subject:\s*(.*)/im);
       if (subjectMatch) {
-         finalSubject = subjectMatch[1].trim();
-         body = body.replace(subjectMatch[0], '').trim();
+        finalSub = subjectMatch[1].trim();
+        bodyText = bodyText.replace(subjectMatch[0], '').trim();
       }
 
       aiResult = {
         name: tplName,
         company: tplCompany,
         role: tplRole,
-        subject: finalSubject,
-        body: body
+        subject: finalSub,
+        body: bodyText
       };
     } else {
       try {

@@ -86,16 +86,16 @@ flowchart TD
    - The email and this text slice are stored in the `Contact` collection in MongoDB with a default status of `extracted`.
 6. The Dashboard calls `invalidateContacts()` on the Zustand store so the Contacts page re-fetches fresh data on next visit.
 
-### B. AI Email Personalization Sequence
-1. The user clicks **Generate AI Email** for a contact.
-2. The server queries MongoDB for:
-   - The candidate's `Profile` details (name, email, and bio).
-   - The `Contact` document (which contains the `rawContext` extracted from the PDF, or explicitly provided `role` and `company` from manual entry).
-3. The server builds a structured system prompt that orders the LLM to extract company details and write a cold email referencing the candidate's achievements.
-4. The LLM (Gemini/Mistral/Groq/OpenRouter quadruple-failover with strict 45s timeouts and strict schema enforcement) parses the context and returns a JSON payload containing `name`, `company`, `role`, `subject`, and `body`.
-5. If the AI APIs fail or timeout, the system instantly catches the error and generates an explicit bracketed fallback template (`[Job Title]`, `[Company Name]`) to guarantee the user always receives a working draft.
-6. The API route updates the contact in MongoDB and flags the status as `generated`.
-7. `syncContacts()` updates the Zustand store with the refreshed list to keep the dashboard stats current.
+### B. AI Email Personalization & Saved Template Auto-Matching Sequence
+1. The user clicks **Generate AI Email** for a contact or initiates a bulk generation batch.
+2. **Template Match Check (0 Credit Burn)**: The server queries MongoDB for saved **Role Resume Templates** (`profile.resumeTemplates`) and candidate **Default Cold Email Templates** (`profile.defaultTemplate`).
+   - The engine strips seniority noise (*Junior*, *Senior*, *Sr.*, *Jr.*, *Lead*, *Staff*, *Principal*, *Associate*) from the contact's role using `cleanSeniorityPrefixes` in `roleUtils.ts`.
+   - It performs dynamic token-overlap and substring matching comparing the contact role against saved template categories and titles.
+   - If a matching template is found, the system performs direct variable substitution (`[Recruiter Name]`, `[Company]`, `[Target Role]`, `[Your Name]`, `[Links]`) **without making AI API calls or burning credits**.
+3. **AI Fallback Branch**: If no saved template matches, the server builds a structured prompt with the candidate's `Profile` bio and contact `rawContext`.
+4. The LLM (`gemini-3.6-flash`, Mistral, Groq, OpenRouter failover) parses context and returns structured JSON (`subject`, `body`, `company`, `role`).
+5. If AI APIs fail or timeout, the system falls back to an explicit bracketed template (`[Job Title]`, `[Company Name]`) to guarantee a working draft.
+6. The API route updates the contact in MongoDB, flags status as `generated`, and syncs state to the global store.
 
 ### C. SMTP Dispatching Sequence
 1. The user triggers email dispatching for a `generated` contact.
@@ -156,8 +156,11 @@ The application utilizes Next.js Route Groups to separate the public-facing land
 - `name` (String): Candidate name.
 - `email` (String): Candidate return email address.
 - `bio` (String): Professional skills bio.
-- `resumeName` (String, Optional): Filename of the resume PDF.
-- `resumeBase64` (String, Optional): Base64-encoded string representation of the PDF file.
+- `targetRole` (String, Optional): Candidate default target job role (e.g. "Full Stack & AI Engineer").
+- `defaultTemplate` (String, Optional): Default cold email template string with variable placeholders (`[Recruiter Name]`, `[Company]`, `[Target Role]`, `[Your Name]`, `[Links]`).
+- `resumeTemplates` (Array of `{ id, name, roleCategory, isDefault, resumeName, fileUrl, bioHook }`): Specialized role-based resume templates.
+- `resumeName` (String, Optional): Filename of the default resume PDF.
+- `resumeBase64` (String, Optional): Base64-encoded string representation of the default PDF file.
 - `resumeMimeType` (String): Defaults to `application/pdf`.
 - `hasResume` (Boolean): Convenience flag indicating whether a resume has been uploaded.
 - `links` (Array of `{label, url}`): Optional profile links (GitHub, LinkedIn, Portfolio, custom).

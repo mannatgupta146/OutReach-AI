@@ -241,19 +241,22 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. **Timeout Extension**: Increased `generateText` HTTP timeouts from **10s to 30s** (`signal: AbortSignal.timeout(30000)`) and set `maxOutputTokens: 2048` across AI providers (`src/lib/ai.ts`), eliminating mid-sentence fetch aborts (`...with hands-on`).
   4. **Prose Instructions**: Updated system prompts to strictly forbid bullet points (`*`), markdown bold (`**`), and attribute headers, requesting flowing 2-paragraph prose starting with `Subject:`.
 
-### AD. OpenRouter Credit Token Optimization, Gemini 503 Auto-Retry & Robust Role Template Placeholder Fallback
-- **Decision**: Resolved API failures (OpenRouter 402, Gemini 503) and upgraded saved role template fallback processing in `src/lib/ai.ts` and `src/app/api/generate-email/route.ts`.
-- **Rationale & Fixes**:
-  1. **OpenRouter Token Optimization (`max_tokens: 1024`)**: Requesting `max_tokens: 2048` triggered OpenRouter Error `402 Payment Required` when user account balances only allowed up to ~2016 tokens. Lowered `max_tokens` for OpenRouter across `generateText`, `generateStructuredData`, and `extractFromImage` to `1024` tokens, keeping requests well within key limits without throwing 402 errors.
-  2. **Gemini 503 Auto-Retry**: Added a 1.2-second pause and automatic single-retry loop (`if (!response.ok && (response.status === 503 || response.status === 429))`) in `runGemini` inside `src/lib/ai.ts` to cleanly recover from transient Google Gemini model overload spikes (`UNAVAILABLE`).
-  3. **Comprehensive Placeholder Replacement for Saved Role Templates**: Upgraded the fallback template engine in `/api/generate-email/route.ts` to replace all template tokens (`[Recruiter Name]`, `[Company]`, `[Company Name]`, `[Target Role]`, `[Job Title]`, `[Your Name]`, `[Name]`, `[Links]`) and strip markdown bold wrappers (`**[Recruiter Name]**`), ensuring candidates' saved role templates render completely whenever AI providers failover.
+### AF. Global Background Action Context & Route Navigation Persistence
+- **Decision**: Elevated batch operations (`bulkGenerateEmails`, `bulkSendEmails`, `bulkProcessBatch`) to `BulkActionProvider` wrapping the root `AppLayout`, synced active job state to `localStorage` (`jobreach_active_job`), and added self-healing status recovery to `/api/contacts`.
+- **Rationale**: When using local page state hooks, switching tabs or navigating between screens unmounts the page component, aborting active background jobs. Lifting execution loops to the global React layout allows processing to run continuously in the background while candidates navigate `/dashboard`, `/contacts`, `/settings`, `/analytics`, or `/documentation`. A fixed floating banner at the bottom right provides real-time status and a manual "Stop" button. `localStorage` job state sync re-attaches the widget across hard browser refreshes.
 
-### AE. Dashboard Paste Form Detected Emails Container Capping & Overflow Guard
-- **Decision**: Fixed UI layout overflow in `src/app/(app)/dashboard/page.tsx` when candidates paste large text blocks containing dozens or hundreds of recruiter emails.
-- **Rationale & Fixes**:
-  - The `Detected emails:` container previously rendered an un-capped flex wrap of pill spans. For large inputs (80+ emails), the box expanded downwards, pushing form elements out of bounds and covering up the `Next Steps` text and the `Extract & Save Contacts` submit button.
-  - Applied `max-h-24 overflow-y-auto` and `shrink-0` to cap the detected email preview container height at ~96px with a smooth scrollbar.
-  - Added a dynamic header showing total email count e.g. `📧 Detected emails (81):` and a `Scroll to view all` helper indicator when >8 emails are present.
+### AG. Scalable Dynamic Role Template Auto-Matching & AI Credit Protection
+- **Decision**: Re-architected `/api/generate-email/route.ts` to prioritize saved **Role Resume Templates** (`profile.resumeTemplates`) and **Default Cold Email Templates** (`profile.defaultTemplate`) over unnecessary AI credit consumption.
+- **Rationale & Mechanics**:
+  1. **Zero AI Credit Burn**: If a candidate has a saved Role Resume Template or Default Cold Email Template matching a lead's target role, `/api/generate-email` performs instant variable substitution (`[Recruiter Name]`, `[Company]`, `[Target Role]`, `[Your Name]`, `[Links]`) **without invoking AI APIs**.
+  2. **Dynamic Token-Overlap Matching**: Replaced static hardcoded category strings with a dynamic token-overlap and substring-matching engine that evaluates stored template categories and titles dynamically without hardcoding role strings.
+  3. **Seniority & Noise Removal**: Integrated `cleanSeniorityPrefixes` in `src/lib/roleUtils.ts` and updated `normalizeRole` to strip seniority terms (`Junior`, `Senior`, `Sr.`, `Jr.`, `Lead`, `Staff`, `Principal`, `Associate`, `Level 1/2`). This maps roles cleanly (e.g. *Junior Frontend Developer* -> *Frontend*, *Sr. Backend Engineer* -> *Backend*).
+  4. **Target Role Form & DB Pre-Population**: Updated `sanitizeTargetRole` in `src/lib/roleUtils.ts` to preserve user-entered target roles without stripping titles, and pre-populated `Target Job Role` in the Edit Recruiter Details modal in `contacts/page.tsx` with `contact.role || storeProfile?.targetRole`.
+  5. **AI Failover & Credit Limit Optimization**: Standardized Gemini REST API model targets (`gemini-3.6-flash`) and reduced OpenRouter `max_tokens` to `500` to prevent `402 Payment Required` credit limit errors.
+
+### AH. Global E11000 Duplicate Key Handling & Zero-Crash Ingestion
+- **Decision**: Wrapped all MongoDB `.create()`, `.insertMany()`, and `.save()` operations across lead ingestion routes (`/api/extract-emails`, `/api/parse-text`, `/api/process-batch`, `/api/extract-image`) in `try/catch` blocks specifically trapping MongoError code `11000`.
+- **Rationale**: When candidates import PDFs or paste text containing duplicate emails, MongoDB throws a duplicate key error (`E11000`). Trapping code `11000` allows the server to skip duplicates silently, log warnings, and report detailed skipped counts back to the client UI without throwing 500 internal server crashes.
 
 ---
 

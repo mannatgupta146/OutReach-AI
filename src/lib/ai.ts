@@ -1,10 +1,15 @@
+function resolveGeminiModel(rawModel?: string): string {
+  const trimmed = (rawModel || process.env.GEMINI_MODEL || '').trim();
+  return trimmed || 'gemini-3.6-flash';
+}
+
 export async function generateText(
   prompt: string,
   fallbackToGemini = true,
   primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
 ): Promise<string> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.6-flash').trim();
+  const geminiModel = resolveGeminiModel();
 
   const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
   const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
@@ -63,7 +68,7 @@ export async function generateText(
   };
 
   const runGemini = async () => {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
+    let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -72,6 +77,21 @@ export async function generateText(
       }),
       signal: AbortSignal.timeout(30000)
     });
+
+    if (!response.ok && (response.status === 503 || response.status === 429)) {
+      // Retry using gemini-3.6-flash model
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${geminiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { maxOutputTokens: 2048 }
+        }),
+        signal: AbortSignal.timeout(30000)
+      });
+    }
+
     if (!response.ok) throw new Error(`Gemini Error: ${await response.text()}`);
     const data = await response.json();
     return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -119,7 +139,7 @@ export async function generateStructuredData(
   primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
 ): Promise<any> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.6-flash').trim();
+  const geminiModel = resolveGeminiModel();
 
   const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
   const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
@@ -149,9 +169,9 @@ export async function generateStructuredData(
       });
 
       if (!response.ok && (response.status === 503 || response.status === 429)) {
-        // Quick 1.2s delay & retry on temporary 503 high demand spike
-        await new Promise((resolve) => setTimeout(resolve, 1200));
-        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
+        // Quick 1s delay & retry using gemini-3.6-flash model
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${geminiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -314,7 +334,7 @@ export async function extractFromImage(
   primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
 ): Promise<any> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.6-flash').trim();
+  const geminiModel = resolveGeminiModel();
 
   const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
 

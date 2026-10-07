@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
-IMPORTANT: Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering candidate role (e.g. "Full Stack & AI Engineer", "Backend Developer"). NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
+IMPORTANT: Focus on the core technical field (e.g. Frontend, Backend, Fullstack Engineer, Software Engineer). Do NOT include seniority prefixes like "Junior", "Senior", "Sr.", "Jr.", "Lead", or "Staff" in the Target Job Role. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering candidate role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
 If a name is missing, use "Hiring Team". If a company is missing, you MUST infer it from the email domain (e.g., john@acme.com -> "Acme").
 
 CANDIDATE BIO FOR ROLE MATCHING:

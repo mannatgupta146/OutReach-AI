@@ -82,20 +82,23 @@ This document is a fully independent tracker for active and recently completed i
 
 ---
 
-### 8. OpenRouter Credit Token Optimization, Gemini 503 Auto-Retry & Role Template Fallback
+### 10. Global Background Task Persistence & Uninterrupted Page Navigation
 - **What was done**:
-  - **OpenRouter Token Optimization (`max_tokens: 1024`)**: Reduced `max_tokens` from 2048 to 1024 across OpenRouter calls in `src/lib/ai.ts`, eliminating `402 Payment Required` errors for accounts with limited credit balances.
-  - **Gemini 503 Auto-Retry**: Added a 1.2-second pause and retry loop in `runGemini` inside `src/lib/ai.ts` to automatically recover from temporary 503 high-demand server spikes (`UNAVAILABLE`).
-  - **Saved Role Template Placeholder Fallback**: Updated `/api/generate-email/route.ts` so fallback templates populated from candidate's saved **Role Resumes** automatically replace `[Recruiter Name]`, `[Company]`, `[Company Name]`, `[Target Role]`, `[Job Title]`, `[Your Name]`, `[Name]`, `[Links]` and strip markdown formatting.
-- **Tech Stack**: Next.js App Router, TypeScript, OpenRouter API, Gemini AI SDK, Mongoose.
+  - **Global Context Lift (`BulkActionContext.tsx`)**: Elevated batch operations (`bulkGenerateEmails`, `bulkSendEmails`, `bulkProcessBatch`) to `BulkActionProvider` wrapping the root `AppLayout`.
+  - **Uninterrupted Route Switching**: Navigating between pages (`/dashboard`, `/contacts`, `/settings`, `/analytics`, `/documentation`) **does not pause or terminate** active email generation or lead extraction processes.
+  - **App-Wide Floating Progress Banner**: Implemented a fixed, persistent progress banner anchored at the bottom right corner of all pages, showing real-time batch progress (e.g. *Personalizing draft 3/10*), item counts, and a manual "Stop" button.
+  - **Refresh State Sync & DB Self-Healing**: Synced active batch status to `localStorage` (`jobreach_active_job`). Updated `/api/contacts` GET handler with automatic recovery to heal contacts stuck in `generating` or `sending` states upon browser refresh.
+- **Tech Stack**: Next.js App Router, React Context API, Zustand, `localStorage`, Lucide Icons.
 
 ---
 
-### 9. Dashboard Detected Emails UI Overflow & Scroll Capping
+### 11. Scalable Dynamic Role Template Auto-Matching & AI Credit Protection
 - **What was done**:
-  - **Scroll Capping & Max Height**: Updated `Detected emails:` container in `src/app/(app)/dashboard/page.tsx` with `max-h-24 overflow-y-auto` and `shrink-0`.
-  - **Dynamic Count Badge**: Added real-time count summary (`📧 Detected emails (${detectedEmails.length}):`) and "Scroll to view all" hint when 8+ emails are detected.
-  - **Layout Preservation**: Prevents large pasted email lists (80+ leads) from expanding the form height or overlapping the "Extract & Save Contacts" submit button.
-- **Tech Stack**: Next.js App Router, Tailwind CSS, React State.
+  - **Zero AI Credit Burn**: Updated `/api/generate-email/route.ts` to check saved **Role Resume Templates** (`profile.resumeTemplates`) and **Default Cold Email Templates** (`profile.defaultTemplate`). If a saved template is present, it renders directly via variable substitution (`[Recruiter Name]`, `[Company]`, `[Target Role]`, `[Your Name]`, `[Links]`) **without making AI API calls or burning credits**.
+  - **Dynamic Token-Overlap Matching Engine**: Replaced hardcoded category checks with a dynamic token-overlap and substring-matching engine. It tokenizes stored template categories and titles and evaluates similarity scores against contact roles without hardcoded role strings.
+  - **Seniority Noise Removal**: Added `cleanSeniorityPrefixes` in `src/lib/roleUtils.ts` and updated `normalizeRole` to strip seniority terms (`Junior`, `Senior`, `Sr.`, `Jr.`, `Lead`, `Staff`, `Principal`, `Associate`, `Level 1/2`), cleanly mapping roles (*Junior Frontend Developer* -> *Frontend*, *Sr. Backend Engineer* -> *Backend*).
+  - **Form Pre-Populate & Target Role Fix**: Updated `sanitizeTargetRole` in `src/lib/roleUtils.ts` and pre-populated `Target Job Role` in the Edit Recruiter Details modal in `contacts/page.tsx` with `contact.role || storeProfile?.targetRole`.
+  - **AI Failover & Credit Limit Optimization**: Fixed Gemini REST API endpoint model targets (`gemini-3.6-flash`) and reduced OpenRouter `max_tokens` to `500` to prevent `402 Payment Required` credit limit errors.
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, OpenRouter API, Gemini AI SDK.
 
 

@@ -361,7 +361,7 @@ function ContactsWorkspaceContent() {
       name: contact.name || '',
       email: contact.email,
       company: contact.company || '',
-      role: contact.role || '',
+      role: contact.role || storeProfile?.targetRole || '',
     });
     setShowEditModal(true);
     setModalMessage({ text: '', type: '' });
@@ -1636,15 +1636,18 @@ function ContactsWorkspaceContent() {
 
                 <div>
                   <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
-                    Target / Recipient Title
+                    Target Job Role
                   </label>
                   <input
                     type="text"
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    placeholder="e.g. Hiring Manager, CTO, HR"
+                    placeholder="e.g. Full Stack & AI Engineer, Backend Developer, SDE"
                     className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
                   />
+                  <p className="text-[11px] text-stone-400 mt-1">
+                    Enter the candidate position (e.g. SDE, Fullstack). Do not enter HR or recruiter titles.
+                  </p>
                 </div>
 
                 {modalMessage.text && (

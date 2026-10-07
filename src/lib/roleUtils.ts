@@ -37,6 +37,15 @@ export const isNonTechnicalOrHr = isHRRole;
  * Sanitizes a target role string. If it is empty, non-technical, or an HR/Recruiter title,
  * returns fallback (or empty string).
  */
+export const cleanSeniorityPrefixes = (roleStr: string | undefined | null): string => {
+  if (!roleStr) return '';
+  return roleStr
+    .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '')
+    .replace(/^[\s•\-–—,]+/, '')
+    .replace(/[\s•\-–—,]+$/, '')
+    .trim();
+};
+
 export const sanitizeTargetRole = (role: string | undefined | null, fallback: string = ''): string => {
   if (!role) return fallback;
   const trimmed = role.trim();

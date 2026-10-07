@@ -24,10 +24,12 @@ import AISelector from '@/components/AISelector';
 import SmartRoleRecommendation from '@/components/SmartRoleRecommendation';
 import Link from 'next/link';
 import { useAppStore } from '@/store/appStore';
+import { useBulkAction } from '@/context/BulkActionContext';
 
 
 export default function Dashboard() {
   const { contacts, contactsLoaded, profile: storeProfile, loadProfile, loadContacts, setProfile: setStoreProfile, invalidateContacts, primaryAI, setPrimaryAI } = useAppStore();
+  const { bulkProcessBatch, bulkStatus } = useBulkAction();
 
   // Derive stats from cached contacts
   const stats = {
