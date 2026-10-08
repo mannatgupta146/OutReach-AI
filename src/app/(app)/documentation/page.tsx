@@ -156,7 +156,7 @@ function DocsContent() {
 
       {/* Dynamic Documentation Portal Header */}
       <div className="space-y-1.5 pb-4 border-b border-card-border/50">
-        <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">
+        <h1 className="page-title truncate">
           {sectionHeaders[activeSection].title}
         </h1>
         <p className="text-sm text-stone-500 mt-1.5">
@@ -177,7 +177,7 @@ function DocsContent() {
             {activeSection === 'getting-started' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div id="overview" className="scroll-mt-20 space-y-3">
-                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Info className="w-5 h-5 text-stone-600" /> Overview</h3>
+                  <h3 className="section-title flex items-center gap-2"><Info className="w-5 h-5 text-stone-600" /> Overview</h3>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
                     OutReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, OutReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
                   </p>
@@ -187,7 +187,7 @@ function DocsContent() {
                 </div>
 
                 <div id="env-setup" className="space-y-4 pt-4 border-t border-card-border scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
+                  <h3 className="section-title flex items-center gap-2">
                     <Code className="w-5 h-5 text-stone-600" /> Environment Variables Setup
                   </h3>
                   <p className="text-sm text-stone-500 leading-relaxed">
@@ -290,7 +290,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
             {activeSection === 'smtp-setup' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div id="step-by-step" className="space-y-6 scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Play className="w-5 h-5 text-stone-600" /> 1-Click Google OAuth Direct Setup</h3>
+                  <h3 className="section-title flex items-center gap-2"><Play className="w-5 h-5 text-stone-600" /> 1-Click Google OAuth Direct Setup</h3>
                   <p className="text-base leading-relaxed font-normal text-stone-600">
                     To send emails on your behalf, OutReach AI uses <strong className="text-stone-900 font-bold">1-Click Google OAuth 2.0 Direct Transport</strong>. Simply click "Connect Gmail" in Settings to authorize outbound email dispatches.
                   </p>
@@ -371,7 +371,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
             {activeSection === 'ai-personalization' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div id="ai-bio" className="space-y-6 scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2"><Cpu className="w-5 h-5 text-stone-600" /> AI Biography</h3>
+                  <h3 className="section-title flex items-center gap-2"><Cpu className="w-5 h-5 text-stone-600" /> AI Biography</h3>
                   <div className="space-y-4">
                     <p className="text-base leading-relaxed font-normal text-stone-600">
                       The cold email generator uses advanced LLMs (Mistral, Gemini, Groq, OpenRouter) to anchor outreach writing. The model matches recruiter context (Job description inputs, company profile) with your credentials. To ensure high-response conversion, structure your biography details.
@@ -408,7 +408,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                 </div>
 
                 <div id="role-templates" className="pt-4 border-t border-card-border space-y-4 scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
+                  <h3 className="section-title flex items-center gap-2">
                     <Sparkles className="w-5 h-5 text-stone-600" /> Smart Role Resumes &amp; DB Auto-Detection
                   </h3>
                   <p className="text-sm text-stone-600 leading-relaxed">
@@ -438,7 +438,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                 </div>
 
                 <div id="ai-blueprint" className="pt-4 border-t border-card-border space-y-3 scroll-mt-20">
-                  <h3 className="text-base font-bold text-stone-900 flex items-center gap-2">
+                  <h3 className="section-title flex items-center gap-2">
                     <FileText className="w-5 h-5 text-stone-600" /> Output Email Structure
                   </h3>
                   <p className="text-sm text-stone-500 leading-relaxed">

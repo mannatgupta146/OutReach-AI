@@ -37,11 +37,48 @@ export async function POST(req: NextRequest) {
         .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '')
         .replace(/[^a-z0-9]/g, '');
     };
-    const contactRoleNorm = normalizeRole(contact.role);
-    const defaultRoleNorm = normalizeRole(profile?.targetRole);
 
-    // 1. If contact role is explicitly set and differs from candidate default role, search saved resumeTemplates
-    if (profile?.resumeTemplates && profile.resumeTemplates.length > 0 && contactRoleNorm && contactRoleNorm !== defaultRoleNorm) {
+    const getRoleTokens = (r?: string): string[] => {
+      if (!r) return [];
+      const stopWords = new Set(['jr', 'sr', 'junior', 'senior', 'lead', 'principal', 'staff', 'associate', 'intern', 'trainee', 'fresher', 'entry', 'level', 'and', '&', 'for', 'the', 'of', 'in', 'at']);
+      return r
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(w => w.length > 1 && !stopWords.has(w));
+    };
+
+    const isRoleMatch = (contactRole?: string, targetRole?: string): boolean => {
+      if (!contactRole || !targetRole) return false;
+      const norm1 = normalizeRole(contactRole);
+      const norm2 = normalizeRole(targetRole);
+      if (norm1 && norm2 && (norm1 === norm2 || norm1.includes(norm2) || norm2.includes(norm1))) {
+        return true;
+      }
+      const tokens1 = getRoleTokens(contactRole);
+      const tokens2 = getRoleTokens(targetRole);
+      const genericWords = new Set(['engineer', 'developer', 'manager', 'specialist', 'analyst', 'consultant']);
+      
+      let nonGenericMatches = 0;
+      for (const t1 of tokens1) {
+        if (tokens2.includes(t1) && !genericWords.has(t1)) {
+          nonGenericMatches++;
+        }
+      }
+      return nonGenericMatches >= 1;
+    };
+
+    let templateToUse: string | null = null;
+    let subjectToUse: string | null = null;
+
+    // STEP 1: Check if contact role matches candidate's Default Target Role
+    const matchesDefaultRole = !contact.role || isRoleMatch(contact.role, profile?.targetRole);
+
+    if (matchesDefaultRole && profile?.defaultTemplate) {
+      templateToUse = profile.defaultTemplate;
+      subjectToUse = profile.defaultSubject || null;
+    } else if (profile?.resumeTemplates && profile.resumeTemplates.length > 0) {
+      // STEP 2: If contact role differs from default role, search saved resumeTemplates
       const contactRoleText = (contact.role || '').toLowerCase();
       const contextText = (contact.rawContext || '').toLowerCase();
       const fullTextLower = `${contactRoleText} ${contextText}`.trim();
@@ -49,16 +86,14 @@ export async function POST(req: NextRequest) {
       let bestScore = 0;
 
       for (const tpl of profile.resumeTemplates) {
-        if (!tpl.roleCategory && !tpl.name) continue;
+        if (!tpl.template && !tpl.bioHook) continue;
 
-        const catLower = (tpl.roleCategory || '').toLowerCase().trim();
-        const catNorm = normalizeRole(tpl.roleCategory);
+        const catLower = (tpl.roleCategory || tpl.name || '').toLowerCase().trim();
         const tplNameLower = (tpl.name || '').toLowerCase().trim();
 
         let score = 0;
 
-        // Exact or direct category match (highest precision)
-        if (catNorm && contactRoleNorm === catNorm) {
+        if (isRoleMatch(contact.role, tpl.roleCategory || tpl.name)) {
           score += 20;
         } else if (catLower && contactRoleText.includes(catLower)) {
           score += 15;
@@ -74,13 +109,11 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // Only accept matchedTpl if confidence score is strong (>= 10)
-      if (bestScore < 10) {
-        matchedTpl = null;
-      }
+      if (bestScore >= 10 && matchedTpl) {
+        templateToUse = matchedTpl.template || matchedTpl.bioHook || null;
+        subjectToUse = matchedTpl.subject || null;
 
-      if (matchedTpl) {
-        const rawContent = matchedTpl.template || matchedTpl.bioHook || '';
+        const rawContent = templateToUse || '';
         const cleanedBioContext = rawContent
           .replace(/^Hi\s+\[Recruiter Name\],?\s*/i, '')
           .replace(/Best regards,[\s\S]*$/i, '')
@@ -194,8 +227,6 @@ Return ONLY valid JSON in this exact format:
     };
 
     const forceAI = body.forceAI === true;
-    const templateToUse = matchedTpl?.template || matchedTpl?.bioHook || profile?.defaultTemplate;
-    const subjectToUse = matchedTpl?.subject || profile?.defaultSubject;
 
     const tplName = contact.name || 'Hiring Team';
     const tplRole = contact.role || profile?.targetRole || matchedTpl?.roleCategory || '';
@@ -224,8 +255,8 @@ Return ONLY valid JSON in this exact format:
       return res.replace(/\*\*(.*?)\*\*/g, '$1');
     };
 
-    // Standard behavior: ALWAYS use saved role template or default template if present to save AI credits!
-    if (templateToUse) {
+    // Standard behavior: Use static template ONLY if matches default role or saved role template (and forceAI is false)
+    if (templateToUse && !forceAI) {
       let bodyText = replacePlaceholders(templateToUse);
 
       if (!templateToUse.includes('[Links]') && !bodyText.includes(candidateName)) {

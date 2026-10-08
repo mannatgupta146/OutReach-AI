@@ -50,6 +50,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Implemented `localStorage` bounds across the Analytics tab (`jobreach_analytics_tab`), Documentation sections (`jobreach_docs_section`), and Contacts dashboard (`jobreach_contacts_status`, `jobreach_contacts_selected`).
 - **Rationale**: Next.js App Router resets local page state hooks on hard refreshes or direct navigations. Standardizing on `localStorage` hooks allows the UI to automatically restore the user's active table filters, currently viewed graphs, and actively opened GSAP side-panel email composers without relying strictly on URL query parameters.
 
+### L. Full Viewport Height Workspace & Brand Alignment
+- **Decision**: Refactored `contacts/page.tsx` from fixed subtractive heights (`h-[calc(100vh-80px)]`) to `flex-1 h-full min-h-0 flex flex-col`, expanded split-screen panel ratio to 62% right / 38% left, standardized sidebar branding as **OutReach AI** using `--landing-orange` (`#f97316`), and fixed Tailwind v4 arbitrary class warnings.
+- **Rationale**: Eliminates dead whitespace at the bottom of the workspace canvas, provides a generous writing area for cold email drafting, and ensures visual consistency between the landing page and the app workspace.
+
 ### K. Cinematic Preloader & GSAP Sequence
 - **Decision**: Implemented a cinematic 9-second preloader on the landing page using GSAP and SVG.
 - **Rationale**: To create a highly premium "WOW" factor. Instead of animating DOM elements (which can cause layout reflow jank), the preloader animates an SVG `viewBox` to act as a virtual camera panning across a custom flight path. 

@@ -60,20 +60,24 @@ export default function SidebarNav() {
   ]
 
   return (
-    <aside className="w-full md:w-64 bg-[#f3eedd] border-b md:border-b-0 md:border-r border-card-border flex flex-col h-auto md:h-screen sticky top-0 z-40">
+    <aside className="w-full md:w-56 lg:w-60 bg-[#f3eedd] border-b md:border-b-0 md:border-r border-card-border flex flex-col h-auto md:h-screen sticky top-0 z-40">
       {/* Header / Logo */}
-      <div className="p-6 border-b border-card-border flex items-center gap-3">
-        <div className="group cursor-pointer w-8 h-8 rounded-lg bg-orange flex items-center justify-center overflow-hidden transition-all duration-300 hover:scale-105 border border-white/20 relative">
-          <div className="absolute inset-0 z-0 bg-linear-to-t from-black/10 to-transparent pointer-events-none"></div>
-          <Send className="relative z-10 w-4 h-4 text-white transform transition-transform duration-500 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:-rotate-12 drop-shadow-sm" strokeWidth={2.5} />
+      <div className="p-4.5 border-b border-card-border flex items-center gap-2.5">
+        <div className="group cursor-pointer w-8.5 h-8.5 rounded-xl bg-orange flex items-center justify-center transition-all duration-300 hover:scale-105 border border-white/40 shadow-xs shrink-0 relative overflow-hidden">
+          <Send
+            color="#ffffff"
+            stroke="#ffffff"
+            className="relative z-10 w-4.5 h-4.5 text-white stroke-white transform transition-transform duration-500 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:-rotate-12"
+            strokeWidth={2.4}
+          />
         </div>
-        <span className="font-black text-[20px] tracking-tight text-stone-800">
-          OUTREACH AI
+        <span className="font-bold text-xl tracking-tight text-stone-800">
+          OutReach AI
         </span>
       </div>
 
       {/* Navigation Links */}
-      <nav className="flex-1 p-4 space-y-2 flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible">
+      <nav className="flex-1 p-3 space-y-1 flex flex-row md:flex-col overflow-x-auto md:overflow-x-visible">
         {navItems.map((item) => {
           const Icon = item.icon
           const isActive = pathname === item.href
@@ -82,15 +86,15 @@ export default function SidebarNav() {
             <div key={item.href} className="w-full">
               <Link
                 href={item.href}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 text-sm font-medium whitespace-nowrap md:whitespace-normal w-full
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition-all duration-200 text-[13.8px] whitespace-nowrap md:whitespace-normal w-full
                   ${
                     isActive
-                      ? "bg-white text-stone-900 border-l-4 border-orange-500 shadow-xs"
-                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 border-l-4 border-transparent"
+                      ? "bg-white text-stone-900 border-l-4 border-orange shadow-xs font-medium"
+                      : "text-stone-600 hover:text-stone-900 hover:bg-stone-200/50 border-l-4 border-transparent font-normal"
                   }`}
               >
                 <Icon
-                  className={`w-4 h-4 ${isActive ? "text-orange-500" : "text-stone-500"}`}
+                  className={`w-4.5 h-4.5 ${isActive ? "text-orange" : "text-stone-500"}`}
                 />
                 {item.name}
               </Link>
@@ -101,14 +105,14 @@ export default function SidebarNav() {
                   {/* Item 1: Getting Started */}
                   <Link
                     href="/documentation?section=getting-started"
-                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                    className="flex items-center gap-2.5 py-1.5 text-[13px] text-stone-600 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">
                       <div className="absolute left-1.75 top-0 bottom-0 w-px bg-stone-300" />
                       <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
                     </div>
                     <span
-                      className={`transition-all ${activeSection === "getting-started" ? "text-stone-900 font-extrabold" : "text-stone-500"}`}
+                      className={`transition-all ${activeSection === "getting-started" ? "text-stone-900 font-semibold" : "text-stone-500 font-normal"}`}
                     >
                       Getting Started
                     </span>
@@ -117,14 +121,14 @@ export default function SidebarNav() {
                   {/* Item 2: SMTP Configuration */}
                   <Link
                     href="/documentation?section=smtp-setup"
-                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                    className="flex items-center gap-2.5 py-1.5 text-[13px] text-stone-600 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">
                       <div className="absolute left-1.75 top-0 bottom-0 w-px bg-stone-300" />
                       <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
                     </div>
                     <span
-                      className={`transition-all ${activeSection === "smtp-setup" ? "text-stone-900 font-extrabold" : "text-stone-500"}`}
+                      className={`transition-all ${activeSection === "smtp-setup" ? "text-stone-900 font-semibold" : "text-stone-500 font-normal"}`}
                     >
                       Google OAuth Setup
                     </span>
@@ -133,14 +137,14 @@ export default function SidebarNav() {
                   {/* Item 3: AI Personalization */}
                   <Link
                     href="/documentation?section=ai-personalization"
-                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                    className="flex items-center gap-2.5 py-1.5 text-[13px] text-stone-600 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">
                       <div className="absolute left-1.75 top-0 bottom-0 w-px bg-stone-300" />
                       <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
                     </div>
                     <span
-                      className={`transition-all ${activeSection === "ai-personalization" ? "text-stone-900 font-extrabold" : "text-stone-500"}`}
+                      className={`transition-all ${activeSection === "ai-personalization" ? "text-stone-900 font-semibold" : "text-stone-500 font-normal"}`}
                     >
                       AI Personalization
                     </span>
@@ -149,14 +153,14 @@ export default function SidebarNav() {
                   {/* Item 4: Troubleshooting */}
                   <Link
                     href="/documentation?section=troubleshooting"
-                    className="flex items-center gap-2.5 py-1.5 text-xs text-stone-500 hover:text-stone-900 group"
+                    className="flex items-center gap-2.5 py-1.5 text-[13px] text-stone-600 hover:text-stone-900 group"
                   >
                     <div className="w-4 h-6 relative shrink-0 select-none">
                       <div className="absolute left-1.75 top-0 h-3 w-px bg-stone-300" />
                       <div className="absolute left-1.75 top-3 w-2.5 h-px bg-stone-300" />
                     </div>
                     <span
-                      className={`transition-all ${activeSection === "troubleshooting" ? "text-stone-900 font-extrabold" : "text-stone-500"}`}
+                      className={`transition-all ${activeSection === "troubleshooting" ? "text-stone-900 font-semibold" : "text-stone-500 font-normal"}`}
                     >
                       Troubleshooting
                     </span>

@@ -12,9 +12,11 @@ OutReach AI uses a modern, light, and performance-oriented JavaScript/TypeScript
 
 ## 2. Styling & Visual System
 - **Tailwind CSS (v4.0)**: Modern CSS compiler with theme configurations embedded in CSS variables.
-  - **Why?**: Rapid component building, fluid responsiveness, and native support for custom spacing and transitions.
+  - **Why?**: Rapid component building, fluid responsiveness, and native support for custom spacing and transitions. Cleaned up arbitrary bracketed class warnings (`z-[99999]` -> `z-99999`, `min-h-[510px]` -> `min-h-127.5`).
 - **Lucide React**: Vector icon suite used throughout navigation, section headings, and action buttons.
-- **Custom Theme**: Premium light-mode aesthetic with clean ivory tones (`--background: #FCFBF8`). Card containers use solid white backdrops with soft stone borders (`--card-border: #EAE6DB`) and a punchy royal blue primary accent (`--primary: #1D4ED8`).
+- **Custom Theme & Brand System**: Premium light-mode aesthetic with clean ivory tones (`--background: #FCFBF8`). Card containers use solid white backdrops with soft stone borders (`--card-border: #EAE6DB`), royal blue primary accent (`--primary: #1D4ED8`), and unified brand orange (`--landing-orange: #f97316`).
+- **Full Viewport Height Flex System**: Replaced fixed subtractive container heights with `flex-1 h-full min-h-0 flex flex-col`. Workspace cards stretch down dynamically to fill 100% of the viewport canvas, eliminating bottom whitespace gaps.
+- **Expanded Editor Split Ratio**: GSAP-animated split-screen layout expands the right-panel Email Composer to **62%** width (and left Leads Table to **38%**) on desktop displays for maximum drafting comfort.
 - **CSS Tooltip System**: Custom `group-hover` inline tooltip pattern implemented in `globals.css` — provides instant, styled hover tooltips on truncated table cells without relying on the unreliable native browser `title` attribute. Each truncated `<td>` wraps content in a `relative group` div whose sibling tooltip div appears on `group-hover:block`.
 
 ---

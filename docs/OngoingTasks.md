@@ -12,6 +12,20 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 13. Full Viewport Height Workspace, Sidebar Branding & Analytics Typography Polish
+- **What was done**:
+  - **Full Viewport Height Workspace (`contacts/page.tsx`)**: Replaced fixed subtractive height `h-[calc(100vh-80px)]` with `flex-1 h-full min-h-0 flex flex-col`. The workspace and split-screen cards now stretch smoothly down to fill 100% of the main canvas height without leaving empty margin/whitespace at the bottom.
+  - **Expanded Editor Split Ratio**: Increased right-panel Email Composer split width allocation from **55% to 62%** (and left Leads Table to **38%**) on desktop displays for maximum writing and draft editing room.
+  - **Sidebar Logo & Navigation Polish (`SidebarNav.tsx`)**:
+    - Aligned logo badge to `--landing-orange` (`#f97316`) with pure white `<Send>` paper plane icon (`color="#ffffff" stroke="#ffffff"`) and white border (`border-white/40`), removing dark gradient overlays.
+    - Formatted branding title as **OutReach AI** in `font-bold text-xl text-stone-800`.
+    - Increased navigation item font size to `text-[13.8px]` with regular font weights (`font-medium` for active items, `font-normal` for inactive items) and scaled icons to `w-4.5 h-4.5`.
+  - **Analytics Role Breakdown Typography (`analytics/page.tsx`)**: Bumped font sizes across the Role-Based legend table (role titles and count badges to `text-sm`, headers to `text-sm font-bold`, sub-role descriptions to `text-xs`).
+  - **Tailwind CSS v4 IDE Cleanups**: Converted arbitrary bracketed z-index classes (`z-[99999]`) to Tailwind v4 native format (`z-99999`) across portal modals and fixed dashboard card height classes (`min-h-127.5`, `max-h-80`).
+- **Tech Stack**: Next.js App Router, Tailwind CSS v4, GSAP, TypeScript, Lucide Icons.
+
+---
+
 ### 1. Smart Role-Based Resume Templates & Automated Recommendations (100% Free)
 - **What was done**:
   - **Schema & Store Updates**: Updated `src/models/Profile.ts`, `src/store/appStore.ts`, and `src/app/api/settings/route.ts` to support `resumeTemplates` array (`id`, `name`, `roleCategory`, `isDefault`, `resumeName`, `fileUrl`, `bioHook`).
@@ -73,7 +87,7 @@ This document is a fully independent tracker for active and recently completed i
 ---
 
 ### 7. AI Role Template Sanitization, Prompt Normalization & Timeout Extension
-- **What was done**:
+- **What was done**: 
   - **Prompt Rule & Q&A Filtering (`cleanGeneratedEmailText`)**: Updated `cleanGeneratedEmailText` in `src/app/api/generate-default-template/route.ts` with regex filters `/\?\s*(?:degree|skills|achievements|yes|no|checked|ok|true|false)\b/i` and rule prefix guards (`plainText.startsWith('rule')`) to strip LLM meta-commentary echoes (e.g. `* *Exactly TWO paragraphs?* Yes`, `* Rule 4: Integrate...`) and attribute bullet headers (`Degree:`, `Skills:`) while preserving candidate bio lines.
   - **Decoupled Subject Line Extraction**: Decoupled `Subject:` extraction from email body cleaning in `/api/generate-default-template/route.ts`, preventing `search(/^Subject:/im)` from prematurely slicing off `Hi [Recruiter Name],` and sentence 1 of paragraph 1.
   - **30s Request Timeout & 2048 Output Tokens**: Extended `generateText` HTTP timeouts from **10s to 30s** (`signal: AbortSignal.timeout(30000)`) and set `maxOutputTokens: 2048` across all AI providers in `src/lib/ai.ts`, eliminating mid-sentence fetch aborts (`...with hands-on`).

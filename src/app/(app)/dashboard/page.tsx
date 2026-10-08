@@ -404,14 +404,14 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-8 animate-fade-in">
+    <div className="space-y-5 animate-fade-in pb-10">
       {/* Header section */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-card-border/50">
-        <div className="flex-1 min-w-0 pr-4 space-y-1.5">
-          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900 truncate">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-card-border/50">
+        <div className="flex-1 min-w-0 pr-4 space-y-1">
+          <h1 className="page-title truncate">
             Dashboard
           </h1>
-          <p className="text-sm text-stone-500 mt-1.5">
+          <p className="text-xs text-stone-500 mt-0.5">
             Automate your job application process. Upload email lists, generate cold emails with AI, and track status.
           </p>
         </div>
@@ -420,61 +420,61 @@ export default function Dashboard() {
       </div>
 
       {/* Metrics Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Metric 1 */}
-        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+        <div className="glass-panel rounded-2xl p-4.5 relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-muted font-medium uppercase tracking-wider">Total Leads</p>
-            <div className="w-8 h-8 rounded-lg bg-orange-600/10 text-orange-600 flex items-center justify-center border border-orange-600/20">
-              <Users className="w-4 h-4" />
+            <p className="text-[11px] text-muted font-bold uppercase tracking-wider">Total Leads</p>
+            <div className="w-7.5 h-7.5 rounded-lg bg-orange-600/10 text-orange-600 flex items-center justify-center border border-orange-600/20">
+              <Users className="w-3.5 h-3.5" />
             </div>
           </div>
-          <h3 className="text-3xl font-bold mt-2 text-stone-900">
-            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-orange-600" /> : stats.total}
+          <h3 className="text-2xl font-black mt-1.5 text-stone-900">
+            {loadingStats ? <Loader2 className="w-5 h-5 animate-spin text-orange-600" /> : stats.total}
           </h3>
-          <p className="text-xs text-muted mt-2">Unique email addresses</p>
+          <p className="text-[11px] text-muted mt-1">Unique email addresses</p>
         </div>
 
         {/* Metric 2 */}
-        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+        <div className="glass-panel rounded-2xl p-4.5 relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-muted font-medium uppercase tracking-wider">AI Drafts</p>
-            <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-200">
-              <FileText className="w-4 h-4" />
+            <p className="text-[11px] text-muted font-bold uppercase tracking-wider">AI Drafts</p>
+            <div className="w-7.5 h-7.5 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-200">
+              <FileText className="w-3.5 h-3.5" />
             </div>
           </div>
-          <h3 className="text-3xl font-bold mt-2 text-stone-900">
-            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-purple-600" /> : stats.generated}
+          <h3 className="text-2xl font-black mt-1.5 text-stone-900">
+            {loadingStats ? <Loader2 className="w-5 h-5 animate-spin text-purple-600" /> : stats.generated}
           </h3>
-          <p className="text-xs text-muted mt-2">Personalized emails ready</p>
+          <p className="text-[11px] text-muted mt-1">Personalized emails ready</p>
         </div>
 
         {/* Metric 3 */}
-        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+        <div className="glass-panel rounded-2xl p-4.5 relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-muted font-medium uppercase tracking-wider">Sent Out</p>
-            <div className="w-8 h-8 rounded-lg bg-green-50 text-green-700 flex items-center justify-center border border-green-100">
-              <CheckCircle2 className="w-4 h-4" />
+            <p className="text-[11px] text-muted font-bold uppercase tracking-wider">Sent Out</p>
+            <div className="w-7.5 h-7.5 rounded-lg bg-green-50 text-green-700 flex items-center justify-center border border-green-100">
+              <CheckCircle2 className="w-3.5 h-3.5" />
             </div>
           </div>
-          <h3 className="text-3xl font-bold mt-2 text-green-700">
-            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-green-700" /> : stats.sent}
+          <h3 className="text-2xl font-black mt-1.5 text-green-700">
+            {loadingStats ? <Loader2 className="w-5 h-5 animate-spin text-green-700" /> : stats.sent}
           </h3>
-          <p className="text-xs text-muted mt-2">Delivered to recruiters</p>
+          <p className="text-[11px] text-muted mt-1">Delivered to recruiters</p>
         </div>
 
         {/* Metric 4 */}
-        <div className="glass-panel rounded-2xl p-6 relative overflow-hidden">
+        <div className="glass-panel rounded-2xl p-4.5 relative overflow-hidden">
           <div className="flex items-center justify-between">
-            <p className="text-xs text-muted font-medium uppercase tracking-wider">Failed Sends</p>
-            <div className="w-8 h-8 rounded-lg bg-red-50 text-red-700 flex items-center justify-center border border-red-100">
-              <AlertCircle className="w-4 h-4" />
+            <p className="text-[11px] text-muted font-bold uppercase tracking-wider">Failed Sends</p>
+            <div className="w-7.5 h-7.5 rounded-lg bg-red-50 text-red-700 flex items-center justify-center border border-red-100">
+              <AlertCircle className="w-3.5 h-3.5" />
             </div>
           </div>
-          <h3 className="text-3xl font-bold mt-2 text-red-700">
-            {loadingStats ? <Loader2 className="w-6 h-6 animate-spin text-red-700" /> : stats.failed}
+          <h3 className="text-2xl font-black mt-1.5 text-red-700">
+            {loadingStats ? <Loader2 className="w-5 h-5 animate-spin text-red-700" /> : stats.failed}
           </h3>
-          <p className="text-xs text-muted mt-2">Email delivery errors</p>
+          <p className="text-[11px] text-muted mt-1">Email delivery errors</p>
         </div>
       </div>
 
@@ -482,16 +482,16 @@ export default function Dashboard() {
       <SmartRoleRecommendation />
 
       {/* Top row: 2 columns — Recruiter Leads Input (PDF / Manual) + Active Profile Summary */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
 
         {/* Column Left: Add Recruiter Leads Card */}
-        <div className="glass-panel rounded-2xl p-6 flex flex-col space-y-5 min-h-145">
+        <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-4 min-h-127.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
-                <Users className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700 shrink-0">
+                <Users className="w-4.5 h-4.5" />
               </div>
-              <h2 className="text-lg font-semibold text-stone-900">Add Recruiter Leads</h2>
+              <h2 className="text-lg sm:text-xl font-bold text-stone-900 tracking-tight">Add Recruiter Leads</h2>
             </div>
 
             {/* Primary AI Toggle */}
@@ -500,7 +500,7 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <p className="text-sm text-muted">
+          <p className="text-xs text-stone-500">
             Add recruiters to your outreach queue by uploading a leads list PDF or job description image, pasting text posts, or typing recruiter contacts directly.
           </p>
 
@@ -543,7 +543,7 @@ export default function Dashboard() {
 
           {/* Render Mode A: File Leads Uploader (PDF or Image) */}
           {entryMode === 'upload' && (
-            <form onSubmit={handleFileLeadsUpload} className="h-96 flex flex-col justify-between space-y-4">
+            <form onSubmit={handleFileLeadsUpload} className="flex-1 flex flex-col justify-between space-y-4">
               <div className="border border-dashed border-card-border hover:border-primary/50 transition-colors rounded-xl p-6 text-center flex-1 flex flex-col items-center justify-center bg-black/20 relative group min-h-45">
                 {!leadsFile && (
                   <input
@@ -601,7 +601,7 @@ export default function Dashboard() {
                   {uploadMessage.type === 'success' && (
                     <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
                       <Link
-                        href="/contacts?status=extracted"
+                        href="/contacts"
                         className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
                       >
                         Review Leads ↗
@@ -642,7 +642,7 @@ export default function Dashboard() {
 
           {/* Render Mode B: Paste Job Text / Mode C: Manual Form */}
           {(entryMode === 'paste' || entryMode === 'manual') && (
-            <form onSubmit={handleManualSubmit} className="h-96 flex flex-col justify-between space-y-4">
+            <form onSubmit={handleManualSubmit} className="flex-1 flex flex-col justify-between space-y-4">
               {entryMode === 'paste' ? (
                 <div className="space-y-2 flex-1 flex flex-col min-h-0">
                   <label className="block text-xs font-semibold text-muted uppercase tracking-wider">
@@ -781,7 +781,7 @@ export default function Dashboard() {
                   {manualMessage.type === 'success' && (
                     <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
                       <Link
-                        href="/contacts?status=extracted"
+                        href="/contacts"
                         className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
                       >
                         Review Leads ↗
@@ -812,47 +812,47 @@ export default function Dashboard() {
         </div>
 
       {/* Column Right: Active Profile Summary */}
-        <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between min-h-145">
-          <div className="space-y-6">
+        <div className="glass-panel rounded-2xl p-6 flex flex-col justify-between space-y-4 min-h-127.5">
+          <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
-                <User className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700 shrink-0">
+                <User className="w-4.5 h-4.5" />
               </div>
-              <h2 className="text-lg font-semibold text-stone-900">Active Profile Summary</h2>
+              <h2 className="text-lg sm:text-xl font-bold text-stone-900 tracking-tight">Active Profile Summary</h2>
             </div>
-            <p className="text-sm text-muted">
+            <p className="text-xs text-stone-500">
               These details serve as the default candidate identity and resume attachment for your automated cold email pitches.
             </p>
             <div className="space-y-3.5">
-              <div className="flex justify-between border-b border-card-border pb-2.5">
-                <span className="text-xs text-muted font-medium uppercase tracking-wider">Candidate Name</span>
+              <div className="flex justify-between items-center border-b border-card-border pb-2.5">
+                <span className="text-xs text-muted font-bold uppercase tracking-wider">Candidate Name</span>
                 <span className="text-sm font-semibold text-stone-900">{profile.name || 'Not Configured'}</span>
               </div>
-              <div className="flex justify-between border-b border-card-border pb-2.5">
-                <span className="text-xs text-muted font-medium uppercase tracking-wider">Return Email</span>
+              <div className="flex justify-between items-center border-b border-card-border pb-2.5">
+                <span className="text-xs text-muted font-bold uppercase tracking-wider">Return Email</span>
                 <span className="text-sm font-semibold text-stone-900">{profile.email || 'Not Configured'}</span>
               </div>
-              <div className="flex justify-between border-b border-card-border pb-2.5">
-                <span className="text-xs text-muted font-medium uppercase tracking-wider">Resume Attachment</span>
-                <span className="text-sm font-semibold text-stone-900 flex items-center gap-1.5">
-                  <span className={`w-2 h-2 rounded-full ${profile.hasResume ? 'bg-success' : 'bg-error'}`} />
+              <div className="flex justify-between items-center border-b border-card-border pb-2.5">
+                <span className="text-xs text-muted font-bold uppercase tracking-wider">Resume Attachment</span>
+                <span className="text-sm font-semibold text-stone-900 flex items-center gap-2">
+                  <span className={`w-2.5 h-2.5 rounded-full ${profile.hasResume ? 'bg-success' : 'bg-error'}`} />
                   {profile.hasResume ? (profile.resumeName || 'resume.pdf') : 'Missing (Upload in settings)'}
                 </span>
               </div>
-              <div className="space-y-1">
-                <span className="text-xs text-muted font-medium uppercase tracking-wider block">Biography Preview</span>
-                <p className="text-xs text-stone-600 leading-relaxed bg-[#f5f2e5] p-4 rounded-xl border border-card-border italic min-h-40 max-h-55 overflow-y-auto">
+              <div className="space-y-2">
+                <span className="text-xs text-muted font-bold uppercase tracking-wider block">Biography Preview</span>
+                <p className="text-sm text-stone-800 leading-relaxed bg-[#f5f2e5] p-3.5 rounded-xl border border-card-border italic min-h-36 max-h-80 overflow-y-auto whitespace-pre-wrap font-normal">
                   &ldquo;{profile.bio || 'Please configure your candidate hooks to personalize your cold outreach pitches.'}&rdquo;
                 </p>
               </div>
             </div>
           </div>
-          <div className="pt-6">
+          <div className="pt-2">
             <Link
               href="/settings"
-              className="w-full py-3 bg-secondary hover:bg-[#f5f2e5] text-stone-800 font-semibold rounded-xl text-sm transition-all border border-card-border flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full py-2.5 bg-secondary hover:bg-[#f5f2e5] text-stone-800 font-bold rounded-xl text-xs transition-all border border-card-border flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-3.5 h-3.5" />
               Configure Profile &amp; Resume
             </Link>
           </div>
@@ -910,7 +910,7 @@ export default function Dashboard() {
             <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
-            href="/contacts?status=extracted"
+            href="/contacts"
             className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             Review & Send Emails {stats.extracted > 0 && `(${stats.extracted} Extracted)`}

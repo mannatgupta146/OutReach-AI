@@ -79,9 +79,9 @@ export async function generateText(
     });
 
     if (!response.ok && (response.status === 503 || response.status === 429)) {
-      // Retry using gemini-3.6-flash model
+      // Retry using gemini-2.5-flash model
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${geminiKey}`, {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -169,9 +169,9 @@ export async function generateStructuredData(
       });
 
       if (!response.ok && (response.status === 503 || response.status === 429)) {
-        // Quick 1s delay & retry using gemini-3.6-flash model
+        // Quick 1s delay & retry using gemini-2.5-flash model
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${geminiKey}`, {
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -205,7 +205,6 @@ export async function generateStructuredData(
     } catch (e: any) {
       console.error('Gemini structured generation failed:', e.message);
       lastError = e;
-      throw e;
     }
   };
 
@@ -237,7 +236,6 @@ export async function generateStructuredData(
     } catch (e: any) {
       console.error('Mistral structured generation failed:', e.message);
       lastError = e;
-      throw e;
     }
   };
 
@@ -270,7 +268,6 @@ export async function generateStructuredData(
     } catch (e: any) {
       console.error('Groq structured generation failed:', e.message);
       lastError = e;
-      throw e;
     }
   };
 
@@ -305,7 +302,6 @@ export async function generateStructuredData(
     } catch (e: any) {
       console.error('OpenRouter structured generation failed:', e.message);
       lastError = e;
-      throw e;
     }
   };
 
@@ -319,7 +315,14 @@ export async function generateStructuredData(
 
   for (const attempt of attemptOrder) {
     if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here') {
-      try { return await attempt.run(); } catch (e) { /* ignore to fallback */ }
+      try {
+        const result = await attempt.run();
+        if (result && (result.body || result.subject || typeof result === 'string')) {
+          return result;
+        }
+      } catch (e: any) {
+        lastError = e;
+      }
     }
   }
 

@@ -1,15 +1,22 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fcfbf8; /* Slightly lighter, cleaner premium paper */
-  --foreground: #1c1917; /* Warm dark stone 900 text */
-  --card: #ffffff; /* Solid white card panels */
-  --card-border: #eae6db; /* Lighter, softer stone border */
+  --background: #fcfbf8;
+  /* Slightly lighter, cleaner premium paper */
+  --foreground: #1c1917;
+  /* Warm dark stone 900 text */
+  --card: #ffffff;
+  /* Solid white card panels */
+  --card-border: #eae6db;
+  /* Lighter, softer stone border */
   --card-hover: #f8f7f4;
 
-  --primary: #1d4ed8; /* Shared blue app action */
-  --secondary: #f4f0e6; /* Cleaner, lighter beige secondary */
-  --accent: #1e40af; /* Darker blue for hovers */
+  --primary: #1d4ed8;
+  /* Shared blue app action */
+  --secondary: #f4f0e6;
+  /* Cleaner, lighter beige secondary */
+  --accent: #1e40af;
+  /* Darker blue for hovers */
   --landing-orange: #f97316;
   --landing-orange-soft: #fb923c;
   --landing-orange-dark: #c2410c;
@@ -20,9 +27,10 @@
   --error: #b91c1c;
   --muted: #78716c;
   /* Muted stone 500 */
-  --muted-dark: #a8a29e;
-
-  color-scheme: light;
+  /* Typography scale variables */
+  --font-xs: 0.8125rem;  /* 12.2px readable caption/badge */
+  --font-sm: 0.885rem;   /* 13.3px crisp paragraph/subtext */
+  --font-base: 0.96rem;  /* 14.4px body text */
 }
 
 @theme inline {
@@ -42,11 +50,25 @@
   --color-orange-soft: var(--landing-orange-soft);
   --color-orange-dark: var(--landing-orange-dark);
 
-  /* Slightly scale up text sizes for enhanced readability */
-  --text-xs: 0.8125rem;
-  /* 13px (was 12px) */
-  --text-sm: 0.9375rem;
-  /* 15px (was 14px) */
+  --text-xs: var(--font-xs);
+  --text-sm: var(--font-sm);
+  --text-base: var(--font-base);
+}
+
+html {
+  font-size: 14.5px;
+}
+
+@media (min-width: 1280px) {
+  html {
+    font-size: 14.75px;
+  }
+}
+
+@media (min-width: 1600px) {
+  html {
+    font-size: 15px;
+  }
 }
 
 html,
@@ -66,6 +88,27 @@ body {
     "Helvetica Neue",
     sans-serif;
   min-height: 100vh;
+}
+
+p {
+  line-height: 1.55;
+}
+
+/* Global Route Heading Consistency Classes */
+.page-title {
+  font-size: 1.625rem !important; /* ~24px to 26px */
+  font-weight: 700 !important;
+  letter-spacing: -0.02em !important;
+  color: #1c1917 !important;
+  line-height: 1.25 !important;
+}
+
+.section-title {
+  font-size: 1.15rem !important; /* ~18px */
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+  color: #1c1917 !important;
+  line-height: 1.3 !important;
 }
 
 /* Primary action buttons */
@@ -169,8 +212,9 @@ a.bg-primary,
 
 /* Modal Dialog backdrop overlay */
 .bg-black\/60 {
-  background-color: rgba(28, 25, 23, 0.3) !important;
-  backdrop-filter: blur(4px) !important;
+  background-color: rgba(15, 23, 42, 0.4) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
 }
 
 /* ─── Premium Light Card Panels ──────────────────────────────────────────────── */
@@ -252,6 +296,7 @@ a.bg-primary,
 
 /* Animations */
 @keyframes pulse-subtle {
+
   0%,
   100% {
     opacity: 1;
@@ -341,13 +386,16 @@ a.bg-primary,
   width: 6px;
   height: 6px;
 }
+
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb {
   background-color: rgba(0, 0, 0, 0.1);
   border-radius: 10px;
 }
+
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background-color: rgba(0, 0, 0, 0.2);
 }
@@ -359,6 +407,7 @@ a.bg-primary,
     opacity: 0;
     transform: translateY(6px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);

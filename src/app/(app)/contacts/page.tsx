@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { isHRRole, sanitizeTargetRole } from '@/lib/roleUtils';
 import { useSearchParams } from 'next/navigation';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
@@ -63,9 +64,15 @@ function ContactsWorkspaceContent() {
   const { bulkStatus, bulkGenerateEmails, bulkSendEmails, stopBulkAction } = useBulkAction();
   const { contacts: storeContacts, contactsLoaded, profile: storeProfile, loadContacts, loadProfile, setContacts: setStoreContacts, primaryAI, setPrimaryAI } = useAppStore();
 
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   // Ref states for GSAP
   const leftPanelRef = useRef<HTMLDivElement>(null);
   const rightPanelRef = useRef<HTMLDivElement>(null);
+  const composerContentRef = useRef<HTMLDivElement>(null);
   const isComposerOpenRef = useRef(false);
 
   // Shared Data States
@@ -110,13 +117,13 @@ function ContactsWorkspaceContent() {
   // Active Selected Contact for split-screen email editor
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
 
-  // GSAP split-screen animation
+  // GSAP split-screen animation: ultra-smooth 60fps 3D depth glide transition
   useEffect(() => {
     if (selectedContact) {
       if (leftPanelRef.current) {
         gsap.to(leftPanelRef.current, {
-          width: window.innerWidth >= 1024 ? "45%" : "100%",
-          duration: 0.55,
+          width: window.innerWidth >= 1024 ? "42%" : "100%",
+          duration: 0.65,
           ease: "power4.out",
         });
       }
@@ -124,29 +131,56 @@ function ContactsWorkspaceContent() {
         gsap.killTweensOf(rightPanelRef.current);
         if (!isComposerOpenRef.current) {
           isComposerOpenRef.current = true;
-          // When mounting from localStorage, jump straight to layout instead of sweeping from right
           const isRestored = rightPanelRef.current.style.display === "none" || !rightPanelRef.current.style.display;
           gsap.fromTo(
             rightPanelRef.current,
-            { display: "flex", width: isRestored ? (window.innerWidth >= 1024 ? "55%" : "100%") : "0%", opacity: isRestored ? 1 : 0, x: isRestored ? 0 : 40 },
+            { display: "flex", width: isRestored ? (window.innerWidth >= 1024 ? "62%" : "100%") : "0%", opacity: isRestored ? 1 : 0, x: isRestored ? 0 : 50, scale: isRestored ? 1 : 0.94, filter: isRestored ? "blur(0px)" : "blur(10px)" },
             {
-              width: window.innerWidth >= 1024 ? "55%" : "100%",
+              width: window.innerWidth >= 1024 ? "62%" : "100%",
               opacity: 1,
               x: 0,
-              duration: isRestored ? 0 : 0.55,
+              scale: 1,
+              filter: "blur(0px)",
+              duration: isRestored ? 0 : 0.65,
               ease: "power4.out",
             }
           );
         } else {
+          // Smooth depth pulse on outer right frame
           gsap.fromTo(
             rightPanelRef.current,
-            { x: 15, opacity: 0.7 },
-            { x: 0, opacity: 1, duration: 0.35, ease: "power3.out" }
+            { scale: 0.97, opacity: 0.85, filter: "blur(3px)" },
+            { scale: 1, opacity: 1, filter: "blur(0px)", duration: 0.6, ease: "power4.out" }
           );
         }
       }
+      // Inner composer 3D perspective depth glide for contact / state changes
+      if (composerContentRef.current) {
+        gsap.killTweensOf(composerContentRef.current);
+        gsap.fromTo(
+          composerContentRef.current,
+          {
+            opacity: 0,
+            y: 22,
+            scale: 0.95,
+            rotateX: 4,
+            filter: "blur(8px)",
+            transformPerspective: 1000,
+            transformOrigin: "50% 0%"
+          },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            rotateX: 0,
+            filter: "blur(0px)",
+            duration: 0.65,
+            ease: "power4.out"
+          }
+        );
+      }
     }
-  }, [selectedContact?._id]);
+  }, [selectedContact?._id, selectedContact?.status]);
 
   // Initialise the right panel as hidden on mount so GSAP can animate it open cleanly
   useEffect(() => {
@@ -158,13 +192,23 @@ function ContactsWorkspaceContent() {
   const closeComposer = () => {
     if (rightPanelRef.current && leftPanelRef.current) {
       isComposerOpenRef.current = false;
-      gsap.killTweensOf([rightPanelRef.current, leftPanelRef.current]);
+      gsap.killTweensOf([rightPanelRef.current, leftPanelRef.current, composerContentRef.current].filter(Boolean));
+      if (composerContentRef.current) {
+        gsap.to(composerContentRef.current, {
+          opacity: 0,
+          y: -15,
+          scale: 0.95,
+          filter: "blur(6px)",
+          duration: 0.35,
+          ease: "power3.in"
+        });
+      }
       gsap.to(rightPanelRef.current, {
         width: "0%",
         opacity: 0,
-        x: 40,
-        duration: 0.45,
-        ease: "power3.inOut",
+        x: 50,
+        duration: 0.55,
+        ease: "power4.inOut",
         onComplete: () => {
           gsap.set(rightPanelRef.current, { display: "none" });
           setSelectedContact(null);
@@ -173,8 +217,8 @@ function ContactsWorkspaceContent() {
       });
       gsap.to(leftPanelRef.current, {
         width: "100%",
-        duration: 0.45,
-        ease: "power3.inOut"
+        duration: 0.55,
+        ease: "power4.inOut"
       });
     } else {
       setSelectedContact(null);
@@ -212,14 +256,13 @@ function ContactsWorkspaceContent() {
   const searchParams = useSearchParams();
 
   // Load contacts + profile via store (no-op if already cached)
-  useEffect(() => {
-    const init = async () => {
-      setLoading(true);
-      await Promise.all([loadContacts(), loadProfile()]);
-      setLoading(false);
+  const isStatusFilterRestored = useRef(false);
 
-      // Check URL search parameters for initial status filter
-      const statusParam = searchParams.get('status');
+  // Sync statusFilter to/from localStorage cleanly without wiping on mount
+  useEffect(() => {
+    if (!isStatusFilterRestored.current) {
+      isStatusFilterRestored.current = true;
+      const statusParam = searchParams?.get('status');
       const savedStatus = localStorage.getItem('jobreach_contacts_status');
       if (statusParam) {
         setStatusFilter(statusParam);
@@ -227,8 +270,21 @@ function ContactsWorkspaceContent() {
       } else if (savedStatus) {
         setStatusFilter(savedStatus);
       }
+      return;
+    }
+    if (statusFilter) {
+      localStorage.setItem('jobreach_contacts_status', statusFilter);
+    }
+  }, [statusFilter, searchParams]);
 
-      const searchParam = searchParams.get('search');
+  // Load contacts + profile via store (no-op if already cached)
+  useEffect(() => {
+    const init = async () => {
+      setLoading(true);
+      await Promise.all([loadContacts(), loadProfile()]);
+      setLoading(false);
+
+      const searchParam = searchParams?.get('search');
       if (searchParam) {
         setSearchQuery(searchParam);
       }
@@ -249,11 +305,6 @@ function ContactsWorkspaceContent() {
       setResumeName(storeProfile.resumeName || 'resume.pdf');
     }
   }, [storeProfile]);
-
-  // Sync filter to localStorage
-  useEffect(() => {
-    localStorage.setItem('jobreach_contacts_status', statusFilter);
-  }, [statusFilter]);
 
   // Handle contact selection for editor
   const handleSelectContact = (contact: Contact) => {
@@ -297,19 +348,24 @@ function ContactsWorkspaceContent() {
         }
       }
 
-      if (!selectedContact) {
-        const savedId = localStorage.getItem('jobreach_contacts_selected');
-        const currentFilter = localStorage.getItem('jobreach_contacts_status') || 'all';
+      const activeTab = statusFilter;
+      const savedId = localStorage.getItem('jobreach_contacts_selected');
 
-        const filterCandidates = (storeContacts as Contact[]).filter(c => {
-          if (currentFilter === 'all') return true;
-          return c.status === currentFilter;
-        });
+      const filterCandidates = (storeContacts as Contact[]).filter(c => {
+        if (activeTab === 'all') return true;
+        return c.status === activeTab;
+      });
 
-        const sortedCandidates = [...filterCandidates].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-        );
+      const sortedCandidates = [...filterCandidates].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
 
+      // Check if current selected contact belongs to activeTab
+      const currentSelectedInTab = selectedContact
+        ? (activeTab === 'all' || selectedContact.status === activeTab)
+        : false;
+
+      if (!currentSelectedInTab) {
         const savedInFilter = savedId ? sortedCandidates.find(c => c._id === savedId) : null;
         const toOpen: Contact | undefined = savedInFilter || sortedCandidates[0];
 
@@ -321,10 +377,13 @@ function ContactsWorkspaceContent() {
               row.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
           }, 200);
+        } else {
+          // If 0 contacts match activeTab, close composer panel cleanly!
+          closeComposer();
         }
       }
     }
-  }, [contactsLoaded, storeContacts, searchParams]);
+  }, [contactsLoaded, storeContacts, statusFilter, searchParams]);
 
   // Add contact manually
   const handleAddSubmit = async (e: React.FormEvent) => {
@@ -492,6 +551,17 @@ function ContactsWorkspaceContent() {
         const updatedList = contacts.map(c => c._id === data.contact._id ? data.contact : c);
         syncContacts(updatedList);
 
+        // Auto-advance to next extracted lead if filtering by extracted status
+        if (statusFilter === 'extracted') {
+          const remainingExtracted = updatedList.filter(c => c.status === 'extracted' && c._id !== data.contact._id);
+          if (remainingExtracted.length > 0) {
+            setTimeout(() => {
+              handleSelectContact(remainingExtracted[0]);
+              const row = document.getElementById(`contact-row-${remainingExtracted[0]._id}`);
+              if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 600);
+          }
+        }
       } else {
         setFeedbackMsg({ text: data.error || 'Failed to generate email', type: 'error' });
       }
@@ -541,6 +611,63 @@ function ContactsWorkspaceContent() {
     }
   };
 
+  // Helper to auto-advance to next contact in queue after send/generate
+  const selectNextContactInQueue = (currentId: string, updatedList?: Contact[], preferredStatus?: string) => {
+    const listToUse = updatedList || contacts;
+    const queue = listToUse.filter(c => {
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        const match = c.email.toLowerCase().includes(q) ||
+          (c.name && c.name.toLowerCase().includes(q)) ||
+          (c.company && c.company.toLowerCase().includes(q)) ||
+          (c.role && c.role.toLowerCase().includes(q));
+        if (!match) return false;
+      }
+      if (statusFilter !== 'all') {
+        return c.status === statusFilter;
+      }
+      return true;
+    });
+
+    const currentIndex = queue.findIndex(c => c._id === currentId);
+
+    if (currentIndex !== -1 && currentIndex + 1 < queue.length) {
+      const nextContact = queue[currentIndex + 1];
+      handleSelectContact(nextContact);
+      setTimeout(() => {
+        const row = document.getElementById(`contact-row-${nextContact._id}`);
+        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+      return;
+    }
+
+    if (preferredStatus) {
+      const remaining = listToUse.filter(c => c.status === preferredStatus && c._id !== currentId);
+      if (remaining.length > 0) {
+        const nextContact = remaining[0];
+        handleSelectContact(nextContact);
+        setTimeout(() => {
+          const row = document.getElementById(`contact-row-${nextContact._id}`);
+          if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 100);
+        return;
+      }
+    }
+
+    if (currentIndex > 0) {
+      const prevContact = queue[currentIndex - 1];
+      handleSelectContact(prevContact);
+      setTimeout(() => {
+        const row = document.getElementById(`contact-row-${prevContact._id}`);
+        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 100);
+      return;
+    }
+
+    const freshSelf = listToUse.find(c => c._id === currentId);
+    if (freshSelf) setSelectedContact(freshSelf);
+  };
+
   // Send single selected email
   const sendSelectedEmail = async () => {
     if (!selectedContact) return;
@@ -558,14 +685,14 @@ function ContactsWorkspaceContent() {
 
         const data = await res.json();
         if (res.ok) {
-          setFeedbackMsg({ text: 'Email dispatched successfully!', type: 'success' });
+          const currentSentId = selectedContact._id;
+          setFeedbackMsg({ text: 'Email dispatched successfully! Advancing to next draft...', type: 'success' });
           const updatedRes = await fetch('/api/contacts');
           if (updatedRes.ok) {
             const updatedData = await updatedRes.json();
             const list = updatedData.contacts || [];
             syncContacts(list);
-            const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
-            if (freshContact) setSelectedContact(freshContact);
+            selectNextContactInQueue(currentSentId, list, 'generated');
           }
         } else {
           setFeedbackMsg({ text: data.error || 'Failed to send email', type: 'error' });
@@ -813,14 +940,14 @@ function ContactsWorkspaceContent() {
 
 
   return (
-    <div className="space-y-6 animate-fade-in h-[calc(100vh-80px)] flex flex-col">
+    <div className="flex-1 h-full min-h-0 flex flex-col space-y-4 animate-fade-in">
       {/* Title Header with Bulk Operations */}
-      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 shrink-0 pb-4 border-b border-card-border/50">
+      <div className="flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3 shrink-0 pb-3.5 border-b border-card-border/50">
         <div className="flex-1 min-w-0 pr-4">
-          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900 truncate">
+          <h1 className="page-title truncate">
             Outreach Workspace & Leads
           </h1>
-          <p className="text-sm text-stone-500 mt-1.5">
+          <p className="text-xs text-stone-500 mt-0.5">
             Review personalized email pitches, edit recruiter leads details, and run bulk outreach operations.
           </p>
         </div>
@@ -928,7 +1055,7 @@ function ContactsWorkspaceContent() {
         <div ref={leftPanelRef} className="flex flex-col min-h-0 w-full">
 
           {/* Table Actions Toolbar */}
-          <div className="glass-panel rounded-2xl px-4 py-3 flex flex-row items-center justify-between gap-2.5 shrink-0 mb-4">
+          <div className="glass-panel rounded-2xl px-4 py-3 flex flex-row items-center justify-between gap-2.5 shrink-0 mb-3.5">
             {/* Left: Search input and Filter */}
             <div className="flex items-center gap-2 flex-1 min-w-0">
               <div className="relative flex-1 min-w-0">
@@ -1179,10 +1306,10 @@ function ContactsWorkspaceContent() {
         {/* RIGHT: Email Draft Editor Split Panel */}
         <div
           ref={rightPanelRef}
-          className="flex-col min-h-0 overflow-hidden bg-card/25 border border-card-border rounded-2xl"
+          className="flex flex-col h-full min-h-0 overflow-hidden bg-card/25 border border-card-border rounded-2xl"
         >
           {selectedContact && (
-            <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+            <div ref={composerContentRef} className="flex-1 flex flex-col min-h-0 overflow-hidden">
               {/* Split Panel Header */}
               <div className="p-4 border-b border-card-border flex items-center justify-between shrink-0 bg-black/10">
                 <div className="min-w-0 flex-1">
@@ -1399,56 +1526,58 @@ function ContactsWorkspaceContent() {
       {/* ==================== GLOBAL OUTREACH MODALS ==================== */}
 
       {/* MODAL: VIEW TEXT SOURCE CONTEXT */}
-      {viewingContext && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-panel w-full max-w-xl rounded-2xl overflow-hidden animate-scale-in">
-            <div className="p-6 border-b border-card-border flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">Extracted PDF Context</h3>
+      {mounted && viewingContext && createPortal(
+        <div className="fixed inset-0 z-99999 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white border border-stone-200/90 shadow-2xl rounded-3xl w-full max-w-xl overflow-hidden animate-scale-in">
+            <div className="px-6 py-5 border-b border-stone-200 bg-stone-50/80 flex items-center justify-between">
+              <h3 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">
+                <Eye className="w-5 h-5 text-primary" /> Extracted PDF Context
+              </h3>
               <button
                 onClick={() => setViewingContext(null)}
-                className="p-1 rounded-lg hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-stone-200/70 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-6 space-y-4">
-              <p className="text-xs text-muted">
-                Here is the snippet of text extracted surrounding the email address. The AI uses this context to write personalized drafts.
+            <div className="p-6 space-y-4 bg-white">
+              <p className="text-xs font-medium text-stone-600">
+                Here is the snippet of text extracted surrounding the email address. The AI uses this context to write personalized pitches.
               </p>
-              <div className="bg-black/30 border border-card-border p-4 rounded-xl text-sm leading-relaxed text-slate-300 font-serif max-h-60 overflow-y-auto">
+              <div className="bg-stone-900 border border-stone-800 p-4.5 rounded-2xl text-xs leading-relaxed text-stone-200 font-mono max-h-64 overflow-y-auto shadow-inner select-text">
                 {viewingContext}
               </div>
             </div>
-            <div className="p-6 border-t border-card-border text-right">
+            <div className="px-6 py-4 border-t border-stone-200 bg-stone-50/80 flex items-center justify-end">
               <button
                 onClick={() => setViewingContext(null)}
-                className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white text-sm font-medium transition-colors cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition-all shadow-md cursor-pointer"
               >
-                Close
+                Close Window
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* MODAL: ADD / EDIT LEAD */}
       {/* Advanced Filters Modal */}
-      {isAdvancedFiltersOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-stone-900/40 backdrop-blur-sm p-4 animate-fade-in">
-          <div className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden border border-white/20 animate-slide-up">
-            <div className="px-6 py-5 border-b border-card-border/60 flex items-center justify-between bg-stone-50/50">
+      {mounted && isAdvancedFiltersOpen && createPortal(
+        <div className="fixed inset-0 z-99999 flex items-center justify-center bg-black/40 backdrop-blur-md p-4 animate-fade-in">
+          <div className="bg-white border border-stone-200/90 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-scale-in">
+            <div className="px-6 py-5 border-b border-stone-200 flex items-center justify-between bg-stone-50/80">
               <h2 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">
                 <Filter className="w-5 h-5 text-primary" /> Advanced Filters
               </h2>
               <button
                 onClick={() => setIsAdvancedFiltersOpen(false)}
-                className="p-1.5 rounded-full hover:bg-stone-200 text-stone-500 transition-colors"
+                className="p-1.5 rounded-full hover:bg-stone-200/70 text-stone-500 hover:text-stone-900 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 space-y-6">
+            <div className="p-6 space-y-6 bg-white">
               {/* Target Roles (Multi-select simulation) */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -1456,7 +1585,7 @@ function ContactsWorkspaceContent() {
                   {filterRoles.length > 0 && (
                     <button
                       onClick={() => setFilterRoles([])}
-                      className="text-[10px] font-bold text-primary hover:text-primary/80 uppercase tracking-wider"
+                      className="text-[10px] font-bold text-primary hover:text-primary/80 uppercase tracking-wider cursor-pointer"
                     >
                       Clear Selection
                     </button>
@@ -1470,11 +1599,11 @@ function ContactsWorkspaceContent() {
                     placeholder="Search specific roles..."
                     value={roleSearchQuery}
                     onChange={(e) => setRoleSearchQuery(e.target.value)}
-                    className="w-full glass-input pl-9 pr-3 py-2 rounded-xl text-xs"
+                    className="w-full bg-stone-50 border border-stone-200 text-stone-900 placeholder:text-stone-400 pl-9 pr-3 py-2 rounded-xl text-xs font-medium focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                   />
                 </div>
 
-                <div className="flex flex-col gap-1 max-h-48 overflow-y-auto p-1 custom-scrollbar border border-stone-100 rounded-xl bg-stone-50/50">
+                <div className="flex flex-col gap-1 max-h-48 overflow-y-auto p-1 custom-scrollbar border border-stone-200 rounded-xl bg-stone-50/50 shadow-2xs">
                   {Array.from(new Set(contacts.map(c => c.role || 'Unknown')))
                     .filter(role => role.toLowerCase().includes(roleSearchQuery.toLowerCase()))
                     .sort()
@@ -1518,7 +1647,7 @@ function ContactsWorkspaceContent() {
                       type="date"
                       value={filterStartDate}
                       onChange={e => setFilterStartDate(e.target.value)}
-                      className="w-full glass-input px-3 py-2 rounded-xl text-xs"
+                      className="w-full bg-stone-50 border border-stone-200 text-stone-900 px-3 py-2 rounded-xl text-xs font-medium focus:bg-white focus:border-primary transition-all outline-none"
                     />
                   </div>
                   <div className="flex-1 space-y-1">
@@ -1527,7 +1656,7 @@ function ContactsWorkspaceContent() {
                       type="date"
                       value={filterEndDate}
                       onChange={e => setFilterEndDate(e.target.value)}
-                      className="w-full glass-input px-3 py-2 rounded-xl text-xs"
+                      className="w-full bg-stone-50 border border-stone-200 text-stone-900 px-3 py-2 rounded-xl text-xs font-medium focus:bg-white focus:border-primary transition-all outline-none"
                     />
                   </div>
                 </div>
@@ -1541,7 +1670,7 @@ function ContactsWorkspaceContent() {
                     <button
                       key={val}
                       onClick={() => setFilterSendAttempts(val)}
-                      className={`py-2 rounded-xl text-xs font-bold transition-all border ${filterSendAttempts === val ? 'bg-primary border-primary text-white' : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100'}`}
+                      className={`py-2 rounded-xl text-xs font-bold transition-all border cursor-pointer ${filterSendAttempts === val ? 'bg-primary border-primary text-white shadow-xs' : 'bg-stone-50 border-stone-200 text-stone-600 hover:bg-stone-100'}`}
                     >
                       {val === 'all' ? 'Any' : val}
                     </button>
@@ -1550,7 +1679,7 @@ function ContactsWorkspaceContent() {
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t border-card-border/60 bg-stone-50 flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-t border-stone-200 bg-stone-50/80 flex items-center justify-between gap-3">
               <button
                 onClick={() => {
                   setFilterStartDate('');
@@ -1558,26 +1687,29 @@ function ContactsWorkspaceContent() {
                   setFilterRoles([]);
                   setFilterSendAttempts('all');
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-800 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-stone-500 hover:text-stone-800 transition-colors cursor-pointer"
               >
                 Clear Filters
               </button>
               <button
                 onClick={() => setIsAdvancedFiltersOpen(false)}
-                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-md shadow-primary/20 transition-all flex-1"
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-md shadow-primary/20 transition-all flex-1 cursor-pointer"
               >
                 Apply Filters ({filteredContacts.length} results)
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {(showAddModal || showEditModal) && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="glass-panel w-full max-w-md rounded-2xl overflow-hidden animate-scale-in">
-            <div className="p-6 border-b border-card-border flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">
+      {/* MODAL: ADD / EDIT LEAD */}
+      {mounted && (showAddModal || showEditModal) && createPortal(
+        <div className="fixed inset-0 z-99999 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+          <div className="bg-white border border-stone-200/90 shadow-2xl rounded-3xl w-full max-w-md overflow-hidden animate-scale-in">
+            <div className="px-6 py-5 border-b border-stone-200 bg-stone-50/80 flex items-center justify-between">
+              <h3 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">
+                <Edit2 className="w-5 h-5 text-primary" />
                 {showAddModal ? 'Add Recruiter Lead' : 'Edit Recruiter Details'}
               </h3>
               <button
@@ -1585,16 +1717,16 @@ function ContactsWorkspaceContent() {
                   setShowAddModal(false);
                   setShowEditModal(false);
                 }}
-                className="p-1 rounded-lg hover:bg-white/5 text-muted hover:text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-full hover:bg-stone-200/70 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <form onSubmit={showAddModal ? handleAddSubmit : handleEditSubmit}>
-              <div className="p-6 space-y-4">
+              <div className="p-6 space-y-4.5 bg-white">
                 <div>
-                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  <label className="block text-[11px] font-extrabold text-stone-800 uppercase tracking-wider mb-1.5">
                     Email Address
                   </label>
                   <input
@@ -1604,12 +1736,12 @@ function ContactsWorkspaceContent() {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value.trim() })}
                     placeholder="recruiter@company.com"
-                    className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                    className="w-full bg-stone-50 border border-stone-200 text-stone-900 placeholder:text-stone-400 font-medium px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  <label className="block text-[11px] font-extrabold text-stone-800 uppercase tracking-wider mb-1.5">
                     Company Name
                   </label>
                   <input
@@ -1617,12 +1749,12 @@ function ContactsWorkspaceContent() {
                     value={formData.company}
                     onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                     placeholder="Company name"
-                    className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                    className="w-full bg-stone-50 border border-stone-200 text-stone-900 placeholder:text-stone-400 font-medium px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  <label className="block text-[11px] font-extrabold text-stone-800 uppercase tracking-wider mb-1.5">
                     Recruiter Name
                   </label>
                   <input
@@ -1630,60 +1762,58 @@ function ContactsWorkspaceContent() {
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="Recruiter name"
-                    className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                    className="w-full bg-stone-50 border border-stone-200 text-stone-900 placeholder:text-stone-400 font-medium px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider mb-2">
+                  <label className="block text-[11px] font-extrabold text-stone-800 uppercase tracking-wider mb-1.5">
                     Target Job Role
                   </label>
                   <input
                     type="text"
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                    placeholder="e.g. Full Stack & AI Engineer, Backend Developer, SDE"
-                    className="w-full glass-input px-4 py-2.5 rounded-xl text-sm"
+                    placeholder="e.g. Associate System Engineer, Full Stack Engineer"
+                    className="w-full bg-stone-50 border border-stone-200 text-stone-900 placeholder:text-stone-400 font-medium px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                   />
-                  <p className="text-[11px] text-stone-400 mt-1">
+                  <p className="text-[11px] font-medium text-stone-500 mt-1.5">
                     Enter the candidate position (e.g. SDE, Fullstack). Do not enter HR or recruiter titles.
                   </p>
                 </div>
 
                 {modalMessage.text && (
-                  <div className={`p-3 rounded-lg text-sm flex items-start gap-2 
-                    ${modalMessage.type === 'success'
-                      ? 'bg-success/10 text-success border border-success/20'
-                      : 'bg-error/10 text-error border border-error/20'}`}>
+                  <div className={`p-3.5 rounded-xl text-xs font-semibold flex items-start gap-2.5 shadow-2xs ${modalMessage.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
                     <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{modalMessage.text}</span>
                   </div>
                 )}
               </div>
 
-              <div className="p-6 border-t border-card-border flex items-center justify-end gap-3">
+              <div className="px-6 py-4 border-t border-stone-200 bg-stone-50/80 flex items-center justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowAddModal(false);
                     setShowEditModal(false);
                   }}
-                  className="px-4 py-2 rounded-xl border border-card-border hover:bg-white/5 text-muted hover:text-white text-sm font-medium transition-colors cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 text-xs font-bold transition-all shadow-2xs cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={modalLoading}
-                  className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
-                  {modalLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {modalLoading && <Loader2 className="w-4 h-4 animate-spin text-white" />}
                   {showAddModal ? 'Create Lead' : 'Save Changes'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Custom Confirmation & Alert Modal */}

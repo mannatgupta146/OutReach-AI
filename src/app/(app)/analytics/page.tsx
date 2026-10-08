@@ -664,7 +664,7 @@ export default function AnalyticsDashboard() {
       {/* Header section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-card-border/50">
         <div className="flex-1 min-w-0 pr-4 space-y-1.5">
-          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900 truncate">
+          <h1 className="page-title truncate">
             Analytics Dashboard
           </h1>
           <p className="text-sm text-stone-500 mt-1.5">
@@ -1014,8 +1014,8 @@ export default function AnalyticsDashboard() {
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="border-b border-stone-200/60">
-                        <th className="pb-3 text-xs font-bold text-stone-400 uppercase tracking-wider">Role</th>
-                        <th className="pb-3 text-xs font-bold text-stone-400 uppercase tracking-wider text-right">Count</th>
+                        <th className="pb-3 text-xs sm:text-sm font-bold text-stone-400 uppercase tracking-wider">Role</th>
+                        <th className="pb-3 text-xs sm:text-sm font-bold text-stone-400 uppercase tracking-wider text-right">Count</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-200/60">
@@ -1025,15 +1025,15 @@ export default function AnalyticsDashboard() {
                           className={`hover:bg-stone-50/50 transition-colors cursor-pointer ${selectedRoleKey === entry.name ? 'bg-stone-50/80' : ''}`}
                           onClick={() => setSelectedRoleKey(entry.name === selectedRoleKey ? null : entry.name)}
                         >
-                          <td className="py-2 px-2">
+                          <td className="py-2.5 px-2">
                             <div className="flex items-start gap-2.5">
                               <div
-                                className="w-2.5 h-2.5 rounded-full shrink-0 mt-0.5"
+                                className="w-3 h-3 rounded-full shrink-0 mt-1"
                                 style={{ backgroundColor: COLORS[index % COLORS.length] }}
                               />
                               <div className="flex flex-col min-w-0">
                                 <div className="flex items-center gap-1.5 max-w-50 lg:max-w-70" title={entry.name}>
-                                  <span className="text-xs font-semibold text-stone-700 truncate">
+                                  <span className="text-sm font-semibold text-stone-800 truncate">
                                     {entry.name}
                                   </span>
                                   {entry.name === 'Hiring Managers & Recruiters' && (
@@ -1047,15 +1047,15 @@ export default function AnalyticsDashboard() {
                                   )}
                                 </div>
                                 {entry.subRoles && (
-                                  <span className="text-[10px] text-stone-400 mt-0.5 line-clamp-2 max-w-50 lg:max-w-70" title={entry.subRoles}>
+                                  <span className="text-xs text-stone-500 mt-0.5 line-clamp-2 max-w-50 lg:max-w-70" title={entry.subRoles}>
                                     Includes: {entry.subRoles}
                                   </span>
                                 )}
                               </div>
                             </div>
                           </td>
-                          <td className="py-2 px-2 text-right">
-                            <span className="text-xs font-bold text-stone-900 bg-stone-100 px-1.5 py-0.5 rounded-md">
+                          <td className="py-2.5 px-2 text-right">
+                            <span className="text-sm font-bold text-stone-900 bg-stone-100 px-2 py-0.5 rounded-md">
                               {entry.value}
                             </span>
                           </td>

@@ -607,7 +607,7 @@ function SettingsContent() {
 
         {/* Page Header */}
         <div className="space-y-1.5 pb-4 border-b border-card-border/50">
-          <h1 className="text-3xl font-extrabold tracking-tight text-stone-900">Candidate Settings</h1>
+          <h1 className="page-title truncate">Candidate Settings</h1>
           <p className="text-sm text-stone-500 mt-1.5">
             Manage your credentials, bio context details, and attach candidate resume PDF hooks.
           </p>
@@ -668,8 +668,8 @@ function SettingsContent() {
             {activeTab === 'profile' && (
               <div className="space-y-6 animate-fade-in">
                 <div className="border-b border-card-border pb-3">
-                  <h2 className="text-[15px] font-extrabold text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-stone-755" /> Profile Details
+                  <h2 className="section-title flex items-center gap-2">
+                    <User className="w-4 h-4 text-stone-700" /> Profile Details
                   </h2>
                   <p className="text-[13px] text-stone-500 mt-1 font-normal">Configure your credentials and upload your recruiter-facing resume.</p>
                 </div>
@@ -797,8 +797,8 @@ function SettingsContent() {
             {activeTab === 'bio' && (
               <div className="space-y-6 animate-fade-in h-full flex flex-col">
                 <div className="border-b border-card-border pb-3 shrink-0">
-                  <h2 className="text-[15px] font-extrabold text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <Briefcase className="w-4 h-4 text-stone-755" /> Biography Details
+                  <h2 className="section-title flex items-center gap-2">
+                    <Briefcase className="w-4 h-4 text-stone-700" /> Biography Details
                   </h2>
                   <p className="text-[13px] text-stone-500 mt-1 font-normal">Outline your skills, target job titles, and experiences. The copywriter uses this context to personalize outreach pitches.</p>
                 </div>
@@ -838,8 +838,8 @@ function SettingsContent() {
             {activeTab === 'links' && (
               <div className="space-y-6 animate-fade-in h-full flex flex-col">
                 <div className="border-b border-card-border pb-3 shrink-0">
-                  <h2 className="text-[15px] font-extrabold text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <Link2 className="w-4 h-4 text-stone-755" /> Signature Links
+                  <h2 className="section-title flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-stone-700" /> Signature Links
                   </h2>
                   <p className="text-[13px] text-stone-500 mt-1 font-normal">Select suggestions or add custom links for signatures.</p>
                 </div>
@@ -939,8 +939,8 @@ function SettingsContent() {
             {activeTab === 'template' && (
               <div className="space-y-6 animate-fade-in h-full flex flex-col">
                 <div className="border-b border-card-border pb-3 shrink-0">
-                  <h2 className="text-[15px] font-extrabold text-stone-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-stone-755" /> Default Cold Email Template
+                  <h2 className="section-title flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-stone-700" /> Default Cold Email Template
                   </h2>
                   <p className="text-[13px] text-stone-500 mt-1 font-normal">If a recruiter has no specific job description, this template will be used to save AI credits.</p>
                 </div>

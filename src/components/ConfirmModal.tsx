@@ -1,6 +1,7 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertCircle, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 export type ModalIntent = 'primary' | 'destructive' | 'alert' | 'success';
@@ -26,7 +27,13 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
-  if (!isOpen) return null;
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!isOpen || !mounted) return null;
 
   const isAlert = intent === 'alert';
   const isDestructive = intent === 'destructive';
@@ -53,10 +60,10 @@ export default function ConfirmModal({
     return 'bg-primary hover:bg-primary/95';
   };
 
-  return (
-    <div className="fixed inset-0 z-9999 flex items-center justify-center bg-stone-900/40 backdrop-blur-sm animate-fade-in p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-99999 flex items-center justify-center bg-black/40 backdrop-blur-md animate-fade-in p-4">
       <div 
-        className="bg-[#fcfbf7] border border-card-border rounded-2xl p-6 w-full max-w-md shadow-2xl relative overflow-hidden"
+        className="bg-white border border-stone-200/90 rounded-2xl p-6 w-full max-w-md shadow-2xl relative overflow-hidden"
       >
         <div className="flex items-start gap-4">
           <div className={`p-3 rounded-xl shrink-0 border ${getIconTheme()}`}>
@@ -91,6 +98,7 @@ export default function ConfirmModal({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
