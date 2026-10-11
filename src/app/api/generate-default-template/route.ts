@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateText } from '@/lib/ai';
+import { deduplicateEmailBody } from '@/lib/roleUtils';
 
 /**
  * Sanitizes generated template text:
@@ -60,7 +61,7 @@ function cleanGeneratedEmailText(text: string): string {
     return true;
   });
 
-  return filtered.join('\n').trim();
+  return deduplicateEmailBody(filtered.join('\n').trim());
 }
 
 export async function POST(req: NextRequest) {

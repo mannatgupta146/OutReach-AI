@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Profile from '@/models/Profile';
+import { deduplicateEmailBody } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,13 +79,17 @@ export async function POST(req: NextRequest) {
     profile.bio = bio;
     profile.targetRole = targetRole;
     if (formData.has('defaultSubject')) profile.defaultSubject = defaultSubject;
-    if (formData.has('defaultTemplate')) profile.defaultTemplate = defaultTemplate;
+    if (formData.has('defaultTemplate')) profile.defaultTemplate = deduplicateEmailBody(defaultTemplate);
     profile.links = links;
 
     if (resumeTemplatesRaw) {
       try {
         const templatesData = JSON.parse(resumeTemplatesRaw);
-        profile.resumeTemplates = templatesData;
+        profile.resumeTemplates = templatesData.map((t: any) => ({
+          ...t,
+          template: deduplicateEmailBody(t.template || ''),
+          bioHook: deduplicateEmailBody(t.bioHook || '')
+        }));
       } catch (err) {
         console.error('Failed to parse resumeTemplates JSON:', err);
       }

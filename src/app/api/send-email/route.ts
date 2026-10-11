@@ -4,6 +4,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
+import { calculateRoleMatchScore } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -76,11 +77,34 @@ export async function POST(req: NextRequest) {
     }
 
     const attachments = [];
-    if (profile && profile.resumeBase64 && profile.resumeName) {
+    let resumeBase64 = profile?.resumeBase64;
+    let resumeName = profile?.resumeName;
+    let resumeMimeType = profile?.resumeMimeType || 'application/pdf';
+
+    // Check if a saved role template matches contact.role and has a custom resume
+    if (contact.role && profile?.resumeTemplates && profile.resumeTemplates.length > 0) {
+      let bestScore = 0;
+      let matchedResumeTpl: any = null;
+      for (const tpl of profile.resumeTemplates) {
+        if (!tpl.resumeBase64) continue;
+        const score = calculateRoleMatchScore(contact.role, tpl.roleCategory || tpl.name);
+        if (score > bestScore) {
+          bestScore = score;
+          matchedResumeTpl = tpl;
+        }
+      }
+      if (bestScore >= 15 && matchedResumeTpl) {
+        resumeBase64 = matchedResumeTpl.resumeBase64;
+        resumeName = matchedResumeTpl.resumeName || resumeName;
+        resumeMimeType = matchedResumeTpl.resumeMimeType || resumeMimeType;
+      }
+    }
+
+    if (resumeBase64 && resumeName) {
       attachments.push({
-        filename: profile.resumeName,
-        content: Buffer.from(profile.resumeBase64, 'base64'),
-        contentType: profile.resumeMimeType || 'application/pdf',
+        filename: resumeName,
+        content: Buffer.from(resumeBase64, 'base64'),
+        contentType: resumeMimeType,
       });
     }
 

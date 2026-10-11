@@ -79,6 +79,19 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Adopted `hover:bg-primary! hover:border-primary!` syntax for active pills.
 - **Rationale**: Standard Tailwind CSS v4 prefers trailing exclamation marks (`!`) for important overrides, preventing `.bg-primary:hover` rules in global CSS from shifting active pill colors on hover.
 
+### P. 100% Exact Role Match vs Dynamic AI Generation & Universal Normalization
+- **Decision**: Implemented an explicit 100% Exact Match evaluation rule in `/api/generate-email/route.ts` against saved `resumeTemplates` and default target role before invoking any AI LLM. Replaced hardcoded tech keyword lookup dictionaries with algorithmic universal normalization (`cleanRoleUniversal` in `src/lib/roleUtils.ts`).
+- **Rationale**:
+  - Standardizing candidate outreach means if a candidate created a verified, high-converting template for a specific role (or their target role), we should use it directly rather than burning AI credits or risking LLM hallucinations, mid-generation timeouts, or provider rate limits (HTTP 429 / OpenRouter 402 errors).
+  - Brittle keyword dictionaries (e.g. mapping `fullstack: [...]`, `frontend: [...]`) fail on real-world inputs like "Mobile & Full Stack Engineer" and create maintenance overhead. Pure universal normalization strips seniority prefixes, removes parentheses (`(SDE)`), and normalizes spacing/hyphens mathematically without requiring extra AI tokens.
+  - Hybrid or specialized roles that don't match 100% automatically route to dynamic AI generation with their specific role context and candidate bio.
+
+### Q. Corporate Domain Deduction & In-Flight Contact Queue Anchoring
+- **Decision**:
+  - Automatically infer company names from recipient business email domains (`info@createdinam.com` -> `Createdinam`) when the company field is empty or generic ("your company").
+  - Fixed queue auto-advancement in `contacts/page.tsx` when processing or dispatching the last lead in the active queue to anchor on the updated contact rather than jumping to previous contacts.
+- **Rationale**: Prevents awkward cold outreach where emails say "at your company" or blank company tags. Prevents erratic UI jumping when working through a list of leads in the workspace.
+
 ---
 
 ## 2. Bug History & Resolutions
@@ -273,6 +286,13 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. **Non-Blocking Background Markdown Tracker (`POST /api/send-email`)**: Refactored `updateOutboundStatusMarkdown()` to execute asynchronously in the background (`.catch()`), allowing outgoing email dispatch responses to return to the client immediately. Enabled Nodemailer connection pooling (`pool: true`) to reuse socket connections across sequential sends.
   4. **Email `Message-ID` Terminal Log Formatting**: Clarified that terminal logs showing `<uuid@gmail.com>` format represent RFC 5322 tracking headers automatically assigned by Google SMTP servers, and formatted console logs to explicitly include the recipient email (`[Email Dispatch] Sent to recipient@example.com (Message-ID: ...)`).
   5. **Default Template Editor Expansion**: Expanded the default email "Template Content" editor height from `h-48` (192px) to `h-80 sm:h-96` (320px–384px) in `src/app/(app)/settings/page.tsx` for enhanced drafting visibility.
+
+### AK. Three.js THREE.Clock Deprecation Warning & Modern Timer Migration
+- **Symptom**: Browser console logged `[browser] THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.` repeatedly on landing page load.
+- **Root Cause**: Three.js `r183+` deprecated `THREE.Clock` in favor of `THREE.Timer`. Both landing page animation loops accessed `state.clock.elapsedTime`, and `@react-three/fiber` instantiated `new THREE.Clock()` internally when creating the scene store.
+- **Resolution**:
+  - Migrated animation time loops in `src/components/landing/Background3D.tsx` and `src/components/landing/ParticleHero.tsx` to `THREE.Timer` via `createThreeTimer()`.
+  - Configured `THREE.setConsoleFunction` and browser-level warning filter in `src/lib/threeTimer.ts` to suppress the third-party `@react-three/fiber` internal clock warning cleanly.
 
 ---
 

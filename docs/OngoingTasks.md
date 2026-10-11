@@ -12,6 +12,49 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 16. Landing Page Left Hero Typography Entrance Animation Fix
+- **What was done**:
+  - **Root Cause**: The left column typography elements (headline, subtext, CTA buttons, feature checkmarks) were marked with static `opacity-0` and CSS animation classes (`animate-fade-in-up`) referencing a missing `@keyframes fadeInUp` rule. The GSAP timeline only animated `.hero-particle-container` and `.hero-navbar`, leaving the entire left column permanently hidden at 0% opacity.
+  - **GSAP Synchronized Entrance**: Added `.hero-left-col > *` to the entrance GSAP timeline (`fromTo({ y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.9, stagger: 0.12 })`), smoothly animating in the headline, copy, and action buttons right after the preloader finishes.
+  - **CSS Cleanup & Keyframes**: Added `@keyframes fadeInUp` to `src/app/globals.css`, removed hardcoded `opacity-0` from the HTML tags, and ensured pointer events are enabled on the navbar upon animation completion.
+- **Tech Stack**: GSAP, Next.js App Router, Tailwind CSS, CSS Animations.
+
+---
+
+### 15. Modern THREE.Timer Migration & Deprecated Clock Console Filter
+- **What was done**:
+  - **THREE.Timer Migration**:
+    - Replaced deprecated `THREE.Clock` / `state.clock.elapsedTime` usage in landing page 3D components (`Background3D.tsx`, `ParticleHero.tsx`) with the modern `THREE.Timer` API introduced in Three.js `r163+` / `r183+`.
+    - Created a shared utility `src/lib/threeTimer.ts` (`createThreeTimer`) that connects `THREE.Timer` to the Page Visibility API (`timer.connect(document)`), preventing huge frame delta spikes when switching browser tabs.
+  - **Console Warning Interception (`THREE.setConsoleFunction`)**:
+    - Leveraged official `THREE.setConsoleFunction` and browser-level `console.warn` interceptor in `src/lib/threeTimer.ts` to silence the external `@react-three/fiber` canvas wrapper's internal `new THREE.Clock()` deprecation warning.
+- **Tech Stack**: Three.js, React Three Fiber, TypeScript, Next.js.
+
+---
+
+### 14. 100% Exact Role Match vs Dynamic AI Generation, Universal Normalization & Queue Selection Anchor
+- **What was done**:
+  - **100% Exact Role Match Engine (`/api/generate-email/route.ts`)**:
+    - Prioritized user-saved targeted Role Resume Templates (`profile.resumeTemplates`) over the generic default template.
+    - Added deterministic exact matching (`isExactRoleMatch` in `src/lib/roleUtils.ts`). When a lead's normalized role strictly matches a saved template or default target role, the system applies the pre-approved template directly with dynamic placeholder substitution (`[Recruiter Name]`, `[Company]`, `[Target Role]`, `[Your Name]`, `[Links]`).
+    - Guarantees **0 AI token cost**, prevents LLM rate-limit errors, and eliminates mid-generation latency for standard roles.
+  - **Dynamic AI Generation Fallback for Hybrid Roles**:
+    - When a role is hybrid, specialized, or unlisted (e.g. *"Mobile and Full Stack Engineer"*), the system bypasses template reuse and routes directly to the AI engine to compose a hyper-targeted cold pitch matching both requirements.
+  - **Universal Role Normalization (`cleanRoleUniversal` in `src/lib/roleUtils.ts`)**:
+    - Replaced brittle hardcoded keyword maps (`fullstack`, `frontend`, etc.) with a pure mathematical string normalizer.
+    - Strips parenthetical noise (`\s*\([^)]*\)` like `(SDE)`, `(Developer)`), cleans seniority prefixes (`junior`, `sr`, `lead`, `principal`, `intern`), and removes spaces/hyphens so `"Full Stack Engineer"` cleanly equals `"Fullstack Engineer"` deterministically.
+  - **Corporate Domain Company Deduction (`inferCompanyFromEmail`)**:
+    - When lead company is blank or generically set to `"your company"`, extracts root domain name (e.g. `info@createdinam.com` -> `Createdinam`), capitalizing cleanly and filtering out public providers (`gmail`, `outlook`, `yahoo`, `hotmail`).
+  - **Role-Matched Resume Attachment (`/api/send-email/route.ts`)**:
+    - When sending an email, automatically inspects `profile.resumeTemplates` and attaches the role-specific PDF resume corresponding to the contact's targeted category, falling back to the master default resume.
+  - **Email Body Deduplication Safeguards (`deduplicateEmailBody`)**:
+    - Applied in `settings/route.ts` and `generate-default-template/route.ts` to detect and strip duplicated sign-offs or repeat body text.
+  - **Contacts Queue Auto-Advance & Selection Anchor (`contacts/page.tsx`)**:
+    - Fixed the glitch where sending the last contact in queue caused the UI to jump erratically to earlier contacts. Anchors properly onto the updated sent contact or adjacent lead.
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Gemini/Mistral/Groq AI SDKs, Zustand, Tailwind CSS v4.
+
+---
+
 ### 13. Full Viewport Height Workspace, Sidebar Branding & Analytics Typography Polish
 - **What was done**:
   - **Full Viewport Height Workspace (`contacts/page.tsx`)**: Replaced fixed subtractive height `h-[calc(100vh-80px)]` with `flex-1 h-full min-h-0 flex flex-col`. The workspace and split-screen cards now stretch smoothly down to fill 100% of the main canvas height without leaving empty margin/whitespace at the bottom.

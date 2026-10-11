@@ -51,7 +51,3 @@ This document details the implementation strategies, API requirements, and schem
   - **Candidate 1-Click Consent**: Candidate clicks "Connect Gmail Account". NextAuth / Google OAuth prompts for `https://www.googleapis.com/auth/gmail.send` permission.
   - **Automated Token Storage**: Server automatically receives and encrypts the candidate's `refresh_token` into `Profile.gmailRefreshToken`.
   - **Zero-Friction Dispatch Engine (`/api/send-email/route.ts`)**: Server pairs app developer credentials (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`) with the candidate's `profile.gmailRefreshToken` behind the scenes, delivering emails securely without prompting the candidate for technical inputs.
-
-
-[browser] THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.
-[browser] THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.

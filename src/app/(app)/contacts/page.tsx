@@ -612,9 +612,9 @@ function ContactsWorkspaceContent() {
   };
 
   // Helper to auto-advance to next contact in queue after send/generate
-  const selectNextContactInQueue = (currentId: string, updatedList?: Contact[], preferredStatus?: string) => {
+  const selectNextContactInQueue = (currentId: string, updatedList?: Contact[], currentQueueSnapshot?: Contact[]) => {
     const listToUse = updatedList || contacts;
-    const queue = listToUse.filter(c => {
+    const queue = currentQueueSnapshot || listToUse.filter(c => {
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
         const match = c.email.toLowerCase().includes(q) ||
@@ -631,20 +631,11 @@ function ContactsWorkspaceContent() {
 
     const currentIndex = queue.findIndex(c => c._id === currentId);
 
+    // ONLY advance forward if there is an actual next contact following this one in the queue
     if (currentIndex !== -1 && currentIndex + 1 < queue.length) {
-      const nextContact = queue[currentIndex + 1];
-      handleSelectContact(nextContact);
-      setTimeout(() => {
-        const row = document.getElementById(`contact-row-${nextContact._id}`);
-        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
-      return;
-    }
-
-    if (preferredStatus) {
-      const remaining = listToUse.filter(c => c.status === preferredStatus && c._id !== currentId);
-      if (remaining.length > 0) {
-        const nextContact = remaining[0];
+      const nextContactId = queue[currentIndex + 1]._id;
+      const nextContact = listToUse.find(c => c._id === nextContactId);
+      if (nextContact) {
         handleSelectContact(nextContact);
         setTimeout(() => {
           const row = document.getElementById(`contact-row-${nextContact._id}`);
@@ -654,18 +645,11 @@ function ContactsWorkspaceContent() {
       }
     }
 
-    if (currentIndex > 0) {
-      const prevContact = queue[currentIndex - 1];
-      handleSelectContact(prevContact);
-      setTimeout(() => {
-        const row = document.getElementById(`contact-row-${prevContact._id}`);
-        if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }, 100);
-      return;
-    }
-
+    // If it was the last one in the queue or no next contact: do NOT jump! Stay on the sent contact
     const freshSelf = listToUse.find(c => c._id === currentId);
-    if (freshSelf) setSelectedContact(freshSelf);
+    if (freshSelf) {
+      setSelectedContact(freshSelf);
+    }
   };
 
   // Send single selected email
@@ -675,6 +659,25 @@ function ContactsWorkspaceContent() {
     const executeSend = async () => {
       setSendingSingle(true);
       setFeedbackMsg({ text: '', type: '' });
+
+      // Capture queue snapshot before sending so we know if there is an actual next contact
+      const currentQueue = contacts.filter(c => {
+        if (searchQuery) {
+          const q = searchQuery.toLowerCase();
+          const match = c.email.toLowerCase().includes(q) ||
+            (c.name && c.name.toLowerCase().includes(q)) ||
+            (c.company && c.company.toLowerCase().includes(q)) ||
+            (c.role && c.role.toLowerCase().includes(q));
+          if (!match) return false;
+        }
+        if (statusFilter !== 'all') {
+          return c.status === statusFilter;
+        }
+        return true;
+      });
+
+      const currentIndexBefore = currentQueue.findIndex(c => c._id === selectedContact._id);
+      const isLastInQueue = currentIndexBefore === -1 || currentIndexBefore + 1 >= currentQueue.length;
 
       try {
         const res = await fetch('/api/send-email', {
@@ -686,13 +689,18 @@ function ContactsWorkspaceContent() {
         const data = await res.json();
         if (res.ok) {
           const currentSentId = selectedContact._id;
-          setFeedbackMsg({ text: 'Email dispatched successfully! Advancing to next draft...', type: 'success' });
+          if (isLastInQueue) {
+            setFeedbackMsg({ text: 'Email dispatched successfully!', type: 'success' });
+          } else {
+            setFeedbackMsg({ text: 'Email dispatched successfully! Advancing to next contact...', type: 'success' });
+          }
+
           const updatedRes = await fetch('/api/contacts');
           if (updatedRes.ok) {
             const updatedData = await updatedRes.json();
             const list = updatedData.contacts || [];
             syncContacts(list);
-            selectNextContactInQueue(currentSentId, list, 'generated');
+            selectNextContactInQueue(currentSentId, list, currentQueue);
           }
         } else {
           setFeedbackMsg({ text: data.error || 'Failed to send email', type: 'error' });

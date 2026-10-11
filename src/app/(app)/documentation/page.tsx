@@ -20,7 +20,12 @@ import {
   Check,
   ChevronDown,
   Sparkles,
-  Target
+  Target,
+  Zap,
+  Bot,
+  Clock,
+  Coins,
+  ShieldCheck
 } from 'lucide-react';
 
 type SectionType = 'getting-started' | 'smtp-setup' | 'ai-personalization' | 'troubleshooting';
@@ -437,6 +442,205 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                   </div>
                 </div>
 
+                <div id="role-matching-rules" className="pt-4 border-t border-card-border space-y-5 scroll-mt-20">
+                  <div className="space-y-1.5">
+                    <h3 className="section-title flex items-center gap-2">
+                      <Zap className="w-5 h-5 text-amber-500 fill-amber-400" />
+                      100% Exact Role Match vs. Dynamic AI Generation
+                    </h3>
+                    <p className="text-sm text-stone-600 leading-relaxed">
+                      OutReach AI pairs deterministic accuracy with adaptive LLM intelligence to craft the highest-converting cold emails while cutting unnecessary token burn:
+                    </p>
+                  </div>
+
+                  {/* Dual Hero Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-linear-to-b from-emerald-50/70 to-emerald-50/20 border border-emerald-200/80 rounded-2xl p-4.5 space-y-3 relative overflow-hidden shadow-2xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-xl bg-emerald-100/90 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-200/80">
+                            <Zap className="w-4.5 h-4.5 text-emerald-600 fill-emerald-500" />
+                          </div>
+                          <div>
+                            <h4 className="text-sm font-bold text-stone-900 leading-tight">100% Exact Match</h4>
+                            <span className="text-[11px] text-emerald-700 font-medium">Deterministic &bull; Zero Token Burn</span>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-100 text-emerald-800 border border-emerald-300/80">
+                          0ms &bull; Free
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-600 leading-relaxed">
+                        When a lead&apos;s title strictly matches one of your saved <strong className="text-stone-900">Role Resume Templates</strong> or candidate <strong className="text-stone-900">Target Role</strong> (after clean normalization), the system serves that pre-approved draft instantly.
+                      </p>
+                      <ul className="text-xs text-stone-600 space-y-1.5 pt-1">
+                        <li className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span><strong>Instant draft rendering</strong> with 0ms AI latency</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span><strong>Zero API credits</strong> consumed &mdash; eliminates HTTP 429 &amp; 402 rate limits</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span><strong>Context injection:</strong> populates real recruiter name, company, and portfolio links</span>
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div className="bg-linear-to-b from-purple-50/70 to-purple-50/20 border border-purple-200/80 rounded-2xl p-4.5 space-y-3 relative overflow-hidden shadow-2xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 rounded-xl bg-purple-100/90 text-purple-800 flex items-center justify-center shrink-0 border border-purple-200/80">
+                            <Bot className="w-4.5 h-4.5 text-purple-600" />
+                          </div>
+                          <div>
+                            <h4 className="text-sm font-bold text-stone-900 leading-tight">Dynamic AI Pitch</h4>
+                            <span className="text-[11px] text-purple-700 font-medium">Adaptive Synthesis &bull; Hybrid Roles</span>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-purple-100 text-purple-800 border border-purple-300/80">
+                          AI Engine
+                        </span>
+                      </div>
+                      <p className="text-xs text-stone-600 leading-relaxed">
+                        When a lead specifies hybrid, non-standard, or unlisted requirements (e.g. <em>&quot;Mobile &amp; Full Stack Engineer&quot;</em>), OutReach AI triggers the LLM to write a bespoke pitch.
+                      </p>
+                      <ul className="text-xs text-stone-600 space-y-1.5 pt-1">
+                        <li className="flex items-start gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
+                          <span><strong>Synthesizes candidate bio</strong> with specific multi-stack job requirements</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
+                          <span><strong>Enforces single call-to-action</strong> &amp; human-level conversational prose</span>
+                        </li>
+                        <li className="flex items-start gap-2">
+                          <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
+                          <span><strong>Role resume selection:</strong> algorithmically attaches best-matching PDF resume</span>
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Feature Matrix Table */}
+                  <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-2xs">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-stone-200 bg-stone-50/90">
+                            <th className="py-3 px-4 font-bold text-stone-600 uppercase tracking-wider text-[11px] w-[28%]">
+                              Feature Dimension
+                            </th>
+                            <th className="py-3 px-4 font-bold text-emerald-900 uppercase tracking-wider text-[11px] w-[36%] border-l border-stone-200 bg-emerald-50/50">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Zap className="w-3.5 h-3.5 text-emerald-600 fill-emerald-500" />
+                                100% Exact Match
+                              </span>
+                            </th>
+                            <th className="py-3 px-4 font-bold text-purple-900 uppercase tracking-wider text-[11px] w-[36%] border-l border-stone-200 bg-purple-50/50">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Bot className="w-3.5 h-3.5 text-purple-600" />
+                                Dynamic AI Pitch
+                              </span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-stone-200/80 text-stone-600">
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Trigger Condition
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
+                              Normalized role matches saved <strong className="text-stone-900">Role Template</strong> or candidate <strong className="text-stone-900">Target Role</strong> (e.g. <em>Frontend Developer</em>)
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
+                              Hybrid, cross-stack, or unlisted lead titles (e.g. <em>&quot;Mobile &amp; Full Stack Engineer&quot;</em>, <em>Founding Architect</em>)
+                            </td>
+                          </tr>
+
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Generation Latency
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 font-bold text-emerald-700">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Zap className="w-3.5 h-3.5 text-emerald-600 fill-emerald-500" />
+                                Instant (0ms AI latency)
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 font-medium text-stone-700">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Clock className="w-3.5 h-3.5 text-purple-600" />
+                                ~1.2s &ndash; 2.5s (Streaming LLM generation)
+                              </span>
+                            </td>
+                          </tr>
+
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              API Credit &amp; Cost
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
+                              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
+                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                0 Tokens (100% Free • No quota burn)
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
+                              <span className="inline-flex items-center gap-1.5 text-stone-700">
+                                <Coins className="w-3.5 h-3.5 text-purple-600" />
+                                Standard output tokens (~300&ndash;450 tokens)
+                              </span>
+                            </td>
+                          </tr>
+
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Draft Personalization
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
+                              Interpolates real <code className="text-[11px] bg-stone-100 text-stone-800 px-1 py-0.5 rounded font-mono">[Recruiter Name]</code> and <code className="text-[11px] bg-stone-100 text-stone-800 px-1 py-0.5 rounded font-mono">[Company]</code> into your template
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
+                              Synthesizes candidate bio, technical milestones, and lead job context into a personalized prose pitch
+                            </td>
+                          </tr>
+
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Resume Selection
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
+                              Attaches exact role-specific PDF resume uploaded under Settings Step 5
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
+                              Scored token-overlap selects closest matching categorized PDF resume
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Supporting Normalization Details */}
+                  <div className="space-y-3 bg-stone-50 border border-card-border rounded-xl p-4 text-xs text-stone-600">
+                    <div className="font-bold text-stone-900 flex items-center gap-1.5 text-sm">
+                      <Cpu className="w-4 h-4 text-stone-600" />
+                      Deterministic Normalization &amp; Corporate Domain Deduction
+                    </div>
+                    <div className="space-y-2 leading-relaxed">
+                      <p>
+                        <strong className="text-stone-800 font-semibold">Universal Spacing &amp; Punctuation Alignment:</strong> The role evaluator automatically strips parenthetical qualifications like <code className="bg-stone-200 px-1 py-0.5 rounded text-[11px] font-mono">(SDE)</code> or <code className="bg-stone-200 px-1 py-0.5 rounded text-[11px] font-mono">(Developer)</code>, removes seniority prefixes (<em>Senior</em>, <em>Junior</em>, <em>Lead</em>), and standardizes spaces/hyphens so that <em>&quot;Full Stack Engineer&quot;</em> matches <em>&quot;Fullstack Engineer&quot;</em> without rigid dictionaries.
+                      </p>
+                      <p>
+                        <strong className="text-stone-800 font-semibold">Domain Company Name Deduction:</strong> If a lead&apos;s company name is empty or generically set to <em>&quot;your company&quot;</em>, OutReach AI automatically deduces and capitalizes the enterprise name from their business email domain (e.g. <code className="bg-stone-200 px-1 py-0.5 rounded text-[11px] font-mono">info@createdinam.com</code> &rarr; <strong className="text-stone-800">Createdinam</strong>), ensuring emails never send with placeholder company names.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 <div id="ai-blueprint" className="pt-4 border-t border-card-border space-y-3 scroll-mt-20">
                   <h3 className="section-title flex items-center gap-2">
                     <FileText className="w-5 h-5 text-stone-600" /> Output Email Structure
@@ -659,6 +863,11 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                 <li>
                   <button onClick={() => scrollToSection('role-templates')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
                     Role Resumes &amp; DB Auto-Detection
+                  </button>
+                </li>
+                <li>
+                  <button onClick={() => scrollToSection('role-matching-rules')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
+                    Exact Match vs. AI Generation
                   </button>
                 </li>
                 <li>

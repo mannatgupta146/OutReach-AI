@@ -5,6 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Points, PointMaterial, Environment } from "@react-three/drei"
 import * as THREE from "three"
 import { LANDING_ORANGE } from "@/lib/brand"
+import { createThreeTimer } from "@/lib/threeTimer"
 
 const PARTICLE_COUNT = 15000
 
@@ -23,7 +24,14 @@ function AnimatedParticles({
 }) {
   const pointsRef = useRef<THREE.Points>(null)
   const progress = useRef(0)
+  const timerRef = useRef<THREE.Timer | null>(null)
   const { pointer } = useThree()
+
+  useEffect(() => {
+    return () => {
+      timerRef.current?.dispose()
+    }
+  }, [])
 
   // Generate colors (100% Rich Orange)
   const colors = useMemo(() => {
@@ -45,8 +53,14 @@ function AnimatedParticles({
     return pos
   }, [textPositions])
 
-  useFrame((state, delta) => {
+  useFrame((_state, delta) => {
     if (!pointsRef.current) return
+
+    if (!timerRef.current) {
+      timerRef.current = createThreeTimer()
+    }
+    timerRef.current.update()
+    const time = timerRef.current.getElapsed()
 
     // Smoothly animate progress from 0 (Text) to 1 (Plane)
     const targetProgress = isMorphed ? 1 : 0
@@ -59,7 +73,6 @@ function AnimatedParticles({
     const pos = pointsRef.current.geometry.attributes.position
       .array as Float32Array
 
-    const time = state.clock.elapsedTime
     const p = progress.current
 
     for (let i = 0; i < PARTICLE_COUNT; i++) {

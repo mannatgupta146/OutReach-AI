@@ -5,7 +5,7 @@ import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,12 +44,13 @@ export async function POST(req: NextRequest) {
           skippedEmails.push(e);
           continue;
         }
+        const inferredComp = inferCompanyFromEmail(e, company?.trim() || '');
         const contact = await Contact.create({ 
           email: e, 
           rawContext,
           name: name?.trim() || '',
           role: sanitizeTargetRole(role),
-          company: company?.trim() || '',
+          company: inferredComp !== 'your company' ? inferredComp : (company?.trim() || ''),
           status: 'extracted' 
         });
         createdContacts.push(contact);
@@ -206,10 +207,11 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
     const contactsCreatedOrUpdated = [];
     for (const data of extractionDataArray) {
       try {
+        const inferredComp = inferCompanyFromEmail(data.email, data.company || '');
         const contact = await Contact.create({
           email: data.email,
           name: data.name,
-          company: data.company,
+          company: inferredComp !== 'your company' ? inferredComp : (data.company || ''),
           role: sanitizeTargetRole(data.role),
           rawContext: data.rawContext,
           status: 'extracted'

@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -58,14 +58,9 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
     for (const data of batch) {
       try {
         let finalCompany = (data.company || '').trim();
-        if (!finalCompany) {
-          const domain = (data.email.split('@')[1] || '').toLowerCase();
-          const baseDomain = domain.split('.')[0] || '';
-          if (baseDomain && !['gmail', 'yahoo', 'outlook', 'hotmail', 'icloud', 'proton', 'protonmail', 'mail'].includes(baseDomain)) {
-            finalCompany = baseDomain.charAt(0).toUpperCase() + baseDomain.slice(1);
-          } else {
-            finalCompany = 'Company';
-          }
+        if (!finalCompany || finalCompany.toLowerCase() === 'company') {
+          const inferred = inferCompanyFromEmail(data.email, finalCompany);
+          finalCompany = inferred !== 'your company' ? inferred : '';
         }
 
         let finalName = (data.name || '').trim();

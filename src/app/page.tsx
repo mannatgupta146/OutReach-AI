@@ -10,6 +10,7 @@ gsap.registerPlugin(ScrollTrigger)
 import SmoothScroller from "@/components/SmoothScroller"
 import ParticleHero from "@/components/landing/ParticleHero"
 import Preloader from "@/components/landing/Preloader"
+import "@/lib/threeTimer"
 
 export default function LandingPage() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -28,11 +29,26 @@ export default function LandingPage() {
         ".hero-particle-container",
         { opacity: 0, scale: 0.95 },
         { opacity: 1, scale: 1, duration: 1.5, ease: "power2.out" },
-      ).fromTo(
+      )
+      .fromTo(
         ".hero-navbar",
         { y: -20, opacity: 0 },
-        { y: 0, opacity: 1, duration: 1 },
+        {
+          y: 0,
+          opacity: 1,
+          duration: 1,
+          onComplete: () => {
+            const nav = document.querySelector('.hero-navbar');
+            if (nav) nav.classList.remove('pointer-events-none');
+          },
+        },
         "-=1.0",
+      )
+      .fromTo(
+        ".hero-left-col > *",
+        { y: 28, opacity: 0 },
+        { y: 0, opacity: 1, duration: 0.9, stagger: 0.12, ease: "power2.out" },
+        "-=0.9",
       )
 
       gsap.utils
@@ -128,21 +144,21 @@ export default function LandingPage() {
 
             <div className="relative z-10 max-w-7xl mx-auto w-full px-2 lg:px-0 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-12 items-center">
               {/* LEFT COLUMN: TYPOGRAPHY */}
-              <div className="flex flex-col items-start text-left mt-10 lg:mt-0 lg:col-span-7 xl:col-span-7">
+              <div className="hero-left-col flex flex-col items-start text-left mt-10 lg:mt-0 lg:col-span-7 xl:col-span-7">
                 {/* HEADLINE */}
-                <h1 className="animate-fade-in-up animation-delay-100 opacity-0 text-5xl md:text-6xl lg:text-[76px] font-extrabold tracking-tight text-stone-900 leading-[1.02] mb-7">
+                <h1 className="text-5xl md:text-6xl lg:text-[76px] font-extrabold tracking-tight text-stone-900 leading-[1.02] mb-7">
                   Reach more recruiters <br className="hidden lg:block" />
                   with less{" "}
                   <span className="text-orange">work.</span>
                 </h1>
 
                 {/* SUPPORTING COPY */}
-                <p className="animate-fade-in-up animation-delay-200 opacity-0 text-lg md:text-xl text-stone-600 font-medium max-w-xl leading-relaxed">
+                <p className="text-lg md:text-xl text-stone-600 font-medium max-w-xl leading-relaxed">
                   Add your leads, create personal emails with AI, and send them
                   from one simple workspace.
                 </p>
 
-                <div className="animate-fade-in-up animation-delay-200 opacity-0 mt-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pointer-events-auto">
+                <div className="mt-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pointer-events-auto">
                   <Link
                     href="/dashboard"
                     className="group inline-flex items-center justify-center gap-2 rounded-full bg-orange px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-orange-900/15 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange hover:brightness-105 hover:shadow-xl"
@@ -159,7 +175,7 @@ export default function LandingPage() {
                   </a>
                 </div>
 
-                <div className="animate-fade-in-up animation-delay-300 opacity-0 mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium text-stone-500">
+                <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm font-medium text-stone-500">
                   <span className="inline-flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-success" /> Personal
                     emails, made faster

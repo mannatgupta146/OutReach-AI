@@ -4,6 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,59 +27,33 @@ export async function POST(req: NextRequest) {
     const candidateBio = profile?.bio || 'A professional looking for new career opportunities.';
     const candidateLinks: { label: string; url: string }[] = profile?.links || [];
 
-    // Template Matching Logic with Strict Role Differentiation
+    // Auto-heal duplicate defaultTemplate in DB if present
+    if (profile?.defaultTemplate) {
+      const dedupedDefault = deduplicateEmailBody(profile.defaultTemplate);
+      if (dedupedDefault !== profile.defaultTemplate) {
+        profile.defaultTemplate = dedupedDefault;
+        await profile.save();
+      }
+    }
+
+    // Infer company name from domain if contact company is missing or placeholder
+    const inferredCompany = inferCompanyFromEmail(contact.email, contact.company);
+    if (inferredCompany && inferredCompany !== 'your company') {
+      if (!contact.company || ['your company', 'company', 'not provided', 'unknown', 'n/a', 'none'].includes(contact.company.trim().toLowerCase())) {
+        contact.company = inferredCompany;
+        await contact.save();
+      }
+    }
+
+    // Template Matching Logic: Check for a 100% exact match against saved resume templates or default role
     let effectiveBio = candidateBio;
     let matchedTpl: any = null;
-
-    const normalizeRole = (r?: string) => {
-      if (!r) return '';
-      return r
-        .toLowerCase()
-        .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '')
-        .replace(/[^a-z0-9]/g, '');
-    };
-
-    const getRoleTokens = (r?: string): string[] => {
-      if (!r) return [];
-      const stopWords = new Set(['jr', 'sr', 'junior', 'senior', 'lead', 'principal', 'staff', 'associate', 'intern', 'trainee', 'fresher', 'entry', 'level', 'and', '&', 'for', 'the', 'of', 'in', 'at']);
-      return r
-        .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .split(/\s+/)
-        .filter(w => w.length > 1 && !stopWords.has(w));
-    };
-
-    const isRoleMatch = (contactRole?: string, targetRole?: string): boolean => {
-      if (!contactRole || !targetRole) return false;
-      const norm1 = normalizeRole(contactRole);
-      const norm2 = normalizeRole(targetRole);
-      if (norm1 && norm2 && (norm1 === norm2 || norm1.includes(norm2) || norm2.includes(norm1))) {
-        return true;
-      }
-      const tokens1 = getRoleTokens(contactRole);
-      const tokens2 = getRoleTokens(targetRole);
-      const genericWords = new Set(['engineer', 'developer', 'manager', 'specialist', 'analyst', 'consultant']);
-      
-      let nonGenericMatches = 0;
-      for (const t1 of tokens1) {
-        if (tokens2.includes(t1) && !genericWords.has(t1)) {
-          nonGenericMatches++;
-        }
-      }
-      return nonGenericMatches >= 1;
-    };
-
     let templateToUse: string | null = null;
     let subjectToUse: string | null = null;
+    let is100PercentMatch = false;
 
-    // STEP 1: Check if contact role matches candidate's Default Target Role
-    const matchesDefaultRole = !contact.role || isRoleMatch(contact.role, profile?.targetRole);
-
-    if (matchesDefaultRole && profile?.defaultTemplate) {
-      templateToUse = profile.defaultTemplate;
-      subjectToUse = profile.defaultSubject || null;
-    } else if (profile?.resumeTemplates && profile.resumeTemplates.length > 0) {
-      // STEP 2: If contact role differs from default role, search saved resumeTemplates
+    // STEP 1: Search saved resumeTemplates FIRST for a 100% exact match
+    if (contact.role && profile?.resumeTemplates && profile.resumeTemplates.length > 0) {
       const contactRoleText = (contact.role || '').toLowerCase();
       const contextText = (contact.rawContext || '').toLowerCase();
       const fullTextLower = `${contactRoleText} ${contextText}`.trim();
@@ -88,19 +63,27 @@ export async function POST(req: NextRequest) {
       for (const tpl of profile.resumeTemplates) {
         if (!tpl.template && !tpl.bioHook) continue;
 
-        const catLower = (tpl.roleCategory || tpl.name || '').toLowerCase().trim();
+        // Check if 100% exact match
+        if (isExactRoleMatch(contact.role, tpl.roleCategory) || isExactRoleMatch(contact.role, tpl.name)) {
+          matchedTpl = tpl;
+          templateToUse = tpl.template || tpl.bioHook || null;
+          subjectToUse = tpl.subject || null;
+          is100PercentMatch = true;
+          break;
+        }
+
+        // Otherwise compute score for partial context matching
+        const cat = tpl.roleCategory || tpl.name || '';
+        const catLower = cat.toLowerCase().trim();
         const tplNameLower = (tpl.name || '').toLowerCase().trim();
+        let score = calculateRoleMatchScore(contact.role, cat);
 
-        let score = 0;
-
-        if (isRoleMatch(contact.role, tpl.roleCategory || tpl.name)) {
+        if (catLower && contactRoleText.includes(catLower)) {
           score += 20;
-        } else if (catLower && contactRoleText.includes(catLower)) {
-          score += 15;
         } else if (catLower && fullTextLower.includes(catLower)) {
-          score += 10;
+          score += 15;
         } else if (tplNameLower && fullTextLower.includes(tplNameLower)) {
-          score += 8;
+          score += 10;
         }
 
         if (score > bestScore) {
@@ -109,11 +92,9 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      if (bestScore >= 10 && matchedTpl) {
-        templateToUse = matchedTpl.template || matchedTpl.bioHook || null;
-        subjectToUse = matchedTpl.subject || null;
-
-        const rawContent = templateToUse || '';
+      // If matched a template, use its tailored context for AI guidance
+      if (matchedTpl) {
+        const rawContent = matchedTpl.template || matchedTpl.bioHook || '';
         const cleanedBioContext = rawContent
           .replace(/^Hi\s+\[Recruiter Name\],?\s*/i, '')
           .replace(/Best regards,[\s\S]*$/i, '')
@@ -122,6 +103,15 @@ export async function POST(req: NextRequest) {
         if (cleanedBioContext) {
           effectiveBio = `[Targeted ${matchedTpl.roleCategory || matchedTpl.name} Candidate Context]: ${cleanedBioContext}\n\n[General Background]: ${candidateBio}`;
         }
+      }
+    }
+
+    // STEP 2: If no saved template was a 100% match, check default targetRole for a 100% match
+    if (!is100PercentMatch && contact.role && profile?.defaultTemplate && profile?.targetRole) {
+      if (isExactRoleMatch(contact.role, profile.targetRole)) {
+        templateToUse = profile.defaultTemplate;
+        subjectToUse = profile.defaultSubject || null;
+        is100PercentMatch = true;
       }
     }
 
@@ -164,6 +154,10 @@ export async function POST(req: NextRequest) {
     const linksSection = formattedLinks ? `\nProfile Links:\n${formattedLinks}` : '';
     const signatureLinks = formattedLinks ? `\n${formattedLinks}` : '';
 
+    const tplName = contact.name || 'Hiring Team';
+    const tplRole = contact.role || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
+    const tplCompany = inferCompanyFromEmail(contact.email, contact.company);
+
     const prompt = `You are an expert cold email copywriter helping job seekers send outreach emails to recruiters and hiring managers.
 
 CANDIDATE PROFILE:
@@ -171,21 +165,22 @@ Name: ${candidateName}
 Email: ${candidateEmail}
 Bio / Experience:
 ${effectiveBio}${linksSection}
+${matchedTpl ? `\nTARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE (${matchedTpl.roleCategory || matchedTpl.name}):\n${matchedTpl.template || matchedTpl.bioHook}\n` : ''}
 
 RECRUITER / JOB CONTEXT:
 Target Email(s): ${contact.email}
 Lead Name: ${contact.name || 'Not provided'}
-Company: ${contact.company || 'Not provided'}
-Target Job Role: ${contact.role || 'Not provided'}
+Company: ${contact.company && contact.company !== 'your company' ? contact.company : tplCompany !== 'your company' ? tplCompany : 'Not provided'}
+Target Job Role: ${contact.role || tplRole || 'Not provided'}
 Context Block:
 ${contact.rawContext || 'No specific context provided.'}
 
 YOUR TASKS:
-1. Review the Lead Name, Company, and Target Job Role. If any of these are missing ('Not provided'), attempt to extract them from the Context Block.
-   - CRITICAL REQUIREMENT FOR MULTIPLE RECIPIENTS: If there are multiple distinct emails present in "Target Email(s)" (more than 1 email address), do NOT use specific recruiter names in the greeting. Instead, address them generically as "Hiring Team" or "Hiring Manager".
-   - CRITICAL COMPANY RULE: If the Company is 'Not provided' and cannot be found in the Context Block, DO NOT guess the company name from generic email domains (e.g., do not say 'at Gmail', 'at Yahoo', or 'at Hotmail'). If the true company is unknown, you must use the exact phrase "your company" instead of a company name (e.g. say "I am eager to join your company...").
-2. If names are missing for a single recipient, also use "Hiring Team" or "Hiring Manager".
-3. Write a very short, punchy cold outreach email (50-80 words max) with these strict rules:
+1. Review the Lead Name, Company, and Target Job Role:
+   - If Company is 'Not provided', dynamically infer it from corporate email domains (e.g. for "info@createdinam.com", the company is "Createdinam"). Only use "your company" if the email domain is a generic public provider like @gmail.com or @yahoo.com.
+   - If multiple distinct emails are present in Target Email(s), address them generically as "Hiring Team" or "Hiring Manager".
+   - If names are missing for a single recipient, also use "Hiring Team".
+2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role at the Company with these strict rules:
 
 WRITING RULES (follow exactly):
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
@@ -226,12 +221,6 @@ Return ONLY valid JSON in this exact format:
       required: ["name", "company", "role", "subject", "body"]
     };
 
-    const forceAI = body.forceAI === true;
-
-    const tplName = contact.name || 'Hiring Team';
-    const tplRole = contact.role || profile?.targetRole || matchedTpl?.roleCategory || '';
-    const tplCompany = contact.company || 'your company';
-
     const replacePlaceholders = (textStr: string) => {
       if (!textStr) return '';
       let res = textStr
@@ -255,17 +244,20 @@ Return ONLY valid JSON in this exact format:
       return res.replace(/\*\*(.*?)\*\*/g, '$1');
     };
 
-    // Standard behavior: Use static template ONLY if matches default role or saved role template (and forceAI is false)
-    if (templateToUse && !forceAI) {
+    // USER SPECIFICATION: If role matched default or added resume roles 100% exactly -> keep that template!
+    // Otherwise -> use AI to generate the email dynamically!
+    if (is100PercentMatch && templateToUse) {
       let bodyText = replacePlaceholders(templateToUse);
 
       if (!templateToUse.includes('[Links]') && !bodyText.includes(candidateName)) {
         bodyText += `\n\nBest regards,\n${candidateName}${signatureLinks}`;
       }
 
+      bodyText = deduplicateEmailBody(bodyText);
+
       let finalSub = subjectToUse
         ? replacePlaceholders(subjectToUse)
-        : `Application for ${tplRole} position${tplCompany ? ` at ${tplCompany}` : ''} - ${candidateName}`;
+        : `Application for ${tplRole} position${tplCompany && tplCompany !== 'your company' ? ` at ${tplCompany}` : ''} - ${candidateName}`;
 
       const subjectMatch = bodyText.match(/^Subject:\s*(.*)/im);
       if (subjectMatch) {
@@ -281,6 +273,7 @@ Return ONLY valid JSON in this exact format:
         body: bodyText
       };
     } else {
+      // Role did not match 100% exactly (e.g. hybrid/custom role like "mobile and full stack") -> USE AI!
       try {
         aiResult = await generateStructuredData(prompt, true, emailSchema, primaryAI);
       } catch (aiError) {
@@ -291,39 +284,22 @@ Return ONLY valid JSON in this exact format:
 
     if (!aiResult) {
       // Template Fallback Strategy using matched Targeted Role Template
-      const tplName = contact.name || 'Hiring Team';
-      const tplRole = contact.role || profile?.targetRole || 'Software Engineer';
-      const tplCompany = contact.company || 'your company';
-
-      const replacePlaceholders = (textStr: string) => {
-        return textStr
-          .replace(/\[Recruiter Name\]/gi, tplName)
-          .replace(/\[Company\]/gi, tplCompany)
-          .replace(/\[Company Name\]/gi, tplCompany)
-          .replace(/\[Target Role\]/gi, tplRole)
-          .replace(/\[Job Title\]/gi, tplRole)
-          .replace(/\[Your Name\]/gi, candidateName)
-          .replace(/\[Name\]/gi, candidateName)
-          .replace(/\[Links\]/gi, formattedLinks)
-          .replace(/\*\*(.*?)\*\*/g, '$1');
-      };
-
-      let fallbackSubject = matchedTpl?.subject
+      const fallbackSubject = matchedTpl?.subject
         ? replacePlaceholders(matchedTpl.subject)
         : `Application for ${tplRole} Role at ${tplCompany}`;
 
-      let fallbackBody = matchedTpl?.template
+      const fallbackBody = matchedTpl?.template
         ? replacePlaceholders(matchedTpl.template)
         : matchedTpl?.bioHook
           ? replacePlaceholders(`Hi [Recruiter Name],\n\n${matchedTpl.bioHook}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`)
           : `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position at ${tplCompany}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
 
       aiResult = {
-        name: contact.name || '',
-        company: contact.company || '',
-        role: contact.role || '',
+        name: contact.name || tplName,
+        company: contact.company || tplCompany,
+        role: contact.role || tplRole,
         subject: fallbackSubject,
-        body: fallbackBody
+        body: deduplicateEmailBody(fallbackBody)
       };
     }
 
@@ -351,12 +327,16 @@ Return ONLY valid JSON in this exact format:
         }
         return true;
       });
-      return filtered.join('\n').trim();
+      return deduplicateEmailBody(filtered.join('\n').trim());
     };
 
     // Save generated details to contact with dash sanitization & leak cleaning
     if (aiResult.name) contact.name = aiResult.name;
-    if (aiResult.company) contact.company = aiResult.company;
+    if (aiResult.company && aiResult.company !== 'your company') {
+      contact.company = aiResult.company;
+    } else if (tplCompany && tplCompany !== 'your company') {
+      contact.company = tplCompany;
+    }
     if (aiResult.role) contact.role = aiResult.role;
     if (aiResult.subject) contact.subject = cleanText(aiResult.subject);
     if (aiResult.body) contact.body = cleanText(aiResult.body);

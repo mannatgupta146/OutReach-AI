@@ -4,6 +4,7 @@ import { useRef, useMemo, useEffect } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Points, PointMaterial, Environment } from '@react-three/drei';
 import * as THREE from 'three';
+import { createThreeTimer } from '@/lib/threeTimer';
 
 function InteractiveSwarm() {
   const count = 3000;
@@ -65,9 +66,22 @@ function InteractiveSwarm() {
   }, []);
 
   const targetPos = useRef(new THREE.Vector3(0, 0, 0));
+  const timerRef = useRef<THREE.Timer | null>(null);
 
-  useFrame((state, delta) => {
+  useEffect(() => {
+    return () => {
+      timerRef.current?.dispose();
+    };
+  }, []);
+
+  useFrame((_state, delta) => {
     if (!pointsRef.current) return;
+
+    if (!timerRef.current) {
+      timerRef.current = createThreeTimer();
+    }
+    timerRef.current.update();
+    const time = timerRef.current.getElapsed();
     
     // Map NDC mouse coordinates to 3D world space (approximate viewing plane)
     targetPos.current.x = THREE.MathUtils.lerp(targetPos.current.x, mouseNDC.current.x * 12, 0.1);
@@ -109,9 +123,9 @@ function InteractiveSwarm() {
       vz += dz * force * 0.1;
       
       // Add natural ambient swirl/noise
-      vx += Math.sin(y * 1.5 + state.clock.elapsedTime) * 0.005;
-      vy += Math.cos(z * 1.5 + state.clock.elapsedTime) * 0.005;
-      vz += Math.sin(x * 1.5 + state.clock.elapsedTime) * 0.005;
+      vx += Math.sin(y * 1.5 + time) * 0.005;
+      vy += Math.cos(z * 1.5 + time) * 0.005;
+      vz += Math.sin(x * 1.5 + time) * 0.005;
       
       // Friction / Drag
       vx *= 0.92;
@@ -131,7 +145,7 @@ function InteractiveSwarm() {
     
     // Slowly rotate the whole swarm for a 3D galaxy feel
     pointsRef.current.rotation.y += delta * 0.1;
-    pointsRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 0.5) * 0.1;
+    pointsRef.current.rotation.z = Math.sin(time * 0.5) * 0.1;
   });
 
   return (

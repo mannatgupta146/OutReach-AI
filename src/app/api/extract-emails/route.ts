@@ -5,7 +5,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -143,10 +143,11 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
     const contactsCreatedOrUpdated = [];
     for (const data of extractionDataArray) {
       try {
+        const inferredComp = inferCompanyFromEmail(data.email, data.company || '');
         const contact = await Contact.create({
           email: data.email,
           name: data.name || '',
-          company: data.company || '',
+          company: inferredComp !== 'your company' ? inferredComp : (data.company || ''),
           role: sanitizeTargetRole(data.role),
           rawContext: data.rawContext,
           status: 'extracted'
