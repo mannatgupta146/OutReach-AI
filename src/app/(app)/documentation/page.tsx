@@ -211,7 +211,7 @@ GOOGLE_CLIENT_SECRET=your_google_client_secret
 
 # AI API Keys
 GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-3.6-flash
+GEMINI_MODEL=gemini-3.8-flash
 
 # Optional Fallback (Mistral)
 MISTRAL_API_KEY=your_mistral_api_key_here
@@ -219,7 +219,7 @@ MISTRAL_MODEL=mistral-large-latest
 
 # Optional Fallback (Groq)
 GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=openai/gpt-oss-120b
+GROQ_MODEL=llama-3.1-8b-instant
 
 # Optional Fallback (OpenRouter)
 OPENROUTER_API_KEY=your_openrouter_api_key_here
@@ -243,13 +243,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <br />
                       <div className="text-stone-500"># AI API Keys</div>
                       <div className="text-emerald-400">GEMINI_API_KEY=<span className="text-stone-300">your_gemini_api_key_here</span></div>
-                      <div className="text-emerald-400">GEMINI_MODEL=<span className="text-stone-300">gemini-3.6-flash</span></div>
+                      <div className="text-emerald-400">GEMINI_MODEL=<span className="text-stone-300">gemini-3.8-flash</span></div>
                       <div className="mt-2 text-stone-500"># Optional Fallback (Mistral)</div>
                       <div className="text-emerald-400">MISTRAL_API_KEY=<span className="text-stone-300">your_mistral_api_key_here</span></div>
                       <div className="text-emerald-400">MISTRAL_MODEL=<span className="text-stone-300">mistral-large-latest</span></div>
                       <div className="mt-2 text-stone-500"># Optional Fallback (Groq)</div>
                       <div className="text-emerald-400">GROQ_API_KEY=<span className="text-stone-300">your_groq_api_key_here</span></div>
-                      <div className="text-emerald-400">GROQ_MODEL=<span className="text-stone-300">openai/gpt-oss-120b</span></div>
+                      <div className="text-emerald-400">GROQ_MODEL=<span className="text-stone-300">llama-3.1-8b-instant</span></div>
                       <div className="mt-2 text-stone-500"># Optional Fallback (OpenRouter)</div>
                       <div className="text-emerald-400">OPENROUTER_API_KEY=<span className="text-stone-300">your_openrouter_api_key_here</span></div>
                       <div className="text-emerald-400">OPENROUTER_MODEL=<span className="text-stone-300">openai/gpt-4o</span></div>

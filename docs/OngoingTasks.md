@@ -12,6 +12,32 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 18. Groq Llama 3.1 8B Instant Migration (Fix Retired llama-3.3-70b-versatile 404)
+- **What was done**:
+  - **Symptom**: Groq structured text generation failed with `404 model_not_found` (`The model llama-3.3-70b-versatile does not exist or you do not have access to it`).
+  - **Root Cause**: Groq deprecated and retired `llama-3.3-70b-versatile`. Additionally, `resolveGroqModel` was forcing the retired model ID.
+  - **Resolution**:
+    - Updated `resolveGroqModel()` in `src/lib/ai.ts` to map retired 70b model names to the universal, high-speed `llama-3.1-8b-instant`.
+    - Configured `GROQ_MODEL=llama-3.1-8b-instant` in `.env.local`.
+    - Added automated retry on 404/400 targeting `llama-3.1-8b-instant` in `runGroq` across `generateText` and `generateStructuredJSON`.
+    - Updated decommissioned vision fallback model `llama-3.2-11b-vision-preview` to Groq's active vision model `qwen/qwen3.8-27b` in `extractFromImage`.
+    - Synchronized documentation examples.
+- **Tech Stack**: Groq API (OpenAI Compatible), TypeScript, Next.js.
+
+---
+
+### 17. Google Gemini 3.8-Flash Migration (Fix Discontinued gemini-2.5-flash 404)
+- **What was done**:
+  - **Symptom**: Gemini vision extraction threw HTTP 404 (`This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.8-flash...`).
+  - **Model Resolution Update (`src/lib/ai.ts`)**:
+    - Updated `resolveGeminiModel` to map default, unconfigured, or deprecated model values (`gemini-2.5-flash`, `gemini-3.6-flash`) to `'gemini-3.8-flash'`.
+    - Configured `GEMINI_MODEL=gemini-3.8-flash` in `.env.local`.
+    - Added automatic retry on 404/503/429 targeting `gemini-3.8-flash` across `extractFromImage`, `generateText`, and `generateStructuredJSON`.
+    - Updated in-app documentation sample environment variables.
+- **Tech Stack**: Google Gemini REST API v1beta, TypeScript, Next.js.
+
+---
+
 ### 16. Landing Page Left Hero Typography Entrance Animation Fix
 - **What was done**:
   - **Root Cause**: The left column typography elements (headline, subtext, CTA buttons, feature checkmarks) were marked with static `opacity-0` and CSS animation classes (`animate-fade-in-up`) referencing a missing `@keyframes fadeInUp` rule. The GSAP timeline only animated `.hero-particle-container` and `.hero-navbar`, leaving the entire left column permanently hidden at 0% opacity.

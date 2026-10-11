@@ -294,6 +294,23 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   - Migrated animation time loops in `src/components/landing/Background3D.tsx` and `src/components/landing/ParticleHero.tsx` to `THREE.Timer` via `createThreeTimer()`.
   - Configured `THREE.setConsoleFunction` and browser-level warning filter in `src/lib/threeTimer.ts` to suppress the third-party `@react-three/fiber` internal clock warning cleanly.
 
+### AL. Gemini Vision API Model Deprecation (gemini-2.5-flash -> gemini-3.8-flash)
+- **Symptom**: Gemini vision extraction threw `404 NOT_FOUND` with message `"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.8-flash..."`.
+- **Root Cause**: Google deprecated `gemini-2.5-flash` endpoint targets for API keys created or updated in the newer tiers.
+- **Resolution**:
+  - Updated `resolveGeminiModel()` in `src/lib/ai.ts` to resolve empty, fallback, or deprecated model strings (`gemini-2.5-flash`, `gemini-3.6-flash`) directly to `'gemini-3.8-flash'`.
+  - Updated `.env.local` to `GEMINI_MODEL=gemini-3.8-flash`.
+  - Added automatic 404/503/429 retry targeting `gemini-3.8-flash` in `extractFromImage`, `generateText`, and `generateStructuredJSON`.
+
+### AM. Groq Llama 3.3 70B Deprecation (llama-3.3-70b-versatile -> llama-3.1-8b-instant)
+- **Symptom**: Groq structured generation failed with `404 model_not_found` (`The model llama-3.3-70b-versatile does not exist or you do not have access to it`).
+- **Root Cause**: Groq deprecated and retired `llama-3.3-70b-versatile` on August 16, 2026. Additionally, `resolveGroqModel()` was hardcoded to return `llama-3.3-70b-versatile`.
+- **Resolution**:
+  - Updated `resolveGroqModel()` in `src/lib/ai.ts` to map retired 70b models to the universal, high-speed `llama-3.1-8b-instant`.
+  - Configured `GROQ_MODEL=llama-3.1-8b-instant` in `.env.local`.
+  - Added automated 404/400 retry targeting `llama-3.1-8b-instant` in `runGroq` for both `generateText` and `generateStructuredJSON`.
+  - Updated decommissioned vision fallback model `llama-3.2-11b-vision-preview` to Groq's active vision model `qwen/qwen3.8-27b`.
+
 ---
 
 ## 4. Current Status: What's Done

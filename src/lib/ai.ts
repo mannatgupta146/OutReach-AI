@@ -1,15 +1,20 @@
 function resolveGeminiModel(rawModel?: string): string {
   const trimmed = (rawModel || process.env.GEMINI_MODEL || '').trim();
-  if (!trimmed || trimmed === 'gemini-3.6-flash' || trimmed.includes('3.6')) {
-    return 'gemini-2.5-flash';
+  if (!trimmed || trimmed === 'gemini-2.5-flash' || trimmed.includes('2.5') || trimmed === 'gemini-3.6-flash' || trimmed.includes('3.6')) {
+    return 'gemini-3.8-flash';
   }
   return trimmed;
 }
 
 function resolveGroqModel(rawModel?: string): string {
   const trimmed = (rawModel || process.env.GROQ_MODEL || '').trim();
-  if (!trimmed || trimmed.startsWith('openai/') || trimmed === 'openai/gpt-oss-120b') {
-    return 'llama-3.3-70b-versatile';
+  if (
+    !trimmed ||
+    trimmed === 'llama-3.3-70b-versatile' ||
+    trimmed.includes('3.3-70b') ||
+    trimmed.includes('llama3-70b')
+  ) {
+    return 'llama-3.1-8b-instant';
   }
   return trimmed;
 }
@@ -67,12 +72,21 @@ export async function generateText(
   };
 
   const runGroq = async () => {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    let response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
       body: JSON.stringify({ model: groqModel, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
       signal: AbortSignal.timeout(30000)
     });
+    if (!response.ok && (response.status === 404 || response.status === 400)) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${groqKey}` },
+        body: JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
+        signal: AbortSignal.timeout(30000)
+      });
+    }
     if (!response.ok) throw new Error(`Groq Error: ${await response.text()}`);
     const data = await response.json();
     return data.choices?.[0]?.message?.content || '';
@@ -89,10 +103,10 @@ export async function generateText(
       signal: AbortSignal.timeout(30000)
     });
 
-    if (!response.ok && (response.status === 503 || response.status === 429)) {
-      // Retry using gemini-2.5-flash model
+    if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 404)) {
+      // Retry using gemini-3.8-flash model
       await new Promise((resolve) => setTimeout(resolve, 1000));
-      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -179,10 +193,10 @@ export async function generateStructuredData(
         signal: AbortSignal.timeout(45000)
       });
 
-      if (!response.ok && (response.status === 503 || response.status === 429)) {
-        // Quick 1s delay & retry using gemini-2.5-flash model
+      if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 404)) {
+        // Quick 1s delay & retry using gemini-3.8-flash model
         await new Promise((resolve) => setTimeout(resolve, 1000));
-        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiKey}`, {
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -252,7 +266,7 @@ export async function generateStructuredData(
 
   const runGroq = async () => {
     try {
-      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      let response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -266,6 +280,24 @@ export async function generateStructuredData(
         }),
         signal: AbortSignal.timeout(15000)
       });
+
+      if (!response.ok && (response.status === 404 || response.status === 400)) {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${groqKey}`
+          },
+          body: JSON.stringify({
+            model: 'llama-3.1-8b-instant',
+            messages: [{ role: 'user', content: prompt }],
+            response_format: { type: 'json_object' },
+            max_tokens: 4096
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
+      }
 
       if (!response.ok) {
         const errText = await response.text();
@@ -353,7 +385,7 @@ export async function extractFromImage(
   const mistralKey = (process.env.MISTRAL_API_KEY || '').trim();
 
   const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  const groqModel = (process.env.GROQ_VISION_MODEL || 'llama-3.2-11b-vision-preview').trim();
+  const groqModel = (process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b').trim();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
   const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
@@ -402,7 +434,7 @@ export async function extractFromImage(
 
   const runGemini = async () => {
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
+      let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -427,6 +459,36 @@ export async function extractFromImage(
         }),
         signal: AbortSignal.timeout(45000)
       });
+
+      if (!response.ok && (response.status === 404 || response.status === 503 || response.status === 429)) {
+        // Quick 1s delay & retry using gemini-3.8-flash model
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType: mimeType,
+                      data: base64Image
+                    }
+                  }
+                ]
+              }
+            ],
+            generationConfig: {
+              maxOutputTokens: 2048
+            }
+          }),
+          signal: AbortSignal.timeout(45000)
+        });
+      }
 
       if (!response.ok) {
         const errText = await response.text();
