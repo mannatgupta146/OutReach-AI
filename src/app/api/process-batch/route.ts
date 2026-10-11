@@ -57,11 +57,37 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
     const contactsCreatedOrUpdated = [];
     for (const data of batch) {
       try {
+        let finalCompany = (data.company || '').trim();
+        if (!finalCompany) {
+          const domain = (data.email.split('@')[1] || '').toLowerCase();
+          const baseDomain = domain.split('.')[0] || '';
+          if (baseDomain && !['gmail', 'yahoo', 'outlook', 'hotmail', 'icloud', 'proton', 'protonmail', 'mail'].includes(baseDomain)) {
+            finalCompany = baseDomain.charAt(0).toUpperCase() + baseDomain.slice(1);
+          } else {
+            finalCompany = 'Company';
+          }
+        }
+
+        let finalName = (data.name || '').trim();
+        if (!finalName) {
+          const prefix = (data.email.split('@')[0] || '');
+          if (prefix.includes('.') || prefix.includes('_')) {
+            const parts = prefix.split(/[._]/).filter(Boolean);
+            if (parts.length >= 2 && !['hr', 'jobs', 'careers', 'admin', 'info', 'contact', 'recruiting', 'talent'].includes(parts[0].toLowerCase())) {
+              finalName = parts.map((p: string) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+            } else {
+              finalName = 'Hiring Team';
+            }
+          } else {
+            finalName = 'Hiring Team';
+          }
+        }
+
         const contact = await Contact.create({
           email: data.email,
-          name: data.name || '',
-          company: data.company || '',
-          role: sanitizeTargetRole(data.role),
+          name: finalName,
+          company: finalCompany,
+          role: sanitizeTargetRole(data.role) || sanitizeTargetRole(profile?.targetRole) || '',
           rawContext: data.rawContext,
           status: 'extracted'
         });

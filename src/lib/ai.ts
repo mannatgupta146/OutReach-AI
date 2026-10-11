@@ -1,6 +1,17 @@
 function resolveGeminiModel(rawModel?: string): string {
   const trimmed = (rawModel || process.env.GEMINI_MODEL || '').trim();
-  return trimmed || 'gemini-3.6-flash';
+  if (!trimmed || trimmed === 'gemini-3.6-flash' || trimmed.includes('3.6')) {
+    return 'gemini-2.5-flash';
+  }
+  return trimmed;
+}
+
+function resolveGroqModel(rawModel?: string): string {
+  const trimmed = (rawModel || process.env.GROQ_MODEL || '').trim();
+  if (!trimmed || trimmed.startsWith('openai/') || trimmed === 'openai/gpt-oss-120b') {
+    return 'llama-3.3-70b-versatile';
+  }
+  return trimmed;
 }
 
 export async function generateText(
@@ -15,7 +26,7 @@ export async function generateText(
   const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
 
   const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  const groqModel = (process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
+  const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
   const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
@@ -34,7 +45,7 @@ export async function generateText(
       body: JSON.stringify({
         model: openrouterModel,
         messages: [{ role: 'user', content: prompt }],
-        max_tokens: 1024
+        max_tokens: 400
       }),
       signal: AbortSignal.timeout(30000)
     });
@@ -145,7 +156,7 @@ export async function generateStructuredData(
   const mistralModel = (process.env.MISTRAL_MODEL || 'mistral-medium-latest').trim();
 
   const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  const groqModel = (process.env.GROQ_MODEL || 'openai/gpt-oss-120b').trim();
+  const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
   const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
@@ -285,7 +296,7 @@ export async function generateStructuredData(
           model: openrouterModel,
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
-          max_tokens: 1024
+          max_tokens: 400
         }),
         signal: AbortSignal.timeout(15000)
       });
@@ -317,7 +328,7 @@ export async function generateStructuredData(
     if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here') {
       try {
         const result = await attempt.run();
-        if (result && (result.body || result.subject || typeof result === 'string')) {
+        if (result && (typeof result === 'object' ? Object.keys(result).length > 0 : Boolean(result))) {
           return result;
         }
       } catch (e: any) {
@@ -497,7 +508,7 @@ export async function extractFromImage(
             }
           ],
           response_format: { type: 'json_object' },
-          max_tokens: 2048
+          max_tokens: 700
         }),
         signal: AbortSignal.timeout(45000)
       });
