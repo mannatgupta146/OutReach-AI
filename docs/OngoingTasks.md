@@ -12,6 +12,71 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 30. Documentation UX: Interactive Hover Micro-Animations & "On This Page" Selection Highlighting
+- **What was done**:
+  - **Goal**: Elevate the Documentation portal (`src/app/(app)/documentation/page.tsx`) with lively hover micro-animations and instantaneous, visible visual feedback when navigating via the floating "On This Page" Table of Contents (TOC).
+  - **Resolution**:
+    1. **"On This Page" TOC Hover Micro-Animations**:
+       - Hovering any item applies a smooth horizontal slide (`hover:translate-x-1.5`), a soft pill background transition (`hover:bg-stone-100/80 hover:text-stone-900`), and smoothly reveals a chevron arrow icon (`ChevronRight`) sliding forward from `-translate-x-1` to `translate-x-0`.
+    2. **Active & Selected TOC State**:
+       - The active heading displays a clean rounded warm amber pill (`text-amber-950 bg-amber-100/75 font-bold translate-x-1 shadow-2xs`), without any awkward left-side border lines.
+       - Features an animated ping ripple ring (`bg-amber-400/50 animate-ping`) framing the solid amber indicator dot.
+    3. **Target Card/Section Focus on Selection (No Blue Borders)**:
+       - Clicking any TOC item immediately scrolls to the target (`scroll-mt-24` ensuring it is never obscured by headers).
+       - Applies a 2.8-second warm amber focus border with a soft halo (`border-amber-400 ring-2 ring-amber-400/25 scale-[1.008] shadow-md bg-amber-50/20`), completely removing the harsh royal blue ring.
+       - Displays a pulsing warm badge (`<Sparkles /> Selected`) in the card header.
+    4. **Universal Coverage Across All Sections**:
+       - Applied across Getting Started (`overview`, `env-setup`, `pipeline`), Gmail OAuth Setup (`step-by-step`, `live-diagnostics`), AI Outreach Personalization (`ai-bio`, `ai-context`, `role-templates`, `role-matching-rules`, `ai-blueprint`), and all 11 error diagnostic cards in Troubleshooting.
+    5. **Streamlined & Non-Technical Role Matching Layout**:
+       - Removed redundant dual cards and upgraded the table to 10 comprehensive, non-technical dimensions (When is it used?, How fast is it?, Cost to Use, Email Personalization, Which Resume is Attached?, Setup Required, Can I Review & Edit?, Best Suited For, Reliability & Downtime, and Tone & Control).
+       - Clean typographical presentation with zero icons inside the table (both header and body cells).
+       - Removed all em dashes and commas before conjunctions (`and`, `but`, `or`).
+       - Added generous `mt-8` vertical gap between the comparison table and the bottom safety card.
+       - Re-engineered the bottom clean-up card into plain, non-technical English: *"Built-in Smart Clean-Up (Zero Effort Required)"* with 2 simple cards (Fixes Messy Job Titles, Finds Missing Company Names) and an amber accident protection banner that explains placeholder safeguards without technical jargon.
+- **Tech Stack**: Next.js App Router, React, Tailwind CSS, Lucide Icons.
+
+---
+
+### 29. In-App Documentation Expansion: Real-World Troubleshooting Hub
+- **What was done**:
+  - **Goal**: Expand the in-app documentation troubleshooting hub in `src/app/(app)/documentation/page.tsx` with practical, real-world failure cases and clear, human-friendly remediation steps.
+  - **Resolution**:
+    1. **Added 5 Essential Troubleshooting Scenarios**:
+       - `OpenRouter Out of Credits (402)`: Explains automatic fallback to free models (`meta-llama/llama-3.3-70b-instruct:free`) and how to configure alternate providers (Groq).
+       - `Gmail Daily Sending Limit (550 / 421)`: Clarifies the 500 email/24hr ceiling on personal Gmail accounts (vs 2,000 on Workspace) and recommends delay and batch pacing.
+       - `Google Token Expired / Invalid Grant`: Explains password change and token expiry causes, pointing directly to the 1-click "Connect Gmail" button.
+       - `PDF or Image Not Extracting Leads`: Guides users on OCR contrast, selectable text requirements, and fallback to direct text pasting.
+       - `Resume Attachment Too Large (552)`: Explains Gmail's 25MB attachment ceiling and PDF compression best practices.
+    2. **Updated Sticky TOC Sub-Navigation**: Added matching anchor links with smooth scroll targets.
+- **Tech Stack**: Next.js App Router, React, Tailwind CSS, Lucide Icons.
+
+---
+
+### 28. Smart Resume Recommendation: Vibrant Orange CTA & Accurate Role Data Matching
+- **What was done**:
+  - **Symptom / User Requirement**: The Smart Resume Recommendation banner in the Dashboard used a dark mustard-amber background with dark/unreadable text. Furthermore, the role categorization over-indexed on raw PDF context rather than actual candidate lead roles, and did not properly account for existing templates with matching naming variations.
+  - **Resolution**:
+    1. **Vibrant Orange CTA**: Redesigned the button with `bg-orange-600 hover:bg-orange-500 !text-white font-bold`, active click scale, and glowing orange shadow (`shadow-md shadow-orange-600/25`), ensuring high contrast against the banner.
+    2. **Refined Warm Banner Palette**: Upgraded the card with `bg-gradient-to-r from-orange-50/80 via-white to-amber-50/40 border-orange-200/90`, bright orange sparkles icon badge, and deep amber text hierarchy.
+    3. **Precise Data Categorization**:
+       - Prioritizes valid `c.role` over raw context strings.
+       - Checks `profile.resumeTemplates` across both category and template names (including substring & keyword overlap) so templates the user already created are recognized.
+       - Ranks categories by highest lead count first and recommends the top role lacking a template.
+- **Tech Stack**: Next.js App Router, React useMemo, Tailwind CSS.
+
+---
+
+### 27. Zero-Clutter Arrow Key Lead Navigation (↑ / ↓ when not typing)
+- **What was done**:
+  - **Symptom / User Requirement**: Rapidly reviewing and advancing through dozens of leads using mouse clicks is repetitive. The user requested keyboard arrow navigation (`↑` / `↓`) without adding extra buttons to the UI, while strictly ensuring it never interferes when editing text in the email subject or body.
+  - **Resolution**:
+    1. **Active Focus Shield**: Checks `document.activeElement` for `input`, `textarea`, or `isContentEditable`. If the user is currently editing text, arrow keys function normally for text cursor movement without switching leads.
+    2. **Modal Protection**: Ignores keystrokes if add/edit lead modals, confirmation dialogs, or PDF context viewers are active.
+    3. **Seamless Queue Navigation**: When active outside text inputs, `↓` selects the next lead and `↑` selects the previous lead in the active filter list, calling `handleSelectContact` and smoothly scrolling the active table row into view (`scrollIntoView({ behavior: 'smooth', block: 'nearest' })`).
+- **Tech Stack**: Next.js App Router, React Keyboard Event Listeners, DOM ScrollIntoView.
+
+---
+
 ### 26. Intelligent Contact Progression on Email Send (Queue Advance vs. 'All' Anchor)
 - **What was done**:
   - **Symptom / User Requirement**: When dispatching an outreach email from a working queue (such as the `generated` drafts tab), the contact's status changes to `sent`, removing it from the view. The user wants the editor to automatically progress to the next available contact in that queue without requiring manual row clicks. However, when working in the overarching `all` tab, the user requested that the app must *not* advance, keeping them anchored on the sent contact to observe the updated "Sent" badge and timestamp.

@@ -19,6 +19,7 @@ import {
   Copy,
   Check,
   ChevronDown,
+  ChevronRight,
   Sparkles,
   Target,
   Zap,
@@ -92,12 +93,88 @@ function DocsContent() {
     message: ''
   });
 
-  // Programmatic smooth scroll to heading ID
+  const [activeHeading, setActiveHeading] = useState<string>('');
+  const [highlightedCard, setHighlightedCard] = useState<string>('');
+
+  // Programmatic smooth scroll to heading ID with active highlight pulse
   const scrollToSection = (id: string) => {
+    setActiveHeading(id);
+    setHighlightedCard(id);
     const element = document.getElementById(id);
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+    setTimeout(() => {
+      setHighlightedCard((prev) => (prev === id ? '' : prev));
+    }, 2800);
+  };
+
+  // Auto-detect active section in viewport during scroll
+  useEffect(() => {
+    const handleScroll = () => {
+      const headings = document.querySelectorAll('.scroll-mt-20, .scroll-mt-24');
+      let currentId = '';
+      headings.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= 200) {
+          currentId = el.id;
+        }
+      });
+      if (currentId) {
+        setActiveHeading(currentId);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [activeSection]);
+
+  const renderSelectionBadge = (id: string) => {
+    if (highlightedCard !== id) return null;
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100/90 border border-amber-300/80 px-2.5 py-0.5 rounded-full animate-pulse shadow-2xs shrink-0">
+        <Check className="w-3 h-3 text-amber-700 stroke-[2.5]" /> Selected
+      </span>
+    );
+  };
+
+  const getCardClasses = (id: string, baseBorderBg: string) => {
+    const isSelected = highlightedCard === id;
+    const isCurrent = activeHeading === id;
+    return `group p-4.5 rounded-xl border scroll-mt-24 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md cursor-default relative ${baseBorderBg} ${isSelected
+        ? 'border-amber-400 ring-2 ring-amber-400/25 scale-[1.008] shadow-md bg-amber-50/20'
+        : isCurrent
+          ? 'border-stone-300/90 shadow-2xs'
+          : 'hover:border-stone-300/90'
+      }`;
+  };
+
+  const renderTocItem = (id: string, label: string) => {
+    const isActive = activeHeading === id;
+    const isHighlighted = highlightedCard === id;
+    return (
+      <li key={id}>
+        <button
+          onClick={() => scrollToSection(id)}
+          className={`text-left transition-all duration-200 cursor-pointer flex items-center justify-between w-full py-1.5 px-2.5 rounded-lg text-xs group ${isActive || isHighlighted
+              ? 'text-amber-950 bg-amber-100/75 font-bold translate-x-1 shadow-2xs'
+              : 'text-stone-500 hover:text-stone-900 hover:translate-x-1 hover:bg-stone-100/80 font-medium'
+            }`}
+        >
+          <span className="truncate">{label}</span>
+          <div className="flex items-center shrink-0 ml-1.5">
+            {isActive || isHighlighted ? (
+              <div className="relative flex items-center justify-center">
+                <span className="absolute w-2 h-2 rounded-full bg-amber-400/50 animate-ping" />
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+              </div>
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5 text-stone-400 opacity-0 group-hover:opacity-100 transition-all duration-200 -translate-x-1 group-hover:translate-x-0" />
+            )}
+          </div>
+        </button>
+      </li>
+    );
   };
 
   // Test SMTP connection
@@ -181,25 +258,33 @@ function DocsContent() {
             {/* Article 1: Getting Started */}
             {activeSection === 'getting-started' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
-                <div id="overview" className="scroll-mt-20 space-y-3">
-                  <h3 className="section-title flex items-center gap-2"><Info className="w-5 h-5 text-stone-600" /> Overview</h3>
-                  <p className="text-base leading-relaxed font-normal text-stone-600">
-                    OutReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, OutReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
-                  </p>
-                  <p className="text-base leading-relaxed font-normal text-stone-600">
-                    Instead of copying and pasting static templates, OutReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches, and dispatch messages directly from your personal Gmail box using 1-Click Google OAuth Direct Transport.
-                  </p>
+                <div id="overview" className={getCardClasses('overview', 'bg-stone-50/40 border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="section-title flex items-center gap-2 m-0"><Info className="w-5 h-5 text-stone-600" /> Overview</h3>
+                    {renderSelectionBadge('overview')}
+                  </div>
+                  <div className="space-y-3">
+                    <p className="text-base leading-relaxed font-normal text-stone-600">
+                      OutReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, OutReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
+                    </p>
+                    <p className="text-base leading-relaxed font-normal text-stone-600">
+                      Instead of copying and pasting static templates, OutReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches, and dispatch messages directly from your personal Gmail box using 1-Click Google OAuth Direct Transport.
+                    </p>
+                  </div>
                 </div>
 
-                <div id="env-setup" className="space-y-4 pt-4 border-t border-card-border scroll-mt-20">
-                  <h3 className="section-title flex items-center gap-2">
-                    <Code className="w-5 h-5 text-stone-600" /> Environment Variables Setup
-                  </h3>
+                <div id="env-setup" className={getCardClasses('env-setup', 'bg-white border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="section-title flex items-center gap-2 m-0">
+                      <Code className="w-5 h-5 text-stone-600" /> Environment Variables Setup
+                    </h3>
+                    {renderSelectionBadge('env-setup')}
+                  </div>
                   <p className="text-sm text-stone-500 leading-relaxed">
                     Before launching the application, copy the environment template and configure your secrets inside a local file named <code className="bg-stone-100 border border-card-border px-1.5 py-0.5 rounded font-mono text-xs">.env.local</code> in the root directory:
                   </p>
 
-                  <div className="relative group">
+                  <div className="relative group mt-3">
                     <button
                       onClick={() => {
                         const envString = `# MongoDB Database Connection
@@ -279,10 +364,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                   </ul>
                 </div>
 
-                <div id="pipeline" className="bg-[#f5f2e5]/40 border border-[#e6e2d3] rounded-xl p-4.5 space-y-2 text-sm scroll-mt-20">
-                  <div className="flex items-center gap-2 text-stone-900 font-bold">
-                    <Info className="w-4.5 h-4.5 text-stone-600" />
-                    Understanding the Pipeline
+                <div id="pipeline" className={getCardClasses('pipeline', 'bg-[#f5f2e5]/40 border-[#e6e2d3]')}>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2 text-stone-900 font-bold">
+                      <Info className="w-4.5 h-4.5 text-stone-600" />
+                      Understanding the Pipeline
+                    </div>
+                    {renderSelectionBadge('pipeline')}
                   </div>
                   <p className="text-stone-600 leading-relaxed font-normal">
                     When you select a recruiter lead, OutReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the AI failover engine (Mistral, Gemini, Groq, OpenRouter) to generate a personalized email copy based on the job details, and caches the draft inside MongoDB. You can review, edit, and send it in a single click.
@@ -294,9 +382,12 @@ OPENROUTER_MODEL=openai/gpt-4o`;
             {/* Article 2: SMTP Configuration */}
             {activeSection === 'smtp-setup' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
-                <div id="step-by-step" className="space-y-6 scroll-mt-20">
-                  <h3 className="section-title flex items-center gap-2"><Play className="w-5 h-5 text-stone-600" /> 1-Click Google OAuth Direct Setup</h3>
-                  <p className="text-base leading-relaxed font-normal text-stone-600">
+                <div id="step-by-step" className={getCardClasses('step-by-step', 'bg-white border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="section-title flex items-center gap-2 m-0"><Play className="w-5 h-5 text-stone-600" /> 1-Click Google OAuth Direct Setup</h3>
+                    {renderSelectionBadge('step-by-step')}
+                  </div>
+                  <p className="text-base leading-relaxed font-normal text-stone-600 mb-6">
                     To send emails on your behalf, OutReach AI uses <strong className="text-stone-900 font-bold">1-Click Google OAuth 2.0 Direct Transport</strong>. Simply click "Connect Gmail" in Settings to authorize outbound email dispatches.
                   </p>
 
@@ -323,11 +414,14 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
 
                     {/* Interactive SMTP Diagnostic Tool widget underneath */}
-                    <div id="live-diagnostics" className="w-full max-w-2xl space-y-4 scroll-mt-20">
-                      <div className="p-5 rounded-xl border border-card-border bg-stone-50/30 space-y-4 shadow-2xs">
-                        <h3 className="text-sm font-extrabold uppercase tracking-wider text-stone-800 flex items-center gap-1.5">
+                    <div id="live-diagnostics" className={getCardClasses('live-diagnostics', 'w-full max-w-2xl border-card-border bg-stone-50/30')}>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <h3 className="text-sm font-extrabold uppercase tracking-wider text-stone-800 flex items-center gap-1.5 m-0">
                           <Mail className="w-4 h-4 text-stone-600" /> Live Diagnostics
                         </h3>
+                        {renderSelectionBadge('live-diagnostics')}
+                      </div>
+                      <div className="space-y-4">
                         <p className="text-sm text-stone-600 leading-relaxed">
                           Verify that your environment credentials stored in <code className="bg-stone-100 border border-card-border px-1 py-0.5 rounded text-xs font-mono">.env.local</code> are working correctly.
                         </p>
@@ -335,7 +429,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                         <button
                           onClick={testSmtpConnection}
                           disabled={smtpStatus.loading}
-                          className="w-full max-w-xs py-2.5 bg-primary hover:bg-primary/95 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 hover:scale-[1.01]"
+                          className="w-full max-w-xs py-2.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 hover:scale-[1.01] shadow-xs"
                         >
                           {smtpStatus.loading ? (
                             <>
@@ -375,15 +469,18 @@ OPENROUTER_MODEL=openai/gpt-4o`;
             {/* Article 3: AI Personalization */}
             {activeSection === 'ai-personalization' && (
               <div className="space-y-6 animate-fade-in text-stone-700">
-                <div id="ai-bio" className="space-y-6 scroll-mt-20">
-                  <h3 className="section-title flex items-center gap-2"><Cpu className="w-5 h-5 text-stone-600" /> AI Biography</h3>
+                <div id="ai-bio" className={getCardClasses('ai-bio', 'bg-white border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="section-title flex items-center gap-2 m-0"><Cpu className="w-5 h-5 text-stone-600" /> AI Biography</h3>
+                    {renderSelectionBadge('ai-bio')}
+                  </div>
                   <div className="space-y-4">
                     <p className="text-base leading-relaxed font-normal text-stone-600">
                       The cold email generator uses advanced LLMs (Mistral, Gemini, Groq, OpenRouter) to anchor outreach writing. The model matches recruiter context (Job description inputs, company profile) with your credentials. To ensure high-response conversion, structure your biography details.
                     </p>
                   </div>
 
-                  <div className="space-y-6 pt-2 border-t border-card-border">
+                  <div className="space-y-6 pt-4 mt-4 border-t border-card-border">
                     <div className="flex gap-4 items-start">
                       <div className="w-6 h-6 rounded-full bg-[#f5f2e5] flex items-center justify-center font-bold text-xs text-stone-700 shrink-0 mt-0.5">1</div>
                       <div className="space-y-1">
@@ -396,31 +493,38 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                         </div>
                       </div>
                     </div>
+                  </div>
+                </div>
 
-                    <div id="ai-context" className="flex gap-4 items-start scroll-mt-20">
-                      <div className="w-6 h-6 rounded-full bg-[#f5f2e5] flex items-center justify-center font-bold text-xs text-stone-700 shrink-0 mt-0.5">2</div>
-                      <div className="space-y-1">
-                        <h4 className="text-base font-bold text-stone-855">Pasting Job Posting Context</h4>
-                        <p className="text-sm text-stone-500 leading-relaxed mb-2">
-                          When adding contacts, copy the requirements or &quot;about the role&quot; section of the job description. The AI parses this text to align hooks:
-                        </p>
-                        <div className="bg-stone-50 border border-card-border p-3.5 rounded-xl text-sm font-mono text-stone-600 leading-relaxed italic">
-                          &quot;Looking for an engineer to optimize GraphQL gateways and build cloud components. Prior experience with high-traffic APIs is a plus.&quot;
-                        </div>
-                      </div>
+                <div id="ai-context" className={getCardClasses('ai-context', 'bg-stone-50/40 border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2 font-bold text-stone-855 text-sm">
+                      <Target className="w-4 h-4 text-stone-600" /> Pasting Job Posting Context
+                    </div>
+                    {renderSelectionBadge('ai-context')}
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm text-stone-500 leading-relaxed mb-2">
+                      When adding contacts, copy the requirements or &quot;about the role&quot; section of the job description. The AI parses this text to align hooks:
+                    </p>
+                    <div className="bg-stone-50 border border-card-border p-3.5 rounded-xl text-sm font-mono text-stone-600 leading-relaxed italic">
+                      &quot;Looking for an engineer to optimize GraphQL gateways and build cloud components. Prior experience with high-traffic APIs is a plus.&quot;
                     </div>
                   </div>
                 </div>
 
-                <div id="role-templates" className="pt-4 border-t border-card-border space-y-4 scroll-mt-20">
-                  <h3 className="section-title flex items-center gap-2">
-                    <Sparkles className="w-5 h-5 text-stone-600" /> Smart Role Resumes &amp; DB Auto-Detection
-                  </h3>
+                <div id="role-templates" className={getCardClasses('role-templates', 'bg-white border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="section-title flex items-center gap-2 m-0">
+                      <Sparkles className="w-5 h-5 text-stone-600" /> Smart Role Resumes &amp; DB Auto-Detection
+                    </h3>
+                    {renderSelectionBadge('role-templates')}
+                  </div>
                   <p className="text-sm text-stone-600 leading-relaxed">
                     Under <strong className="text-stone-900 font-semibold">Settings &gt; 5. Role Resumes</strong>, you can configure targeted resume templates and AI bio hooks for distinct job categories (e.g. <em>Backend Engineer</em>, <em>Frontend Developer</em>, <em>Fullstack Engineer</em>, <em>AI &amp; Data Engineer</em>, <em>DevOps &amp; Cloud Engineer</em>, <em>QA &amp; Test Engineer</em>).
                   </p>
 
-                  <div className="space-y-3 bg-[#f5f2e5]/40 border border-[#e6e2d3] rounded-xl p-4 text-xs font-medium text-stone-700">
+                  <div className="space-y-3 bg-[#f5f2e5]/40 border border-[#e6e2d3] rounded-xl p-4 text-xs font-medium text-stone-700 mt-4">
                     <div className="font-bold text-stone-900 flex items-center gap-1.5 text-sm">
                       <Target className="w-4 h-4 text-stone-600" />
                       Key Features &amp; Automations
@@ -442,87 +546,17 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                   </div>
                 </div>
 
-                <div id="role-matching-rules" className="pt-4 border-t border-card-border space-y-5 scroll-mt-20">
-                  <div className="space-y-1.5">
-                    <h3 className="section-title flex items-center gap-2">
+                <div id="role-matching-rules" className={getCardClasses('role-matching-rules', 'bg-white border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="section-title flex items-center gap-2 m-0">
                       <Zap className="w-5 h-5 text-amber-500 fill-amber-400" />
                       100% Exact Role Match vs. Dynamic AI Generation
                     </h3>
-                    <p className="text-sm text-stone-600 leading-relaxed">
-                      OutReach AI pairs deterministic accuracy with adaptive LLM intelligence to craft the highest-converting cold emails while cutting unnecessary token burn:
-                    </p>
+                    {renderSelectionBadge('role-matching-rules')}
                   </div>
-
-                  {/* Dual Hero Cards */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="bg-linear-to-b from-emerald-50/70 to-emerald-50/20 border border-emerald-200/80 rounded-2xl p-4.5 space-y-3 relative overflow-hidden shadow-2xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-xl bg-emerald-100/90 text-emerald-800 flex items-center justify-center shrink-0 border border-emerald-200/80">
-                            <Zap className="w-4.5 h-4.5 text-emerald-600 fill-emerald-500" />
-                          </div>
-                          <div>
-                            <h4 className="text-sm font-bold text-stone-900 leading-tight">100% Exact Match</h4>
-                            <span className="text-[11px] text-emerald-700 font-medium">Deterministic &bull; Zero Token Burn</span>
-                          </div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-100 text-emerald-800 border border-emerald-300/80">
-                          0ms &bull; Free
-                        </span>
-                      </div>
-                      <p className="text-xs text-stone-600 leading-relaxed">
-                        When a lead&apos;s title strictly matches one of your saved <strong className="text-stone-900">Role Resume Templates</strong> or candidate <strong className="text-stone-900">Target Role</strong> (after clean normalization), the system serves that pre-approved draft instantly.
-                      </p>
-                      <ul className="text-xs text-stone-600 space-y-1.5 pt-1">
-                        <li className="flex items-start gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span><strong>Instant draft rendering</strong> with 0ms AI latency</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span><strong>Zero API credits</strong> consumed &mdash; eliminates HTTP 429 &amp; 402 rate limits</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span><strong>Context injection:</strong> populates real recruiter name, company, and portfolio links</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    <div className="bg-linear-to-b from-purple-50/70 to-purple-50/20 border border-purple-200/80 rounded-2xl p-4.5 space-y-3 relative overflow-hidden shadow-2xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-xl bg-purple-100/90 text-purple-800 flex items-center justify-center shrink-0 border border-purple-200/80">
-                            <Bot className="w-4.5 h-4.5 text-purple-600" />
-                          </div>
-                          <div>
-                            <h4 className="text-sm font-bold text-stone-900 leading-tight">Dynamic AI Pitch</h4>
-                            <span className="text-[11px] text-purple-700 font-medium">Adaptive Synthesis &bull; Hybrid Roles</span>
-                          </div>
-                        </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-purple-100 text-purple-800 border border-purple-300/80">
-                          AI Engine
-                        </span>
-                      </div>
-                      <p className="text-xs text-stone-600 leading-relaxed">
-                        When a lead specifies hybrid, non-standard, or unlisted requirements (e.g. <em>&quot;Mobile &amp; Full Stack Engineer&quot;</em>), OutReach AI triggers the LLM to write a bespoke pitch.
-                      </p>
-                      <ul className="text-xs text-stone-600 space-y-1.5 pt-1">
-                        <li className="flex items-start gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
-                          <span><strong>Synthesizes candidate bio</strong> with specific multi-stack job requirements</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
-                          <span><strong>Enforces single call-to-action</strong> &amp; human-level conversational prose</span>
-                        </li>
-                        <li className="flex items-start gap-2">
-                          <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0 mt-0.5" />
-                          <span><strong>Role resume selection:</strong> algorithmically attaches best-matching PDF resume</span>
-                        </li>
-                      </ul>
-                    </div>
-                  </div>
+                  <p className="text-sm text-stone-600 leading-relaxed mb-4">
+                    OutReach AI combines pre-saved templates with smart AI writing so you always send the best cold email without wasting time or money:
+                  </p>
 
                   {/* Feature Matrix Table */}
                   <div className="overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-2xs">
@@ -530,93 +564,145 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <table className="w-full text-left border-collapse text-xs">
                         <thead>
                           <tr className="border-b border-stone-200 bg-stone-50/90">
-                            <th className="py-3 px-4 font-bold text-stone-600 uppercase tracking-wider text-[11px] w-[28%]">
-                              Feature Dimension
+                            <th className="py-3.5 px-4 font-bold text-stone-600 uppercase tracking-wider text-[11px] w-[24%]">
+                              Feature Comparison
                             </th>
-                            <th className="py-3 px-4 font-bold text-emerald-900 uppercase tracking-wider text-[11px] w-[36%] border-l border-stone-200 bg-emerald-50/50">
-                              <span className="inline-flex items-center gap-1.5">
-                                <Zap className="w-3.5 h-3.5 text-emerald-600 fill-emerald-500" />
-                                100% Exact Match
-                              </span>
+                            <th className="py-3.5 px-4 font-bold text-emerald-900 uppercase tracking-wider text-[11px] w-[38%] border-l border-stone-200 bg-emerald-50/50">
+                              100% Exact Match (Saved Template)
                             </th>
-                            <th className="py-3 px-4 font-bold text-purple-900 uppercase tracking-wider text-[11px] w-[36%] border-l border-stone-200 bg-purple-50/50">
-                              <span className="inline-flex items-center gap-1.5">
-                                <Bot className="w-3.5 h-3.5 text-purple-600" />
-                                Dynamic AI Pitch
-                              </span>
+                            <th className="py-3.5 px-4 font-bold text-purple-900 uppercase tracking-wider text-[11px] w-[38%] border-l border-stone-200 bg-purple-50/50">
+                              Dynamic AI Pitch (Smart Writer)
                             </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-200/80 text-stone-600">
+                          {/* Row 1: When is it used? */}
                           <tr className="hover:bg-stone-50/40 transition-colors">
                             <td className="py-3 px-4 font-bold text-stone-800">
-                              Trigger Condition
+                              When is it used?
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
-                              Normalized role matches saved <strong className="text-stone-900">Role Template</strong> or candidate <strong className="text-stone-900">Target Role</strong> (e.g. <em>Frontend Developer</em>)
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed">
+                              When a job matches a role you already saved (e.g. you have a <strong className="text-stone-900 font-semibold">Frontend</strong> template and the lead is looking for a <strong className="text-stone-900 font-semibold">Frontend Developer</strong>).
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
-                              Hybrid, cross-stack, or unlisted lead titles (e.g. <em>&quot;Mobile &amp; Full Stack Engineer&quot;</em>, <em>Founding Architect</em>)
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed">
+                              When a job has unique, mixed or unusual titles (e.g. <em>&quot;Mobile &amp; Full Stack Engineer&quot;</em> or <em>&quot;Founding Architect&quot;</em>).
                             </td>
                           </tr>
 
+                          {/* Row 2: How fast is it? */}
                           <tr className="hover:bg-stone-50/40 transition-colors">
                             <td className="py-3 px-4 font-bold text-stone-800">
-                              Generation Latency
+                              How fast is it?
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 font-bold text-emerald-700">
-                              <span className="inline-flex items-center gap-1.5">
-                                <Zap className="w-3.5 h-3.5 text-emerald-600 fill-emerald-500" />
-                                Instant (0ms AI latency)
-                              </span>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 font-bold text-emerald-700 leading-relaxed">
+                              Instant (0 seconds). Loads immediately with zero waiting
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 font-medium text-stone-700">
-                              <span className="inline-flex items-center gap-1.5">
-                                <Clock className="w-3.5 h-3.5 text-purple-600" />
-                                ~1.2s &ndash; 2.5s (Streaming LLM generation)
-                              </span>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 font-medium text-stone-700 leading-relaxed">
+                              ~1 to 2 seconds. AI reads the job posting and writes a fresh draft
                             </td>
                           </tr>
 
+                          {/* Row 3: Cost to use */}
                           <tr className="hover:bg-stone-50/40 transition-colors">
                             <td className="py-3 px-4 font-bold text-stone-800">
-                              API Credit &amp; Cost
+                              Cost to Use
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
-                              <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700">
-                                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                0 Tokens (100% Free • No quota burn)
-                              </span>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed font-bold text-emerald-700">
+                              100% Free &bull; Zero AI credits used
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
-                              <span className="inline-flex items-center gap-1.5 text-stone-700">
-                                <Coins className="w-3.5 h-3.5 text-purple-600" />
-                                Standard output tokens (~300&ndash;450 tokens)
-                              </span>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed text-stone-700">
+                              Minimal AI credits (standard short message generation)
                             </td>
                           </tr>
 
+                          {/* Row 4: Email Personalization */}
                           <tr className="hover:bg-stone-50/40 transition-colors">
                             <td className="py-3 px-4 font-bold text-stone-800">
-                              Draft Personalization
+                              Email Personalization
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
-                              Interpolates real <code className="text-[11px] bg-stone-100 text-stone-800 px-1 py-0.5 rounded font-mono">[Recruiter Name]</code> and <code className="text-[11px] bg-stone-100 text-stone-800 px-1 py-0.5 rounded font-mono">[Company]</code> into your template
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed">
+                              Automatically fills in the recruiter&apos;s real first name, company name and your proven pitch.
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
-                              Synthesizes candidate bio, technical milestones, and lead job context into a personalized prose pitch
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed">
+                              Reads the recruiter&apos;s job post and tailors every paragraph to highlight your exact matching experience.
                             </td>
                           </tr>
 
+                          {/* Row 5: Which Resume is Attached? */}
                           <tr className="hover:bg-stone-50/40 transition-colors">
                             <td className="py-3 px-4 font-bold text-stone-800">
-                              Resume Selection
+                              Which Resume is Attached?
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15">
-                              Attaches exact role-specific PDF resume uploaded under Settings Step 5
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed">
+                              Attaches the exact PDF resume you uploaded for this role in Settings.
                             </td>
-                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15">
-                              Scored token-overlap selects closest matching categorized PDF resume
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed">
+                              Smart matching scans your uploaded resumes and attaches the one that fits best.
+                            </td>
+                          </tr>
+
+                          {/* Row 6: Setup Required */}
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Setup Required
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed">
+                              <strong className="text-stone-900 font-semibold">Quick 1-Time Setup:</strong> Save your favorite pitch template once in Settings under Role Templates.
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed">
+                              <strong className="text-stone-900 font-semibold">Zero Setup:</strong> Ready out of the box. AI writes tailored pitches without any templates needed.
+                            </td>
+                          </tr>
+
+                          {/* Row 7: Can I Review & Edit? */}
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Can I Review &amp; Edit?
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed font-medium text-stone-800">
+                              Yes, 100% editable. Opens in your email box so you can review or change words before sending.
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed font-medium text-stone-800">
+                              Yes, full control. Edit words freely, tweak sentences or re-generate in 1 click.
+                            </td>
+                          </tr>
+
+                          {/* Row 8: Best Suited For */}
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Best Suited For
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed">
+                              Fast, high-volume outreach for standard titles (e.g. <em>Frontend</em>, <em>Backend</em> or <em>Full Stack Engineer</em>).
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed">
+                              Dream companies, startups or multi-disciplinary jobs where a customized angle gets you noticed faster.
+                            </td>
+                          </tr>
+
+                          {/* Row 9: Reliability & Downtime */}
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Reliability &amp; Downtime
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed font-bold text-emerald-700">
+                              100% Bulletproof. Always works instantly even if external AI servers are down
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed text-stone-700">
+                              Multi-AI Backup. Automatically switches to backup AI models if one is slow
+                            </td>
+                          </tr>
+
+                          {/* Row 10: Tone & Control */}
+                          <tr className="hover:bg-stone-50/40 transition-colors">
+                            <td className="py-3 px-4 font-bold text-stone-800">
+                              Tone &amp; Control
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed">
+                              <strong className="text-stone-900 font-semibold">Total Control:</strong> You choose every exact word, sentence and link beforehand.
+                            </td>
+                            <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed">
+                              <strong className="text-stone-900 font-semibold">Natural &amp; Conversational:</strong> Friendly tone designed to feel like a real human email and not a robot.
                             </td>
                           </tr>
                         </tbody>
@@ -624,31 +710,67 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
                   </div>
 
-                  {/* Supporting Normalization Details */}
-                  <div className="space-y-3 bg-stone-50 border border-card-border rounded-xl p-4 text-xs text-stone-600">
-                    <div className="font-bold text-stone-900 flex items-center gap-1.5 text-sm">
-                      <Cpu className="w-4 h-4 text-stone-600" />
-                      Deterministic Normalization &amp; Corporate Domain Deduction
+                  {/* Supporting Normalization Details with clean generous mt-8 gap and user-friendly cards */}
+                  <div className="mt-8 space-y-4 bg-stone-50 border border-card-border rounded-xl p-5 text-stone-600">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="font-bold text-stone-900 flex items-center gap-2 text-sm">
+                        <Sparkles className="w-4 h-4 text-amber-600" />
+                        Built-in Smart Clean-Up (Zero Effort Required)
+                      </div>
+                      <span className="text-[11px] font-medium text-stone-500 bg-white border border-stone-200/80 px-2 py-0.5 rounded-full">
+                        Automatic
+                      </span>
                     </div>
-                    <div className="space-y-2 leading-relaxed">
-                      <p>
-                        <strong className="text-stone-800 font-semibold">Universal Spacing &amp; Punctuation Alignment:</strong> The role evaluator automatically strips parenthetical qualifications like <code className="bg-stone-200 px-1 py-0.5 rounded text-[11px] font-mono">(SDE)</code> or <code className="bg-stone-200 px-1 py-0.5 rounded text-[11px] font-mono">(Developer)</code>, removes seniority prefixes (<em>Senior</em>, <em>Junior</em>, <em>Lead</em>), and standardizes spaces/hyphens so that <em>&quot;Full Stack Engineer&quot;</em> matches <em>&quot;Fullstack Engineer&quot;</em> without rigid dictionaries.
-                      </p>
-                      <p>
-                        <strong className="text-stone-800 font-semibold">Domain Company Name Deduction:</strong> If a lead&apos;s company name is empty or generically set to <em>&quot;your company&quot;</em>, OutReach AI automatically deduces and capitalizes the enterprise name from their business email domain (e.g. <code className="bg-stone-200 px-1 py-0.5 rounded text-[11px] font-mono">info@createdinam.com</code> &rarr; <strong className="text-stone-800">Createdinam</strong>), ensuring emails never send with placeholder company names.
-                      </p>
+
+                    <p className="text-xs text-stone-600 leading-relaxed">
+                      You don&apos;t have to worry about messy data or missing information. OutReach AI quietly cleans everything up in the background so you always look polished and professional:
+                    </p>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                      {/* Feature 1 */}
+                      <div className="bg-white border border-stone-200/80 rounded-lg p-3.5 space-y-1.5 shadow-2xs">
+                        <div className="font-bold text-stone-800 text-xs flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          Fixes Messy Job Titles
+                        </div>
+                        <p className="text-[12px] text-stone-600 leading-relaxed">
+                          Recruiters write job titles differently (like <em>&quot;Frontend Dev&quot;</em>, <em>&quot;Sr. Frontend (SDE)&quot;</em> or <em>&quot;Full-Stack Engineer&quot;</em>). OutReach AI ignores extra tags and hyphens so it matches your saved template without worrying about exact spelling.
+                        </p>
+                      </div>
+
+                      {/* Feature 2 */}
+                      <div className="bg-white border border-stone-200/80 rounded-lg p-3.5 space-y-1.5 shadow-2xs">
+                        <div className="font-bold text-stone-800 text-xs flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          Finds Missing Company Names
+                        </div>
+                        <p className="text-[12px] text-stone-600 leading-relaxed">
+                          If a lead is missing the company name, OutReach AI looks at the recruiter&apos;s email address (for example, <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">info@createdinam.com</code> &rarr; <strong className="text-stone-800 font-semibold">Createdinam</strong>) so you never send an email with a blank company name.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Safety Banner */}
+                    <div className="bg-amber-50/70 border border-amber-200/80 rounded-lg p-3 text-xs text-amber-900 flex items-center gap-2.5">
+                      <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>
+                        <strong className="font-semibold text-amber-950">Accident Protection:</strong> Placeholders like <code className="bg-amber-100/80 px-1 py-0.5 rounded text-[11px] font-mono">[Company]</code> or <code className="bg-amber-100/80 px-1 py-0.5 rounded text-[11px] font-mono">[Recruiter Name]</code> are highlighted before sending so you never accidentally email unfinished drafts.
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                <div id="ai-blueprint" className="pt-4 border-t border-card-border space-y-3 scroll-mt-20">
-                  <h3 className="section-title flex items-center gap-2">
-                    <FileText className="w-5 h-5 text-stone-600" /> Output Email Structure
-                  </h3>
+                <div id="ai-blueprint" className={getCardClasses('ai-blueprint', 'bg-white border-stone-200/80')}>
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <h3 className="section-title flex items-center gap-2 m-0">
+                      <FileText className="w-5 h-5 text-stone-600" /> Output Email Structure
+                    </h3>
+                    {renderSelectionBadge('ai-blueprint')}
+                  </div>
                   <p className="text-sm text-stone-500 leading-relaxed">
                     The model generates drafts following a professional, conversion-optimized structure designed to avoid spam folders. You can also configure a manual Fallback Template in the Settings (under the Template tab) which will be used if the AI ever fails or if you want absolute control over your messaging.
                   </p>
-                  
+
                   <div className="bg-stone-50 border border-card-border rounded-xl p-4 mt-2 mb-4">
                     <h4 className="text-[13px] font-bold text-stone-900 mb-1.5 flex items-center gap-1.5">
                       Template Validation
@@ -680,10 +802,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
               <div className="space-y-6 animate-fade-in text-stone-700">
                 <div className="space-y-4">
 
-                  <div id="err-535" className="p-4 rounded-xl border border-red-200 bg-red-50/40 scroll-mt-20">
-                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-red-500" />
-                      Auth Error (535)
+                  <div id="err-535" className={getCardClasses('err-535', 'border-red-200 bg-red-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-red-500" />
+                        Auth Error (535)
+                      </div>
+                      {renderSelectionBadge('err-535')}
                     </div>
                     <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
                       <div>
@@ -701,10 +826,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
                   </div>
 
-                  <div id="err-timeout" className="p-4 rounded-xl border border-orange-200 bg-orange-50/40 scroll-mt-20">
-                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-orange-500" />
-                      Network Timeout
+                  <div id="err-timeout" className={getCardClasses('err-timeout', 'border-orange-200 bg-orange-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-orange-500" />
+                        Network Timeout
+                      </div>
+                      {renderSelectionBadge('err-timeout')}
                     </div>
                     <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
                       <div>
@@ -722,10 +850,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
                   </div>
 
-                  <div id="err-db" className="p-4 rounded-xl border border-yellow-200 bg-yellow-50/40 scroll-mt-20">
-                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-yellow-500" />
-                      Database Connection
+                  <div id="err-db" className={getCardClasses('err-db', 'border-yellow-200 bg-yellow-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-yellow-500" />
+                        Database Connection
+                      </div>
+                      {renderSelectionBadge('err-db')}
                     </div>
                     <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
                       <div>
@@ -743,10 +874,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
                   </div>
 
-                  <div id="err-duplicate" className="p-4 rounded-xl border border-red-200 bg-red-50/40 scroll-mt-20">
-                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-red-500" />
-                      Duplicate Key (E11000)
+                  <div id="err-duplicate" className={getCardClasses('err-duplicate', 'border-red-200 bg-red-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-red-500" />
+                        Duplicate Key (E11000)
+                      </div>
+                      {renderSelectionBadge('err-duplicate')}
                     </div>
                     <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
                       <div>
@@ -764,10 +898,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
                   </div>
 
-                  <div id="err-json" className="p-4 rounded-xl border border-orange-200 bg-orange-50/40 scroll-mt-20">
-                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-orange-500" />
-                      JSON Parsing Failed
+                  <div id="err-json" className={getCardClasses('err-json', 'border-orange-200 bg-orange-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-orange-500" />
+                        JSON Parsing Failed
+                      </div>
+                      {renderSelectionBadge('err-json')}
                     </div>
                     <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
                       <div>
@@ -785,10 +922,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
                   </div>
 
-                  <div id="err-rate" className="p-4 rounded-xl border border-yellow-200 bg-yellow-50/40 scroll-mt-20">
-                    <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
-                      <AlertCircle className="w-4 h-4 text-yellow-500" />
-                      Rate Limit Exceeded (429)
+                  <div id="err-rate" className={getCardClasses('err-rate', 'border-yellow-200 bg-yellow-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-yellow-500" />
+                        Rate Limit Exceeded (429)
+                      </div>
+                      {renderSelectionBadge('err-rate')}
                     </div>
                     <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
                       <div>
@@ -801,6 +941,126 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
                           Don't worry! Our smart system will try to use a backup AI automatically. If that fails too, just take a short break and wait a few minutes before trying again.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-openrouter-402" className={getCardClasses('err-openrouter-402', 'border-amber-200 bg-amber-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-amber-500" />
+                        OpenRouter Out of Credits (402)
+                      </div>
+                      {renderSelectionBadge('err-openrouter-402')}
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          You are using a paid OpenRouter model (such as GPT-4o) and your account has zero balance or token quota remaining.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          The system automatically switches to free models like <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">meta-llama/llama-3.3-70b-instruct:free</code> at zero cost. You can also top up credits on OpenRouter or switch to Groq via the AI selector.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-gmail-limit" className={getCardClasses('err-gmail-limit', 'border-red-200 bg-red-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-red-500" />
+                        Gmail Daily Sending Limit (550 / 421)
+                      </div>
+                      {renderSelectionBadge('err-gmail-limit')}
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Google enforces a hard daily limit of 500 emails per 24 hours on standard @gmail.com accounts (or 2,000 emails/day for Google Workspace).
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Set a 5–10 second delay between sends and split large lists across multiple days. This protects your email deliverability and prevents Google's spam filters from flagging your domain.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-oauth-token" className={getCardClasses('err-oauth-token', 'border-orange-200 bg-orange-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-orange-500" />
+                        Google Token Expired / Invalid Grant
+                      </div>
+                      {renderSelectionBadge('err-oauth-token')}
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Google revoked your authorization because you changed your Google account password, removed third-party app permissions, or the refresh token expired.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Go to Settings and click "Connect Gmail" to re-authorize your account via Google OAuth 2.0 in a single click.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-pdf-extract" className={getCardClasses('err-pdf-extract', 'border-yellow-200 bg-yellow-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-yellow-500" />
+                        PDF or Image Not Extracting Leads
+                      </div>
+                      {renderSelectionBadge('err-pdf-extract')}
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          The document is a flat scanned image with unreadable text, is password-protected, or does not contain recognizable email addresses.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Make sure the PDF contains selectable text. For screenshots or job photos, upload clear, high-resolution PNG/JPEG images, or copy-paste the text directly into the Text Parser tab on the Dashboard.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-attachment-size" className={getCardClasses('err-attachment-size', 'border-red-200 bg-red-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-red-500" />
+                        Resume Attachment Too Large (552)
+                      </div>
+                      {renderSelectionBadge('err-attachment-size')}
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Gmail rejects any email with attachments exceeding 25MB.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Compress your resume PDF to under 2MB–5MB using any free PDF compressor, then re-upload it in Settings under Step 1 (Candidate Profile).
                         </p>
                       </div>
                     </div>
@@ -819,97 +1079,43 @@ OPENROUTER_MODEL=openai/gpt-4o`;
             </div>
 
             {activeSection === 'getting-started' && (
-              <ul className="space-y-3 text-xs font-bold text-stone-500">
-                <li>
-                  <button onClick={() => scrollToSection('overview')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Overview
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('env-setup')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Environment Setup
-                  </button>
-                </li>
+              <ul className="space-y-1.5 text-xs">
+                {renderTocItem('overview', 'Overview')}
+                {renderTocItem('env-setup', 'Environment Setup')}
+                {renderTocItem('pipeline', 'Execution Pipeline')}
               </ul>
             )}
 
             {activeSection === 'smtp-setup' && (
-              <ul className="space-y-3 text-xs font-bold text-stone-500">
-                <li>
-                  <button onClick={() => scrollToSection('step-by-step')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Step-by-Step Setup
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('live-diagnostics')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Live Diagnostics
-                  </button>
-                </li>
+              <ul className="space-y-1.5 text-xs">
+                {renderTocItem('step-by-step', 'Step-by-Step Setup')}
+                {renderTocItem('live-diagnostics', 'Live Diagnostics')}
               </ul>
             )}
 
             {activeSection === 'ai-personalization' && (
-              <ul className="space-y-3 text-xs font-bold text-stone-500">
-                <li>
-                  <button onClick={() => scrollToSection('ai-bio')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    AI Biography
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('ai-context')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Job Posting Context
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('role-templates')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Role Resumes &amp; DB Auto-Detection
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('role-matching-rules')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Exact Match vs. AI Generation
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('ai-blueprint')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Output Email Structure
-                  </button>
-                </li>
+              <ul className="space-y-1.5 text-xs">
+                {renderTocItem('ai-bio', 'AI Biography')}
+                {renderTocItem('ai-context', 'Job Posting Context')}
+                {renderTocItem('role-templates', 'Role Resumes & DB Detection')}
+                {renderTocItem('role-matching-rules', 'Exact Match vs. AI Generation')}
+                {renderTocItem('ai-blueprint', 'Output Email Structure')}
               </ul>
             )}
 
             {activeSection === 'troubleshooting' && (
-              <ul className="space-y-3 text-xs font-bold text-stone-500">
-                <li>
-                  <button onClick={() => scrollToSection('err-535')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Auth Error (535)
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('err-timeout')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Network Timeout
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('err-db')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Database Connection
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('err-duplicate')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Duplicate Key (E11000)
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('err-json')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    JSON Parsing Failed
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => scrollToSection('err-rate')} className="text-left hover:text-stone-900 transition-all cursor-pointer block w-full">
-                    Rate Limit Exceeded (429)
-                  </button>
-                </li>
+              <ul className="space-y-1.5 text-xs">
+                {renderTocItem('err-535', 'Auth Error (535)')}
+                {renderTocItem('err-timeout', 'Network Timeout')}
+                {renderTocItem('err-db', 'Database Connection')}
+                {renderTocItem('err-duplicate', 'Duplicate Key (E11000)')}
+                {renderTocItem('err-json', 'JSON Parsing Failed')}
+                {renderTocItem('err-rate', 'Rate Limit Exceeded (429)')}
+                {renderTocItem('err-openrouter-402', 'OpenRouter Credits (402)')}
+                {renderTocItem('err-gmail-limit', 'Gmail Sending Cap (550)')}
+                {renderTocItem('err-oauth-token', 'Google Token Expired')}
+                {renderTocItem('err-pdf-extract', 'PDF / OCR Lead Extraction')}
+                {renderTocItem('err-attachment-size', 'Resume File Size (552)')}
               </ul>
             )}
           </div>

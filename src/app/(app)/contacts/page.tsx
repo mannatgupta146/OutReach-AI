@@ -1115,6 +1115,63 @@ function ContactsWorkspaceContent() {
     }
   }, [statusFilter, contactsLoaded, contacts]);
 
+  // Keyboard navigation: ↑ and ↓ arrow keys navigate leads when not focused in an input/textarea
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if user is currently typing in an input, textarea, or contentEditable element
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl) {
+        const tagName = activeEl.tagName?.toLowerCase();
+        if (tagName === 'input' || tagName === 'textarea' || activeEl.isContentEditable) {
+          return;
+        }
+      }
+
+      // Ignore if any modal is open
+      if (showAddModal || showEditModal || viewingContext || modalState.isOpen) {
+        return;
+      }
+
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!filteredContacts || filteredContacts.length === 0) return;
+
+        const currentIndex = selectedContact
+          ? filteredContacts.findIndex(c => c._id === selectedContact._id)
+          : -1;
+
+        let nextContact: Contact | null = null;
+
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (currentIndex === -1) {
+            nextContact = filteredContacts[0];
+          } else if (currentIndex < filteredContacts.length - 1) {
+            nextContact = filteredContacts[currentIndex + 1];
+          }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (currentIndex === -1) {
+            nextContact = filteredContacts[filteredContacts.length - 1];
+          } else if (currentIndex > 0) {
+            nextContact = filteredContacts[currentIndex - 1];
+          }
+        }
+
+        if (nextContact) {
+          handleSelectContact(nextContact);
+          const row = document.getElementById(`contact-row-${nextContact._id}`);
+          if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [filteredContacts, selectedContact, showAddModal, showEditModal, viewingContext, modalState.isOpen]);
 
   return (
     <div className="flex-1 h-full min-h-0 flex flex-col space-y-4 animate-fade-in">
