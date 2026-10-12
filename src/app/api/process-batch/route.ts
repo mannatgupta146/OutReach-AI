@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole, inferCompanyFromEmail } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,7 +29,8 @@ export async function POST(req: NextRequest) {
       console.log(`[Process-Batch] 🤖 Querying AI bulk extraction for ${batch.length} lead items...`);
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
 IMPORTANT: Focus on the core technical field (e.g. Frontend, Backend, Fullstack Engineer, Software Engineer). Do NOT include seniority prefixes like "Junior", "Senior", "Sr.", "Jr.", "Lead", or "Staff" in the Target Job Role. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering candidate role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
-If a name is missing, use "Hiring Team". If a company is missing, you MUST infer it from the email domain (e.g., john@acme.com -> "Acme").
+If a name is missing, use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
+CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com (e.g. marktomake24@gmail.com) and no company is explicitly mentioned in the text, you MUST leave the company as empty string (""). NEVER output "Gmail", "Google", "Yahoo", or "Outlook" as the company name.
 
 CANDIDATE BIO FOR ROLE MATCHING:
 ${candidateBio}
@@ -50,7 +51,11 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
           const target = batch.find((d: any) => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
           if (target) {
             if (aiResult.name) target.name = aiResult.name;
-            if (aiResult.company) target.company = aiResult.company;
+            if (aiResult.company && !isGenericCompany(aiResult.company, target.email)) {
+              target.company = aiResult.company;
+            } else {
+              target.company = '';
+            }
             if (aiResult.role) target.role = sanitizeTargetRole(aiResult.role);
           }
         }
@@ -67,10 +72,10 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
       try {
         let finalCompany = (data.company || '').trim();
         let companyInferred = false;
-        if (!finalCompany || finalCompany.toLowerCase() === 'company') {
+        if (!finalCompany || isGenericCompany(finalCompany, data.email)) {
           const inferred = inferCompanyFromEmail(data.email, finalCompany);
           finalCompany = inferred !== 'your company' ? inferred : '';
-          companyInferred = true;
+          companyInferred = Boolean(finalCompany);
         }
 
         let finalName = (data.name || '').trim();

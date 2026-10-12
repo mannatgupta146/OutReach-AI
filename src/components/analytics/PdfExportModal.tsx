@@ -1,5 +1,6 @@
 import React from 'react';
-import { XCircle, Download } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { X, Download, AlertCircle, FileText } from 'lucide-react';
 
 interface PdfExportModalProps {
   isOpen: boolean;
@@ -27,85 +28,148 @@ export function PdfExportModal({
   onExport,
 }: PdfExportModalProps) {
   const [error, setError] = React.useState<string>('');
+  const [mounted, setMounted] = React.useState(false);
 
-  // Reset error when modal opens/closes
   React.useEffect(() => {
-    if (isOpen) setError('');
-  }, [isOpen]);
+    setMounted(true);
+  }, []);
 
-  if (!isOpen) return null;
+  // Auto-populate dates when modal opens if empty
+  React.useEffect(() => {
+    if (isOpen) {
+      setError('');
+      if (!pdfStartDate || !pdfEndDate) {
+        handlePdfPreset(pdfDateMode || 'all');
+      }
+    }
+  }, [isOpen, pdfStartDate, pdfEndDate, pdfDateMode, handlePdfPreset]);
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-scale-in">
-        <div className="p-6 border-b border-stone-100 flex items-center justify-between">
-          <h2 className="text-xl font-extrabold text-stone-900">Export PDF Report</h2>
-          <button onClick={onClose} className="text-stone-400 hover:text-stone-700 transition-colors">
-            <XCircle className="w-5 h-5" />
+  if (!isOpen || !mounted) return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-99999 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+      <div className="bg-white border border-stone-200/90 shadow-2xl rounded-3xl w-full max-w-md overflow-hidden animate-scale-in">
+        {/* Header */}
+        <div className="px-6 py-5 border-b border-stone-200 bg-stone-50/80 flex items-center justify-between">
+          <h3 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">
+            <FileText className="w-5 h-5 text-primary" />
+            Export Analytics Report
+          </h3>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-full hover:bg-stone-200/70 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+            title="Close"
+          >
+            <X className="w-4 h-4" />
           </button>
         </div>
-        
-        <div className="p-6 space-y-6">
-          <div className="space-y-4">
-            <p className="text-sm text-stone-500 leading-relaxed">
-              Select a predefined range or pick custom dates below to filter your report.
-            </p>
-            <div className="flex w-full bg-stone-100/80 p-1 rounded-xl">
-              <button 
-                onClick={() => handlePdfPreset('1day')} 
-                className={`flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-all ${pdfDateMode === '1day' ? 'bg-white shadow-sm text-primary border border-stone-200/50' : 'text-stone-500 hover:text-stone-800'}`}
-              >Today</button>
-              <button 
-                onClick={() => handlePdfPreset('1week')} 
-                className={`flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-all ${pdfDateMode === '1week' ? 'bg-white shadow-sm text-primary border border-stone-200/50' : 'text-stone-500 hover:text-stone-800'}`}
-              >1 Week</button>
-              <button 
-                onClick={() => handlePdfPreset('1month')} 
-                className={`flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-all ${pdfDateMode === '1month' ? 'bg-white shadow-sm text-primary border border-stone-200/50' : 'text-stone-500 hover:text-stone-800'}`}
-              >1 Month</button>
-              <button 
-                onClick={() => handlePdfPreset('all')} 
-                className={`flex-1 px-2 py-2 rounded-lg text-sm font-semibold transition-all ${pdfDateMode === 'all' ? 'bg-white shadow-sm text-primary border border-stone-200/50' : 'text-stone-500 hover:text-stone-800'}`}
-              >All Time</button>
+
+        {/* Body */}
+        <div className="p-6 space-y-4.5 bg-white">
+          <div>
+            <label className="block text-[11px] font-extrabold text-stone-800 uppercase tracking-wider mb-1.5">
+              Preset Range
+            </label>
+            <div className="grid grid-cols-4 gap-1.5 bg-stone-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => handlePdfPreset('1day')}
+                className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  pdfDateMode === '1day'
+                    ? 'bg-white shadow-sm text-primary border border-stone-200/60'
+                    : 'text-stone-500 hover:text-stone-900'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePdfPreset('1week')}
+                className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  pdfDateMode === '1week'
+                    ? 'bg-white shadow-sm text-primary border border-stone-200/60'
+                    : 'text-stone-500 hover:text-stone-900'
+                }`}
+              >
+                1 Week
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePdfPreset('1month')}
+                className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  pdfDateMode === '1month'
+                    ? 'bg-white shadow-sm text-primary border border-stone-200/60'
+                    : 'text-stone-500 hover:text-stone-900'
+                }`}
+              >
+                1 Month
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePdfPreset('all')}
+                className={`py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  pdfDateMode === 'all'
+                    ? 'bg-white shadow-sm text-primary border border-stone-200/60'
+                    : 'text-stone-500 hover:text-stone-900'
+                }`}
+              >
+                All Time
+              </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 bg-stone-50/80 p-4 rounded-2xl border border-stone-100/80">
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">From Date</label>
-              <input
-                type="date"
-                value={pdfStartDate}
-                onChange={(e) => { setPdfStartDate(e.target.value); setPdfDateMode('custom'); }}
-                className="w-full px-3 py-2.5 bg-white border border-stone-200/80 rounded-xl text-sm font-medium text-stone-700 shadow-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all cursor-text"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-[10px] font-bold text-stone-500 uppercase tracking-wider">To Date</label>
-              <input
-                type="date"
-                value={pdfEndDate}
-                onChange={(e) => { setPdfEndDate(e.target.value); setPdfDateMode('custom'); }}
-                className="w-full px-3 py-2.5 bg-white border border-stone-200/80 rounded-xl text-sm font-medium text-stone-700 shadow-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/20 transition-all cursor-text"
-              />
-            </div>
+          <div>
+            <label className="block text-[11px] font-extrabold text-stone-800 uppercase tracking-wider mb-1.5">
+              From Date
+            </label>
+            <input
+              type="date"
+              value={pdfStartDate}
+              onChange={(e) => {
+                setPdfStartDate(e.target.value);
+                setPdfDateMode('custom');
+              }}
+              className="w-full bg-stone-50 border border-stone-200 text-stone-900 font-medium px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
+            />
           </div>
+
+          <div>
+            <label className="block text-[11px] font-extrabold text-stone-800 uppercase tracking-wider mb-1.5">
+              To Date
+            </label>
+            <input
+              type="date"
+              value={pdfEndDate}
+              onChange={(e) => {
+                setPdfEndDate(e.target.value);
+                setPdfDateMode('custom');
+              }}
+              className="w-full bg-stone-50 border border-stone-200 text-stone-900 font-medium px-4 py-2.5 rounded-xl text-sm focus:bg-white focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
+            />
+            <p className="text-[11px] font-medium text-stone-500 mt-1.5">
+              Generate a print-ready report of campaign metrics, roles, and contacts within this range.
+            </p>
+          </div>
+
           {error && (
-            <div className="p-3 rounded-xl bg-red-50 border border-red-100 text-sm font-semibold text-red-600 animate-fade-in flex items-center gap-2">
-              <XCircle className="w-4 h-4 shrink-0" />
-              {error}
+            <div className="p-3.5 rounded-xl text-xs font-semibold flex items-start gap-2.5 shadow-2xs bg-red-50 text-red-800 border border-red-200">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
             </div>
           )}
         </div>
 
-        <div className="p-6 bg-stone-50 border-t border-stone-100 flex justify-end gap-3">
+        {/* Footer */}
+        <div className="px-6 py-4 border-t border-stone-200 bg-stone-50/80 flex items-center justify-end gap-3">
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl text-sm font-bold text-stone-600 hover:bg-stone-200 transition-colors"
+            className="px-4.5 py-2.5 rounded-xl border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 text-xs font-bold transition-all shadow-2xs cursor-pointer"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={() => {
               if (!pdfStartDate || !pdfEndDate) {
                 setError('Please select both a Start Date and an End Date.');
@@ -119,13 +183,14 @@ export function PdfExportModal({
               onExport();
               onClose();
             }}
-            className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-bold shadow-sm hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold shadow-md shadow-primary/20 transition-all flex items-center gap-2 cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Generate PDF
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

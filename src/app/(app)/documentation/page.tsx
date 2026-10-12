@@ -34,7 +34,7 @@ type SectionType = 'getting-started' | 'smtp-setup' | 'ai-personalization' | 'tr
 const sectionHeaders = {
   'getting-started': {
     title: 'Getting Started',
-    desc: 'An overview of the OutReach platform, prerequisite requirements, and environment settings.'
+    desc: 'An overview of the OutReach platform, prerequisite requirements and environment settings.'
   },
   'smtp-setup': {
     title: 'Gmail OAuth Setup',
@@ -42,11 +42,11 @@ const sectionHeaders = {
   },
   'ai-personalization': {
     title: 'AI Outreach Personalization',
-    desc: 'Configure candidate biography contexts, job posting requirements, and LLM matching blueprints.'
+    desc: 'Configure candidate biography contexts, job posting requirements and LLM matching blueprints.'
   },
   'troubleshooting': {
     title: 'Troubleshooting',
-    desc: 'Common error codes, connection timeout resolutions, and database whitelist guidelines.'
+    desc: 'Common error codes, connection timeout resolutions and database whitelist guidelines.'
   }
 };
 
@@ -265,10 +265,10 @@ function DocsContent() {
                   </div>
                   <div className="space-y-3">
                     <p className="text-base leading-relaxed font-normal text-stone-600">
-                      OutReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, OutReach connects your biographical highlights, target roles, and CV to recruiter leads dynamically.
+                      OutReach AI is an automated, developer-focused outreach workspace designed to streamline cold email campaigns for job seekers. By integrating local environment variables with personalized AI profiles, OutReach connects your biographical highlights, target roles and CV to recruiter leads dynamically.
                     </p>
                     <p className="text-base leading-relaxed font-normal text-stone-600">
-                      Instead of copying and pasting static templates, OutReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches, and dispatch messages directly from your personal Gmail box using 1-Click Google OAuth Direct Transport.
+                      Instead of copying and pasting static templates, OutReach utilizes Large Language Models (LLMs) to automatically scan job listings, draft tailored pitches and dispatch messages directly from your personal Gmail box using 1-Click Google OAuth Direct Transport.
                     </p>
                   </div>
                 </div>
@@ -359,7 +359,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>You can provide any keys you want! The system runs a <strong>Triple Failover Engine</strong>. It will automatically try your selected engine first, and if it fails (e.g. rate limits), it will seamlessly fallback through the remaining engines. All APIs are strictly limited to an extended 45-second timeout and 8192 output tokens to guarantee reliable delivery.</span>
+                      <span>You can provide any keys you want! The system runs a <strong>Triple Failover Engine</strong>. It will automatically try your selected engine first and if it fails (e.g. rate limits), it will seamlessly fallback through the remaining engines. All APIs are strictly limited to an extended 45-second timeout and 8192 output tokens to guarantee reliable delivery.</span>
                     </li>
                   </ul>
                 </div>
@@ -373,7 +373,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     {renderSelectionBadge('pipeline')}
                   </div>
                   <p className="text-stone-600 leading-relaxed font-normal">
-                    When you select a recruiter lead, OutReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the AI failover engine (Mistral, Gemini, Groq, OpenRouter) to generate a personalized email copy based on the job details, and caches the draft inside MongoDB. You can review, edit, and send it in a single click.
+                    When you select a recruiter lead, OutReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the AI failover engine (Mistral, Gemini, Groq, OpenRouter) to generate a personalized email copy based on the job details and caches the draft inside MongoDB. You can review, edit and send it in a single click.
                   </p>
                 </div>
               </div>
@@ -486,7 +486,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div className="space-y-1">
                         <h4 className="text-base font-bold text-stone-855">Drafting your AI Biography</h4>
                         <p className="text-sm text-stone-500 leading-relaxed mb-2">
-                          Your biography acts as the source parameters for skill references. Avoid general summaries. Include core technical tools, years of experience, key projects, and performance metrics:
+                          Your biography acts as the source parameters for skill references. Avoid general summaries. Include core technical tools, years of experience, key projects and performance metrics:
                         </p>
                         <div className="bg-stone-50 border border-card-border p-3.5 rounded-xl text-sm font-mono text-stone-600 leading-relaxed italic">
                           &quot;Full-Stack Engineer with 4 years of Node.js & React experience. Led migrations from monoliths to serverless architecture on AWS, reducing operational hosting cost by 35%. Passionate about AI integrations.&quot;
@@ -534,7 +534,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                         <strong className="text-stone-850">Automatic Database Detection:</strong> The Quick Select Category panel automatically scans target roles from your saved leads in MongoDB and displays your actual database job categories.
                       </li>
                       <li>
-                        <strong className="text-stone-850">Intern &amp; Trainee Consolidation:</strong> Intern, Trainee, Fresher, and Co-op titles are automatically mapped into core engineering categories (<code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Software Engineer (SDE)</code> or domain roles), eliminating fragmented standalone intern tags.
+                        <strong className="text-stone-850">Intern &amp; Trainee Consolidation:</strong> Intern, Trainee, Fresher and Co-op titles are automatically mapped into core engineering categories (<code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Software Engineer (SDE)</code> or domain roles), eliminating fragmented standalone intern tags.
                       </li>
                       <li>
                         <strong className="text-stone-850">Clean Ampersand Naming &amp; Deduplication:</strong> All category tags use clean ampersand titles (e.g. <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">AI &amp; Data Engineer</code>) and strict case-insensitive deduplication for clean UI pills.
@@ -582,7 +582,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                               When is it used?
                             </td>
                             <td className="py-3 px-4 border-l border-stone-200/80 bg-emerald-50/15 leading-relaxed">
-                              When a job matches a role you already saved (e.g. you have a <strong className="text-stone-900 font-semibold">Frontend</strong> template and the lead is looking for a <strong className="text-stone-900 font-semibold">Frontend Developer</strong>).
+                              When a job matches a role you already saved (e.g. you have a <strong className="text-stone-900 font-semibold">Full Stack</strong> template and the lead is looking for a <strong className="text-stone-900 font-semibold">Fullstack Engineer</strong> or <strong className="text-stone-900 font-semibold">Full Stack Developer</strong>).
                             </td>
                             <td className="py-3 px-4 border-l border-stone-200/80 bg-purple-50/15 leading-relaxed">
                               When a job has unique, mixed or unusual titles (e.g. <em>&quot;Mobile &amp; Full Stack Engineer&quot;</em> or <em>&quot;Founding Architect&quot;</em>).
@@ -734,7 +734,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                           Fixes Messy Job Titles
                         </div>
                         <p className="text-[12px] text-stone-600 leading-relaxed">
-                          Recruiters write job titles differently (like <em>&quot;Frontend Dev&quot;</em>, <em>&quot;Sr. Frontend (SDE)&quot;</em> or <em>&quot;Full-Stack Engineer&quot;</em>). OutReach AI ignores extra tags and hyphens so it matches your saved template without worrying about exact spelling.
+                          Recruiters write job titles differently (like <em>&quot;Frontend Dev&quot;</em>, <em>&quot;Sr. Frontend (SDE)&quot;</em>, <em>&quot;Full-Stack Engineer&quot;</em> or <em>&quot;Full Stack Developer&quot;</em>). OutReach AI uses universal role matching to automatically recognize equivalent roles so it matches your saved template without worrying about exact spelling or word order.
                         </p>
                       </div>
 
@@ -745,7 +745,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                           Finds Missing Company Names
                         </div>
                         <p className="text-[12px] text-stone-600 leading-relaxed">
-                          If a lead is missing the company name, OutReach AI looks at the recruiter&apos;s email address (for example, <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">info@createdinam.com</code> &rarr; <strong className="text-stone-800 font-semibold">Createdinam</strong>) so you never send an email with a blank company name.
+                          If a lead is missing the company name, OutReach AI looks at their business email address (for example, <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">info@createdinam.com</code> &rarr; <strong className="text-stone-800 font-semibold">Createdinam</strong>). If they use a free personal provider like Gmail or Yahoo, it leaves the company name blank and addresses their team naturally without ever calling the company &quot;Gmail&quot;.
                         </p>
                       </div>
                     </div>
@@ -814,7 +814,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          The app is trying to send emails, but Google is blocking it because your password is wrong.
+                          The app is trying to send emails but Google is blocking it because your password is wrong.
                         </p>
                       </div>
                       <div>
@@ -910,7 +910,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          The AI was in the middle of writing the email, but it ran out of allowed words before it could finish its thought.
+                          The AI was in the middle of writing the email but it ran out of allowed words before it could finish its thought.
                         </p>
                       </div>
                       <div>
@@ -934,7 +934,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          You are asking the AI to write too many emails too fast, and they temporarily blocked you to prevent spam.
+                          You are asking the AI to write too many emails too fast and they temporarily blocked you to prevent spam.
                         </p>
                       </div>
                       <div>
@@ -988,7 +988,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          Set a 5–10 second delay between sends and split large lists across multiple days. This protects your email deliverability and prevents Google's spam filters from flagging your domain.
+                          Set a 5-10 second delay between sends and split large lists across multiple days. This protects your email deliverability and prevents Google's spam filters from flagging your domain.
                         </p>
                       </div>
                     </div>
@@ -1006,7 +1006,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          Google revoked your authorization because you changed your Google account password, removed third-party app permissions, or the refresh token expired.
+                          Google revoked your authorization because you changed your Google account password, removed third-party app permissions or the refresh token expired.
                         </p>
                       </div>
                       <div>
@@ -1030,13 +1030,13 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          The document is a flat scanned image with unreadable text, is password-protected, or does not contain recognizable email addresses.
+                          The document is a flat scanned image with unreadable text, is password-protected or does not contain recognizable email addresses.
                         </p>
                       </div>
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          Make sure the PDF contains selectable text. For screenshots or job photos, upload clear, high-resolution PNG/JPEG images, or copy-paste the text directly into the Text Parser tab on the Dashboard.
+                          Make sure the PDF contains selectable text. For screenshots or job photos, upload clear, high-resolution PNG/JPEG images or copy-paste the text directly into the Text Parser tab on the Dashboard.
                         </p>
                       </div>
                     </div>
@@ -1060,7 +1060,31 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          Compress your resume PDF to under 2MB–5MB using any free PDF compressor, then re-upload it in Settings under Step 1 (Candidate Profile).
+                          Compress your resume PDF to under 2MB-5MB using any free PDF compressor, then re-upload it in Settings under Step 1 (Candidate Profile).
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="err-mailbox-full" className={getCardClasses('err-mailbox-full', 'border-red-200 bg-red-50/40')}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-bold text-stone-855 text-[13px] uppercase tracking-wider">
+                        <AlertCircle className="w-4 h-4 text-red-500" />
+                        Recipient Mailbox Full (552 5.2.2 Quota Exceeded)
+                      </div>
+                      {renderSelectionBadge('err-mailbox-full')}
+                    </div>
+                    <div className="mt-4 pt-4 border-t border-card-border/60 space-y-3">
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Cause</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          You received an automated Delivery Status Notification from Mailer-Daemon stating &quot;Quota exceeded (mailbox for user is full)&quot;. This means the recruiter&apos;s email inbox has run out of storage space on their server and cannot accept incoming emails.
+                        </p>
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
+                        <p className="text-sm text-stone-600 leading-relaxed font-normal">
+                          Your email was sent properly and your Gmail settings are working fine. The issue is on the recipient&apos;s end because their company inbox is overloaded. Try reaching out to an alternative recruiter or hiring manager at that company instead.
                         </p>
                       </div>
                     </div>
@@ -1116,6 +1140,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                 {renderTocItem('err-oauth-token', 'Google Token Expired')}
                 {renderTocItem('err-pdf-extract', 'PDF / OCR Lead Extraction')}
                 {renderTocItem('err-attachment-size', 'Resume File Size (552)')}
+                {renderTocItem('err-mailbox-full', 'Recipient Mailbox Full (552)')}
               </ul>
             )}
           </div>

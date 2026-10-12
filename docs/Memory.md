@@ -92,6 +92,18 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   - Fixed queue auto-advancement in `contacts/page.tsx` when processing or dispatching the last lead in the active queue to anchor on the updated contact rather than jumping to previous contacts.
 - **Rationale**: Prevents awkward cold outreach where emails say "at your company" or blank company tags. Prevents erratic UI jumping when working through a list of leads in the workspace.
 
+### R. Universal Tech Role Canonicalization Engine
+- **Decision**: Implemented bidirectional category canonicalization (`normalizeTechRoleCategory` in `src/lib/roleUtils.ts`) that standardizes job titles across common industry variations (such as `Full Stack Developer` <-> `Fullstack Engineer`, `Frontend Developer` <-> `Frontend`, `Backend Developer` <-> `Backend`, `SDE` <-> `Software Engineer`, `DevOps` <-> `DevOps & Cloud Engineer`, `QA` <-> `QA & Test Engineer` and `Data Engineer` <-> `AI & Data Engineer`). For custom or emerging tech stacks (like `Golang`, `Rust`, `Blockchain`, `iOS`, `Android`), a dynamic stemmer matches developer variations without requiring manual dictionary entries.
+- **Rationale**: Job seekers who created templates for standard disciplines like "Full Stack Developer" were seeing those templates bypassed when a job posting used "Fullstack Engineer", triggering unnecessary AI token spend and slower responses. Canonicalizing single-discipline roles ensures instant 0ms template matching while preserving hybrid conjunctions (`&`) for customized AI outreach.
+
+### S. Real-Time Sent-Date Analytics Engine & Auto Period Focus
+- **Decision**: Decoupled analytics sending charts and date-based progress metrics from Mongoose's `updatedAt` field, routing all date evaluations through `getContactSentDate(c)` (prioritizing `contact.sentAt`). Configured active period auto-focus so Day, Week and Month views automatically select the current period and display sent emails without manual clicking.
+- **Rationale**: Using `updatedAt` caused older sent emails to mistakenly appear in today's sending counts whenever a contact document was touched (e.g. editing recruiter notes, regenerating drafts or syncing store data). Anchoring strictly to `sentAt` guarantees historical integrity and accurately reflects re-sent dispatches.
+
+### T. PDF Report Export Modal Portal Architecture
+- **Decision**: Re-architected the Export PDF Report dialog in `src/components/analytics/PdfExportModal.tsx` using `createPortal(..., document.body)` with `z-[99999]` and redesigned its layout to match the exact aesthetic, proportions and borders of the Edit Recruiter Details modal.
+- **Rationale**: Rendering modal dialogs inline within deep analytics card trees can cause viewport clipping, scroll container conflicts and cut-off action buttons on smaller screens. Portaling directly to `document.body` guarantees full viewport coverage and seamless responsive interaction.
+
 ---
 
 ## 2. Bug History & Resolutions
@@ -418,6 +430,26 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 ### AX. Top-Right Floating 5-Second Generation & Action Toast System
 - **Decision**: Relocated generation, save, and send status notifications from an inline banner inside the composer into a floating top-right toast (`fixed top-6 right-6 z-50`). Added automatic 5-second dismissal (`showToast`) with an animated `@keyframes toastProgress` countdown bar and an `X` dismiss button.
 - **Rationale**: The inline banner squished the Subject and Body inputs, reducing visible textarea lines. Moving notifications to the top right keeps the email composer spacious. Dynamically differentiating messages between initial generation (`Email Draft Ready to Review! 🎉`) and re-generation (`Email Draft Regenerated! ⚡`) confirms to the user that their update action succeeded.
+
+### AY. Public Domain Company Deduction (marktomake24@gmail.com -> "Gmail")
+- **Symptom**: Contacts using free public email domains (such as `@gmail.com`, `@yahoo.com`, `@outlook.com`) where no company name was provided in the source text had their company name set to "Gmail" or "Google", producing emails that said "applying for the role at Gmail".
+- **Root Cause**: The domain deduction helper stripped the `@` and TLD, treating public email providers as company organizations.
+- **Resolution**: Added `isGenericCompany` and `GENERIC_EMAIL_DOMAINS` dictionary in `src/lib/roleUtils.ts`. Updated extraction prompts across all endpoints to never use free email providers as company names and added an automated pass in `GET /api/contacts` and `POST /api/generate-email` to clear company names when public domains are detected.
+
+### AZ. Full Stack Developer vs Fullstack Engineer Exact Match Bypass
+- **Symptom**: Leads with the target role `"Full Stack Developer"` did not match candidates with `"Fullstack Engineer"` in their profile target role or resume templates, burning AI credits and taking 3-5 seconds to generate an email.
+- **Root Cause**: The exact match check compared normalized strings literally without canonicalizing equivalent synonyms like `developer` vs `engineer` or `full stack` vs `fullstack`.
+- **Resolution**: Created `normalizeTechRoleCategory` in `src/lib/roleUtils.ts` to map equivalent titles into canonical categories and dynamically stem custom engineering titles. Updated `/api/generate-email/route.ts` to evaluate canonical disciplines before invoking AI.
+
+### BA. Analytics Date Bleed: Stale Contacts Appearing Under Today's Sent Progress
+- **Symptom**: In the Analytics tab, leads sent days or weeks ago suddenly appeared in today's sending progress list whenever their contact details were edited or updated.
+- **Root Cause**: Analytics date grouping fell back to Mongoose's `updatedAt` timestamp, which changes whenever any field on the document is modified.
+- **Resolution**: Implemented `getContactSentDate` in `src/app/(app)/analytics/page.tsx` which strictly prioritizes `contact.sentAt`. If an email is resent, `sentAt` records the latest dispatch date and time, preventing metadata edits from shifting records into today's timeline.
+
+### BB. Recruiter Mailbox Quota Exceeded Bounce Handling (552 5.2.2)
+- **Symptom**: Candidate received an automated Mailer-Daemon bounce notification with error `552 5.2.2 <recruiter@company.com>: Recipient address rejected: Quota exceeded (mailbox for user is full)`.
+- **Root Cause**: The recruiter's mail server ran out of mailbox storage capacity and rejected the incoming email. The message and resume attachment were delivered properly by Gmail, but could not be stored in the recipient's overflowing inbox.
+- **Resolution**: Added documentation and diagnostic guidance explaining that 552 quota bounces originate from the recipient's mail provider rather than candidate Google OAuth settings, advising candidates to reach out to an alternative team member at the target organization.
 
 ---
 

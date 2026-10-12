@@ -90,12 +90,13 @@ flowchart TD
 1. The user clicks **Generate AI Email** for a contact or initiates a bulk generation batch.
 2. **Template Match Check (0 Credit Burn)**: The server queries MongoDB for saved **Role Resume Templates** (`profile.resumeTemplates`) and candidate **Default Cold Email Templates** (`profile.defaultTemplate`).
    - The engine strips seniority noise (*Junior*, *Senior*, *Sr.*, *Jr.*, *Lead*, *Staff*, *Principal*, *Associate*) from the contact's role using `cleanSeniorityPrefixes` in `roleUtils.ts`.
+   - It performs canonical tech category normalization using `normalizeTechRoleCategory` (mapping `Full Stack Developer` <-> `Fullstack Engineer`, `Frontend` <-> `Frontend Developer`, `Backend` <-> `Backend Developer`, `SDE` <-> `Software Engineer`) and runs a dynamic stemmer for custom engineering titles (`Golang`, `Rust`, `Blockchain`).
    - It performs dynamic token-overlap and substring matching comparing the contact role against saved template categories and titles.
    - If a matching template is found, the system performs direct variable substitution (`[Recruiter Name]`, `[Company]`, `[Target Role]`, `[Your Name]`, `[Links]`) **without making AI API calls or burning credits**.
 3. **AI Fallback Branch**: If no saved template matches, the server builds a structured prompt with the candidate's `Profile` bio and contact `rawContext`.
 4. The LLM (`gemini-3.6-flash`, Mistral, Groq, OpenRouter failover) parses context and returns structured JSON (`subject`, `body`, `company`, `role`).
 5. If AI APIs fail or timeout, the system falls back to an explicit bracketed template (`[Job Title]`, `[Company Name]`) to guarantee a working draft.
-6. The API route updates the contact in MongoDB, flags status as `generated`, and syncs state to the global store.
+6. The API route updates the contact in MongoDB, flags status as `generated` and syncs state to the global store.
 
 ### C. 1-Click Gmail OAuth Direct Dispatching Sequence
 1. The user triggers email dispatching for a `generated` contact.
@@ -108,19 +109,29 @@ flowchart TD
 8. **Retry Recovery:** If an email fully fails after 3 attempts (e.g. credential mismatch or strict rate limit), users can seamlessly trigger a recovery using the "Retry Failed" UI button that isolates `failed` contacts that already have a `body` and pushes them through the dispatch loop again.
 
 ### D. Global State Cache & Auto-Save Flow
-1. First page load → `loadProfile()` / `loadContacts()` fetch from DB and cache in Zustand.
-2. Client-side navigation → `loadProfile()` / `loadContacts()` detect `profileLoaded = true` → **no DB call made**.
-3. **Settings Auto-Save** → Users interact with Profile/Links fields. The `onBlur` event fires, silently pushing data to `/api/settings` in the background without explicit submit buttons.
-4. After any mutation (edit contact, auto-save settings, delete) → `setProfile()` / `syncContacts()` update the store directly.
-5. After bulk upload of new leads → `invalidateContacts()` marks cache stale → next visit to Contacts re-fetches fresh.
+1. First page load -> `loadProfile()` / `loadContacts()` fetch from DB and cache in Zustand.
+2. Client-side navigation -> `loadProfile()` / `loadContacts()` detect `profileLoaded = true` -> **no DB call made**.
+3. **Settings Auto-Save** -> Users interact with Profile/Links fields. The `onBlur` event fires, silently pushing data to `/api/settings` in the background without explicit submit buttons.
+4. After any mutation (edit contact, auto-save settings, delete) -> `setProfile()` / `syncContacts()` update the store directly.
+5. After bulk upload of new leads -> `invalidateContacts()` marks cache stale -> next visit to Contacts re-fetches fresh.
 
 ### E. Persistent UI & Navigation State
 To improve UX across hard page reloads and external links, the front-end relies on dual persistence systems:
 1. **Search Parameters (`useSearchParams`)**: Used natively for declarative linking (e.g. `?status=extracted` or `?section=smtp-setup`) allowing users to share direct sub-view links.
-2. **Local Storage (`localStorage`)**: Injected into `useEffect` hooks across Analytics, Contacts, and Documentation routes. It creates sticky states for:
+2. **Local Storage (`localStorage`)**: Injected into `useEffect` hooks across Analytics, Contacts and Documentation routes. It creates sticky states for:
    - Active data tabs (e.g., "Extracted" vs "Sending Progress").
    - Expanded GSAP split-screen side panels (saves `selectedContact._id` and restores it automatically, utilizing `scrollIntoView` to jump down the table on mount).
    - Documentation scroll anchors (saves the last viewed article section).
+
+### F. Analytics Data Integrity & Sent-Date Tracking Sequence
+1. Analytics sending charts and historical progress lists compute dates exclusively via `getContactSentDate(c)` (prioritizing `contact.sentAt`).
+2. Mongoose's volatile `updatedAt` timestamp is bypassed so that metadata updates (like editing notes, changing contact names or regenerating drafts) never cause older leads to bleed into today's sending counts.
+3. If an email is resent, `sentAt` records the latest dispatch timestamp so the event is mapped to the actual sending day.
+4. When users switch views (Day, Week, Month), `selectedPeriodKey` automatically focuses on the active period (current day, current week or current month) and displays dispatched contacts without requiring manual table clicks.
+
+### G. PDF Report Generation & Portal Modal Architecture
+1. The Export PDF Report modal is rendered via React Portal (`createPortal(..., document.body)`) at top-level z-index (`z-[99999]`), bypassing any layout overflow clipping or scrollbar containment issues.
+2. The modal adopts the warm beige and stone border aesthetic of the workspace, auto-populates `From Date` and `To Date` values immediately on open and compiles an interactive 2-page PDF report for offline download.
 
 ---
 

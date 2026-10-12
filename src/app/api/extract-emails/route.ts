@@ -5,7 +5,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, inferCompanyFromEmail } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -113,7 +113,8 @@ export async function POST(req: NextRequest) {
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the primary Target Job Role the candidate is applying for from their text context.
 IMPORTANT: Extract the EXACT primary job title posted (e.g. "Software Engineer", "Backend Developer"). The Target Job Role MUST be an engineering candidate role (e.g. "Full Stack & AI Engineer", "Backend Developer"). NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank ("").
-If a name is missing, use "Hiring Team". If a company is missing, you MUST infer it from the email domain (e.g., john@acme.com -> "Acme").
+If a name is missing, use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
+CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com (e.g. marktomake24@gmail.com) and no company is explicitly mentioned in the text, you MUST leave the company as empty string (""). NEVER output "Gmail", "Google", "Yahoo", or "Outlook" as the company name.
 Return ONLY valid JSON in this exact format:
 {
   "results": [
@@ -132,7 +133,11 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           const target = extractionDataArray.find(d => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
           if (target) {
             if (aiResult.name) target.name = aiResult.name;
-            if (aiResult.company) target.company = aiResult.company;
+            if (aiResult.company && !isGenericCompany(aiResult.company, target.email)) {
+              target.company = aiResult.company;
+            } else {
+              target.company = '';
+            }
             if (aiResult.role) target.role = sanitizeTargetRole(aiResult.role);
           }
         }
@@ -145,11 +150,14 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
     const contactsCreatedOrUpdated = [];
     for (const data of extractionDataArray) {
       try {
-        const inferredComp = inferCompanyFromEmail(data.email, data.company || '');
+        const rawComp = (data.company || '').trim();
+        const validComp = !isGenericCompany(rawComp, data.email) ? rawComp : '';
+        const inferredComp = inferCompanyFromEmail(data.email, validComp);
+        const finalComp = inferredComp !== 'your company' ? inferredComp : validComp;
         const contact = await Contact.create({
           email: data.email,
           name: data.name || '',
-          company: inferredComp !== 'your company' ? inferredComp : (data.company || ''),
+          company: finalComp,
           role: sanitizeTargetRole(data.role),
           rawContext: data.rawContext,
           status: 'extracted'

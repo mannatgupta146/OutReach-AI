@@ -12,6 +12,61 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 33. Analytics Real-Time Sent-Date Tracking, Auto Period Selection & PDF Report Modal Redesign
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. In Analytics sending velocity and date progress charts, contacts updated today (e.g. edited recruiter details or draft generation) were showing up under today's sending counts even if they were dispatched on earlier dates or resent.
+    2. In Day view, clicking a day showed that day's sent emails, but users wanted week and month views to automatically show dispatched emails without requiring manual clicking.
+    3. The Export PDF Report dialog had an unstyled form layout with cut-off buttons on small screens and users requested it to match the exact aesthetic and proportions of the "Edit Recruiter Details" modal.
+  - **Resolution**:
+    1. **Accurate Sent-Date Tracking (`getContactSentDate`)**:
+       - Replaced all usages of Mongoose `updatedAt` in `src/app/(app)/analytics/page.tsx` with `getContactSentDate(c)`.
+       - Prioritizes `contact.sentAt` over any update timestamps.
+       - If an email is resent, `sentAt` reflects the latest dispatch timestamp so it accurately plots on the exact dispatch day.
+    2. **Automatic Active Period Selection for Day, Week and Month**:
+       - Enhanced `selectedPeriodKey` initialization and time frame switches (`day`, `week`, `month`) to automatically select the active period (current day, current week or current month).
+       - Dispatched emails for the selected period are displayed in the list view automatically without needing extra clicks.
+    3. **PDF Export Modal UX Redesign (`PdfExportModal.tsx`)**:
+       - Redesigned modal layout to match the exact styling, proportions and borders of the Edit Recruiter Details modal (`bg-white border border-stone-200/90 shadow-2xl rounded-3xl w-full max-w-md`).
+       - Mounted modal via `createPortal(..., document.body)` with `z-[99999]` so action buttons are never cut off by viewport bounds or parent overflow containers.
+       - Auto-populates `From Date` and `To Date` immediately upon opening with a clean date range picker and responsive buttons.
+- **Tech Stack**: Next.js App Router, React Portal, Tailwind CSS, Lucide Icons.
+
+---
+
+### 32. Universal Tech Role Canonicalization & Dynamic Exact Matching
+- **What was done**:
+  - **Symptom / User Requirement**: When a contact had a role like `"Full Stack Developer"`, but the candidate's saved template or profile was named `"Fullstack Engineer"` (or vice versa), the exact match check failed and triggered unnecessary AI generation calls instead of using the candidate's saved pitch template.
+  - **Resolution**:
+    1. **Universal Canonicalization Engine (`normalizeTechRoleCategory` in `src/lib/roleUtils.ts`)**:
+       - Implemented bidirectional discipline canonicalization: maps `Full Stack Developer` <-> `Fullstack Engineer`, `Frontend Developer` <-> `Frontend`, `Backend Developer` <-> `Backend`, `SDE` <-> `Software Engineer`, `DevOps` <-> `DevOps & Cloud Engineer`, `QA` <-> `QA & Test Engineer` and `Data Engineer` <-> `AI & Data Engineer`.
+       - Implemented universal dynamic stemming for custom engineering titles (`Golang`, `Rust`, `Blockchain`, `Mobile`, `iOS`, `Android`) so variations like `Golang Developer` and `Golang Engineer` match without needing hardcoded lists.
+       - Preserves hybrid conjunctions (e.g. `Mobile & Full Stack`) so multi-disciplinary roles cleanly route to AI customization.
+    2. **Template Match Fast-Path (`src/app/api/generate-email/route.ts`)**:
+       - Updated Step 1 exact match check before filtering empty templates to use canonicalized role categories.
+       - Falls back to `profile.defaultTemplate` if the role matches the candidate default target role.
+       - Delivers instant 0ms rendering with zero AI tokens used.
+- **Tech Stack**: Next.js App Router, TypeScript, Regex Engine.
+
+---
+
+### 31. Public Email Domain Fix: Prevent Free Providers (Gmail/Yahoo/Outlook) from Being Deduced as Company Names
+- **What was done**:
+  - **Symptom / User Requirement**: For leads using free public email accounts (e.g. `marktomake24@gmail.com`) where no company name was provided, the extraction and domain deduction logic was extracting or deducing the company name as "Gmail" (or "Google"), leading to generated emails saying "applying to the role at Gmail".
+  - **Resolution**:
+    1. **Generic Domain Sanitizer (`isGenericCompany` & `GENERIC_EMAIL_DOMAINS`)**:
+       - Added comprehensive dictionary of generic public domains (`gmail`, `yahoo`, `outlook`, `hotmail`, `icloud`, `proton`, `protonmail`, `aol`, `zoho`, etc.) in `src/lib/roleUtils.ts`.
+       - Created `isGenericCompany(company, email)` to detect and reject placeholders and public email domains as company names.
+       - Updated `inferCompanyFromEmail` so public email domains are never inferred as company names, returning `'your company'` / empty string instead.
+    2. **AI Extraction Prompt Safeguards**:
+       - Updated extraction prompts across `process-batch`, `parse-text`, `extract-emails`, and `extract-image` to explicitly instruct the LLM: *NEVER infer or use generic public email providers (Gmail, Yahoo, Outlook, etc.) as the company name. If a lead uses @gmail.com and no company is mentioned, leave company blank.*
+    3. **Pipeline Sanitization & Auto-Healing**:
+       - Auto-heals existing contacts in `GET /api/contacts` and `POST /api/generate-email`: any contact with `marktomake24@gmail.com` (or other generic emails) where company was set to "Gmail" automatically clears `company` to `""`.
+       - In `generate-email/route.ts`, sanitized generated subject lines and bodies to replace any accidental "at Gmail" with "with your team" and prevent appending "at Gmail" to subject lines.
+- **Tech Stack**: Next.js App Router, MongoDB / Mongoose, TypeScript.
+
+---
+
 ### 30. Documentation UX: Interactive Hover Micro-Animations & "On This Page" Selection Highlighting
 - **What was done**:
   - **Goal**: Elevate the Documentation portal (`src/app/(app)/documentation/page.tsx`) with lively hover micro-animations and instantaneous, visible visual feedback when navigating via the floating "On This Page" Table of Contents (TOC).

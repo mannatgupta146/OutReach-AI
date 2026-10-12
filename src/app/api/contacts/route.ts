@@ -3,7 +3,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,16 +45,26 @@ export async function GET() {
     const staleUpdates: Promise<any>[] = [];
     contacts.forEach((c: any) => {
       let changed = false;
+      const updateFields: any = {};
+
       if (c.body && (c.body.includes('\\n') || c.body.includes('\\r') || /[\u2010-\u2015\u2212]/.test(c.body))) {
         c.body = sanitizeContactText(c.body);
+        updateFields.body = c.body;
         changed = true;
       }
       if (c.subject && (c.subject.includes('\\n') || c.subject.includes('\\r') || /[\u2010-\u2015\u2212]/.test(c.subject))) {
         c.subject = sanitizeContactText(c.subject);
+        updateFields.subject = c.subject;
+        changed = true;
+      }
+      // Auto-heal falsely deduced generic public domains (e.g. Gmail for marktomake24@gmail.com)
+      if (c.company && isGenericCompany(c.company, c.email)) {
+        c.company = '';
+        updateFields.company = '';
         changed = true;
       }
       if (changed) {
-        staleUpdates.push(Contact.updateOne({ _id: c._id }, { $set: { body: c.body, subject: c.subject } }));
+        staleUpdates.push(Contact.updateOne({ _id: c._id }, { $set: updateFields }));
       }
     });
 
@@ -126,7 +136,9 @@ export async function PUT(req: NextRequest) {
 
     if (name !== undefined) contact.name = name;
     if (email !== undefined) contact.email = email;
-    if (company !== undefined) contact.company = company;
+    if (company !== undefined) {
+      contact.company = isGenericCompany(company, email || contact.email) ? '' : company.trim();
+    }
     if (role !== undefined) contact.role = sanitizeTargetRole(role);
     if (status !== undefined) contact.status = status;
     if (subject !== undefined) {

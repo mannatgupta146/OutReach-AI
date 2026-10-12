@@ -60,9 +60,9 @@ export default function AnalyticsDashboard() {
     const endStr = today.toISOString().split('T')[0];
 
     if (days === null) {
-      const sentContactsList = contacts.filter(c => c.status === 'sent' && c.updatedAt);
+      const sentContactsList = contacts.filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt));
       const oldestDate = sentContactsList.length > 0
-        ? new Date(Math.min(...sentContactsList.map(c => new Date(c.updatedAt).getTime())))
+        ? new Date(Math.min(...sentContactsList.map(c => new Date(c.sentAt || c.updatedAt).getTime())))
         : new Date();
       oldestDate.setMinutes(oldestDate.getMinutes() - oldestDate.getTimezoneOffset());
       setPdfStartDate(oldestDate.toISOString().split('T')[0]);
@@ -77,6 +77,11 @@ export default function AnalyticsDashboard() {
 
     setPdfStartDate(startStr);
     setPdfEndDate(endStr);
+  };
+
+  const handleOpenPdfModal = () => {
+    handlePdfPreset(pdfDateMode || 'all');
+    setShowPdfModal(true);
   };
 
   useEffect(() => {
@@ -110,7 +115,6 @@ export default function AnalyticsDashboard() {
 
   useEffect(() => {
     setOffset(0);
-    setSelectedKey(null);
   }, [timeView]);
 
   useEffect(() => {
@@ -138,11 +142,20 @@ export default function AnalyticsDashboard() {
   const bounceRate = sentEmails > 0 ? Math.round((bouncedEmails / sentEmails) * 100) : 0;
   const replyRate = sentEmails > 0 ? Math.round((repliedEmails / sentEmails) * 100) : 0;
 
+  // Helper to get the canonical sent timestamp for a contact
+  // If an email was resent, contact.sentAt is updated to the latest dispatch date and time
+  const getContactSentDate = (c: any): Date | null => {
+    if (c.sentAt) return new Date(c.sentAt);
+    if (c.status === 'sent' && c.updatedAt) return new Date(c.updatedAt);
+    if (c.status === 'sent' && c.createdAt) return new Date(c.createdAt);
+    return null;
+  };
+
   // Calculate Weekly Stats relative to today so the graph is always anchored to the current date
-  const sentContactsList = contacts.filter(c => c.status === 'sent' && c.updatedAt);
+  const sentContactsList = contacts.filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt));
   const latestDate = new Date();
   const oldestDate = sentContactsList.length > 0
-    ? new Date(Math.min(...sentContactsList.map(c => new Date(c.updatedAt).getTime())))
+    ? new Date(Math.min(...sentContactsList.map(c => new Date(c.sentAt || c.updatedAt).getTime())))
     : new Date();
 
   const startOfToday = new Date(latestDate);
@@ -154,9 +167,23 @@ export default function AnalyticsDashboard() {
   const startOfMonth = new Date(startOfToday);
   startOfMonth.setDate(startOfMonth.getDate() - 29);
 
-  const sentToday = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfToday).length;
-  const sentThisWeek = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfWeek).length;
-  const sentThisMonth = contacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfMonth).length;
+  const sentToday = contacts.filter(c => {
+    if (c.status !== 'sent') return false;
+    const d = getContactSentDate(c);
+    return d !== null && d >= startOfToday;
+  }).length;
+
+  const sentThisWeek = contacts.filter(c => {
+    if (c.status !== 'sent') return false;
+    const d = getContactSentDate(c);
+    return d !== null && d >= startOfWeek;
+  }).length;
+
+  const sentThisMonth = contacts.filter(c => {
+    if (c.status !== 'sent') return false;
+    const d = getContactSentDate(c);
+    return d !== null && d >= startOfMonth;
+  }).length;
 
   // Compute Time-Series Data (Emails Sent per view)
   const maxItems = 12;
@@ -188,9 +215,15 @@ export default function AnalyticsDashboard() {
       d.setDate(graphEndDate.getDate() - (i * 7));
       const firstDayOfWeek = new Date(d);
       firstDayOfWeek.setDate(d.getDate() - d.getDay());
+      firstDayOfWeek.setHours(0, 0, 0, 0);
+      const lastDayOfWeek = new Date(firstDayOfWeek);
+      lastDayOfWeek.setDate(firstDayOfWeek.getDate() + 6);
+
+      const weekKey = `${firstDayOfWeek.getFullYear()}-${firstDayOfWeek.getMonth() + 1}-${firstDayOfWeek.getDate()}`;
+      const weekLabel = `${firstDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${lastDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
       buckets.push({
-        key: firstDayOfWeek.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
-        date: firstDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        key: weekKey,
+        date: weekLabel,
         count: 0,
         contacts: []
       });
@@ -198,9 +231,11 @@ export default function AnalyticsDashboard() {
   } else if (timeView === 'month') {
     for (let i = maxItems - 1; i >= 0; i--) {
       const d = new Date(graphEndDate);
+      d.setDate(1); // prevent 31st overflow
       d.setMonth(graphEndDate.getMonth() - i);
+      const monthKey = `${d.getFullYear()}-${d.getMonth() + 1}`;
       buckets.push({
-        key: d.toLocaleDateString('en-US', { year: 'numeric', month: 'short' }),
+        key: monthKey,
         date: d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
         count: 0,
         contacts: []
@@ -209,18 +244,20 @@ export default function AnalyticsDashboard() {
   }
 
   contacts
-    .filter(c => c.status === 'sent' && c.updatedAt)
+    .filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt))
     .forEach(contact => {
-      const date = new Date(contact.updatedAt);
+      const date = getContactSentDate(contact);
+      if (!date) return;
       let keyStr = '';
       if (timeView === 'day') {
         keyStr = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
       } else if (timeView === 'week') {
         const firstDayOfWeek = new Date(date);
         firstDayOfWeek.setDate(date.getDate() - date.getDay());
-        keyStr = firstDayOfWeek.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        firstDayOfWeek.setHours(0, 0, 0, 0);
+        keyStr = `${firstDayOfWeek.getFullYear()}-${firstDayOfWeek.getMonth() + 1}-${firstDayOfWeek.getDate()}`;
       } else if (timeView === 'month') {
-        keyStr = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
+        keyStr = `${date.getFullYear()}-${date.getMonth() + 1}`;
       }
 
       const bucket = buckets.find(b => b.key === keyStr);
@@ -229,6 +266,18 @@ export default function AnalyticsDashboard() {
         bucket.contacts.push(contact);
       }
     });
+
+  // Automatically select the active bucket (latest with sent emails, or most recent)
+  // so sent contacts are always displayed automatically for Day, Week, and Month!
+  useEffect(() => {
+    if (buckets.length > 0) {
+      const lastWithEmails = [...buckets].reverse().find(b => b.count > 0);
+      const target = lastWithEmails || buckets[buckets.length - 1];
+      if (target) {
+        setSelectedKey(target.key);
+      }
+    }
+  }, [timeView, offset, contacts.length]);
 
   let canGoOlder = false;
   if (buckets.length > 0) {
@@ -354,12 +403,18 @@ export default function AnalyticsDashboard() {
     if (pdfStartDate) {
       const start = new Date(pdfStartDate);
       start.setHours(0, 0, 0, 0);
-      pdfContacts = pdfContacts.filter(c => new Date(c.updatedAt || 0) >= start);
+      pdfContacts = pdfContacts.filter(c => {
+        const d = getContactSentDate(c);
+        return d !== null && d >= start;
+      });
     }
     if (pdfEndDate) {
       const end = new Date(pdfEndDate);
       end.setHours(23, 59, 59, 999);
-      pdfContacts = pdfContacts.filter(c => new Date(c.updatedAt || 0) <= end);
+      pdfContacts = pdfContacts.filter(c => {
+        const d = getContactSentDate(c);
+        return d !== null && d <= end;
+      });
     }
 
     const pdfSentEmails = pdfContacts.filter(c => c.status === 'sent').length;
@@ -382,9 +437,21 @@ export default function AnalyticsDashboard() {
     const startOfRefMonth = new Date(startOfRef);
     startOfRefMonth.setDate(startOfRefMonth.getDate() - 29);
 
-    const pdfSentToday = pdfContacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfRef).length;
-    const pdfSentThisWeek = pdfContacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfRefWeek).length;
-    const pdfSentThisMonth = pdfContacts.filter(c => c.status === 'sent' && c.updatedAt && new Date(c.updatedAt) >= startOfRefMonth).length;
+    const pdfSentToday = pdfContacts.filter(c => {
+      if (c.status !== 'sent') return false;
+      const d = getContactSentDate(c);
+      return d !== null && d >= startOfRef;
+    }).length;
+    const pdfSentThisWeek = pdfContacts.filter(c => {
+      if (c.status !== 'sent') return false;
+      const d = getContactSentDate(c);
+      return d !== null && d >= startOfRefWeek;
+    }).length;
+    const pdfSentThisMonth = pdfContacts.filter(c => {
+      if (c.status !== 'sent') return false;
+      const d = getContactSentDate(c);
+      return d !== null && d >= startOfRefMonth;
+    }).length;
 
     // Build velocity rows using pdfContacts and the refDate
     const velocityRows = (() => {
@@ -411,8 +478,9 @@ export default function AnalyticsDashboard() {
           companies: []
         });
       }
-      pdfContacts.filter(c => c.status === 'sent' && c.updatedAt).forEach(c => {
-        const d = new Date(c.updatedAt);
+      pdfContacts.filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt)).forEach(c => {
+        const d = getContactSentDate(c);
+        if (!d) return;
         const key = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
         const bucket = tmp.find(b => b.key === key);
         if (bucket) {
@@ -487,14 +555,19 @@ export default function AnalyticsDashboard() {
     const seenEmails = new Set<string>();
     const contactRowsHTML = pdfContacts
       .filter(c => c.status === 'sent')
-      .sort((a, b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime())
+      .sort((a, b) => {
+        const timeA = (getContactSentDate(a) || new Date(0)).getTime();
+        const timeB = (getContactSentDate(b) || new Date(0)).getTime();
+        return timeB - timeA;
+      })
       .filter(c => {
         if (seenEmails.has(c.email)) return false;
         seenEmails.add(c.email);
         return true;
       })
       .map(c => {
-        const d = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-';
+        const sentD = getContactSentDate(c);
+        const d = sentD ? sentD.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-';
         const e = c.email.split(',').map(em => em.trim()).join('<br>');
         return `
           <tr class="tbl-row">
@@ -672,8 +745,8 @@ export default function AnalyticsDashboard() {
           </p>
         </div>
         <button
-          onClick={() => setShowPdfModal(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary/90 transition-all shadow-sm shrink-0"
+          onClick={handleOpenPdfModal}
+          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold uppercase tracking-wider hover:bg-primary/90 transition-all shadow-sm shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           Export Report
@@ -807,7 +880,7 @@ export default function AnalyticsDashboard() {
                     return (
                       <div
                         key={idx}
-                        onClick={() => data.count > 0 && setSelectedKey(selectedKey === data.key ? null : data.key)}
+                        onClick={() => data.count > 0 && setSelectedKey(data.key)}
                         className={`flex flex-col items-center flex-1 max-w-12 gap-2 group h-full justify-end ${data.count > 0 ? 'cursor-pointer' : 'cursor-default'}`}
                       >
                         {/* Tooltip on Hover or Active Data */}
@@ -849,7 +922,13 @@ export default function AnalyticsDashboard() {
                     <Mail className="w-5 h-5 text-primary" /> Emails Sent
                   </h3>
                   <p className="text-xs text-stone-500 mt-1">
-                    A total of <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.count} emails</span> were dispatched on <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.date}</span>.
+                    A total of <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.count || 0} emails</span> were dispatched {
+                      timeView === 'day' 
+                        ? <>on <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.date}</span></>
+                        : timeView === 'week'
+                          ? <>during <span className="font-bold text-stone-700">Week of {buckets.find(b => b.key === selectedKey)?.date}</span></>
+                          : <>in <span className="font-bold text-stone-700">{buckets.find(b => b.key === selectedKey)?.date}</span></>
+                    }.
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -888,8 +967,8 @@ export default function AnalyticsDashboard() {
                     return !s || c.company?.toLowerCase().includes(s) || c.email?.toLowerCase().includes(s) || c.role?.toLowerCase().includes(s) || c.name?.toLowerCase().includes(s);
                   })
                   .sort((a, b) => {
-                    const timeA = new Date(a.updatedAt || 0).getTime();
-                    const timeB = new Date(b.updatedAt || 0).getTime();
+                    const timeA = (getContactSentDate(a) || new Date(0)).getTime();
+                    const timeB = (getContactSentDate(b) || new Date(0)).getTime();
                     return sendingSort === 'latest' ? timeB - timeA : timeA - timeB;
                   })
                   .map((contact, idx) => (
@@ -927,11 +1006,20 @@ export default function AnalyticsDashboard() {
                           <span className="text-sm font-medium text-stone-900 truncate">{contact.name || 'Unknown'}</span>
                         </div>
 
-                        {/* 4. Time */}
+                        {/* 4. Time / Date */}
                         <div className="flex flex-col sm:col-span-2 sm:items-end">
-                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Time</span>
-                          <span className="text-sm font-bold text-stone-500">
-                            {contact.updatedAt ? new Date(contact.updatedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '-'}
+                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">
+                            {timeView === 'day' ? 'Time Sent' : 'Date & Time'}
+                          </span>
+                          <span 
+                            className="text-sm font-bold text-stone-500"
+                            title={getContactSentDate(contact)?.toLocaleString('en-US')}
+                          >
+                            {getContactSentDate(contact)
+                              ? (timeView === 'day'
+                                  ? getContactSentDate(contact)!.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+                                  : getContactSentDate(contact)!.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))
+                              : '-'}
                           </span>
                         </div>
 
@@ -1122,8 +1210,8 @@ export default function AnalyticsDashboard() {
                     return !s || c.company?.toLowerCase().includes(s) || c.email?.toLowerCase().includes(s) || c.role?.toLowerCase().includes(s) || c.name?.toLowerCase().includes(s);
                   })
                   .sort((a, b) => {
-                    const timeA = new Date(a.updatedAt || 0).getTime();
-                    const timeB = new Date(b.updatedAt || 0).getTime();
+                    const timeA = (getContactSentDate(a) || new Date(0)).getTime();
+                    const timeB = (getContactSentDate(b) || new Date(0)).getTime();
                     return roleSort === 'latest' ? timeB - timeA : timeA - timeB;
                   })
                   .map((contact, idx) => (
@@ -1163,9 +1251,14 @@ export default function AnalyticsDashboard() {
 
                         {/* 4. Date */}
                         <div className="flex flex-col sm:col-span-2 sm:items-end">
-                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Date</span>
-                          <span className="text-sm font-bold text-stone-500">
-                            {contact.updatedAt ? new Date(contact.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '-'}
+                          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider mb-0.5">Date Sent</span>
+                          <span 
+                            className="text-sm font-bold text-stone-500"
+                            title={getContactSentDate(contact)?.toLocaleString('en-US')}
+                          >
+                            {getContactSentDate(contact)
+                              ? getContactSentDate(contact)!.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+                              : '-'}
                           </span>
                         </div>
 

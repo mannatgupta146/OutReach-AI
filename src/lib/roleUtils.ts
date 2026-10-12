@@ -67,6 +67,7 @@ export const cleanRoleUniversal = (r?: string): string => {
   if (!r) return '';
   return r
     .toLowerCase()
+    .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
     .replace(/\s*\([^)]*\)/g, '') // remove anything in parentheses (e.g. "(SDE)", "(Contract)")
     .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '') // strip seniority prefixes
     .replace(/[^a-z0-9]/g, ''); // strip spaces, hyphens, slashes, punctuation
@@ -76,6 +77,7 @@ export const normalizeRoleString = (r?: string): string => {
   if (!r) return '';
   return r
     .toLowerCase()
+    .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
     .replace(/\s*\([^)]*\)/g, '')
     .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '')
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -84,10 +86,176 @@ export const normalizeRoleString = (r?: string): string => {
 };
 
 /**
+ * Canonicalizes software engineering and tech disciplines into universal core category keys.
+ * Handles interchangeable titles (Developer <-> Engineer <-> Programmer <-> Dev),
+ * spacing variants (Full Stack <-> Fullstack <-> Full-Stack),
+ * and common abbreviations (SDE <-> SWE <-> Software Engineer).
+ * 
+ * When multiple distinct disciplines are joined (e.g. "Mobile & Full Stack", "DevOps + Backend"),
+ * it preserves them so the system recognizes it as a hybrid role and triggers the AI engine.
+ */
+export const normalizeTechRoleCategory = (role?: string): string => {
+  if (!role) return '';
+  let str = role.toLowerCase().trim();
+
+  // Strip template-specific suffixes (e.g. "Resume Template", "Email & Resume Template", "Template", "Pitch")
+  str = str.replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '');
+
+  // Strip parentheticals like "(SDE)", "(Contract)", "(Remote)", "(L3)"
+  str = str.replace(/\s*\([^)]*\)/g, ' ');
+
+  // Strip seniority, levels, numbers, employment noise
+  str = str.replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+|i|ii|iii|iv|v|contract|remote|full-time|fulltime|part-time|parttime)\b/gi, ' ');
+
+  // Standardize punctuation to spaces
+  str = str.replace(/[^a-z0-9\s]/g, ' ');
+  str = str.replace(/\s+/g, ' ').trim();
+
+  if (!str) return '';
+
+  // Check for hybrid / cross-discipline conjunctions: " & ", " and ", " / ", " + ", " with "
+  // If the raw role explicitly combined multiple disciplines (e.g. "mobile & full stack", "devops and backend"),
+  // preserve it as hybrid so isExactRoleMatch returns false and triggers the AI pitch synthesis.
+  const isHybridConjunction = (
+    (/\b(and|\+|with)\b/.test(str) || role.includes('&') || role.includes('+') || role.includes('/')) &&
+    (
+      (str.includes('full') && (str.includes('mobile') || str.includes('devops') || str.includes('cloud') || str.includes('ai') || str.includes('ml'))) ||
+      (str.includes('front') && (str.includes('back') || str.includes('mobile') || str.includes('devops') || str.includes('cloud'))) ||
+      (str.includes('back') && (str.includes('mobile') || str.includes('devops') || str.includes('cloud') || str.includes('ai'))) ||
+      (str.includes('mobile') && (str.includes('web') || str.includes('backend') || str.includes('full')))
+    )
+  );
+
+  if (isHybridConjunction) {
+    return str.replace(/\s+/g, '');
+  }
+
+  // 1. Fullstack (Full Stack Developer == Fullstack Engineer == Full-Stack Dev == Full Stack)
+  if (
+    str.includes('fullstack') ||
+    (str.includes('full') && str.includes('stack'))
+  ) {
+    return 'fullstack';
+  }
+
+  // 2. Frontend (Frontend Developer == Frontend Engineer == Front-End == UI Dev)
+  if (
+    str.includes('frontend') ||
+    (str.includes('front') && str.includes('end')) ||
+    str.includes('ui developer') ||
+    str.includes('ui engineer') ||
+    str.includes('ui dev')
+  ) {
+    return 'frontend';
+  }
+
+  // 3. Backend (Backend Developer == Backend Engineer == Back-End == Server Engineer)
+  if (
+    str.includes('backend') ||
+    (str.includes('back') && str.includes('end')) ||
+    str.includes('server engineer') ||
+    str.includes('server developer') ||
+    str.includes('server dev')
+  ) {
+    return 'backend';
+  }
+
+  // 4. Software Engineer / SDE / SWE
+  if (
+    str === 'sde' ||
+    str === 'swe' ||
+    str.includes('software engineer') ||
+    str.includes('software developer') ||
+    str.includes('software dev') ||
+    str.includes('software development engineer') ||
+    str.includes('software programmer') ||
+    str === 'software' ||
+    str.includes('member of technical staff') ||
+    str === 'mts'
+  ) {
+    return 'software_engineer';
+  }
+
+  // 5. DevOps / Cloud / SRE / Platform
+  if (
+    str.includes('devops') ||
+    (str.includes('dev') && str.includes('ops')) ||
+    str.includes('site reliability') ||
+    str === 'sre' ||
+    str.includes('cloud engineer') ||
+    str.includes('cloud developer') ||
+    str.includes('platform engineer') ||
+    str.includes('infrastructure engineer')
+  ) {
+    return 'devops';
+  }
+
+  // 6. AI & Data / Machine Learning
+  if (
+    str.includes('machine learning') ||
+    str.includes('deep learning') ||
+    str.includes('data engineer') ||
+    str.includes('ai engineer') ||
+    str.includes('ml engineer') ||
+    str.includes('ai developer') ||
+    str.includes('ml developer') ||
+    str.includes('artificial intelligence')
+  ) {
+    return 'ai_data';
+  }
+
+  // 7. Mobile
+  if (
+    str.includes('mobile') ||
+    str.includes('ios') ||
+    str.includes('android') ||
+    str.includes('react native') ||
+    str.includes('flutter')
+  ) {
+    return 'mobile';
+  }
+
+  // 8. QA / SDET / Testing
+  if (
+    str.includes('qa') ||
+    str.includes('sdet') ||
+    str.includes('quality assurance') ||
+    str.includes('test engineer') ||
+    str.includes('automation engineer')
+  ) {
+    return 'qa';
+  }
+
+  // Custom tech roles: strip interchangeable suffixes ("developer", "engineer", "dev", "programmer", "software", etc.)
+  // e.g. "Security Developer" -> "security", "Security Engineer" -> "security", "Golang Dev" -> "golang"
+  const genericWords = new Set([
+    'developer', 'developers', 'engineer', 'engineers', 'dev', 'devs',
+    'programmer', 'programmers', 'software', 'architect', 'architects',
+    'consultant', 'consultants', 'specialist', 'specialists', 'coder', 'coders',
+    'analyst', 'analysts', 'designer', 'designers', 'expert', 'practitioner'
+  ]);
+  const tokens = str.split(' ').filter(w => !genericWords.has(w));
+  if (tokens.length > 0) {
+    return tokens.join('');
+  }
+
+  return str.replace(/\s+/g, '');
+};
+
+/**
  * Checks if contact role is an EXACT 100% match with a template role category or name.
  */
 export const isExactRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
   if (!contactRole || !targetRoleOrName) return false;
+
+  // 1. Check normalized canonical tech category (handles Developer <-> Engineer, Full Stack <-> Fullstack, SDE <-> SWE)
+  const cCat = normalizeTechRoleCategory(contactRole);
+  const tCat = normalizeTechRoleCategory(targetRoleOrName);
+  if (cCat && tCat && cCat === tCat) {
+    return true;
+  }
+
+  // 2. Universal clean string match
   const cClean = cleanRoleUniversal(contactRole);
   const tClean = cleanRoleUniversal(targetRoleOrName);
   if (!cClean || !tClean) return false;
@@ -106,6 +274,7 @@ export const calculateRoleMatchScore = (contactRole?: string, targetRoleOrName?:
   if (!cClean || !tClean) return 0;
 
   // 100% Exact match
+  if (isExactRoleMatch(contactRole, targetRoleOrName)) return 100;
   if (cClean === tClean) return 100;
 
   let score = 0;
@@ -156,29 +325,60 @@ export const isRoleMatch = (contactRole?: string, targetRoleOrName?: string): bo
   return calculateRoleMatchScore(contactRole, targetRoleOrName) >= 15;
 };
 
+export const GENERIC_EMAIL_DOMAINS = new Set([
+  'gmail', 'yahoo', 'outlook', 'hotmail', 'icloud', 'proton', 'protonmail',
+  'mail', 'aol', 'zoho', 'yandex', 'gmx', 'fastmail', 'live', 'me', 'msn',
+  'comcast', 'sbcglobal', 'verizon', 'att', 'googlemail', 'rediffmail'
+]);
+
 /**
- * Infers company name from email domain if company name is missing or generic.
+ * Checks if a company name is empty, a placeholder, or a generic public email domain
+ * (e.g. "Gmail", "Yahoo", "your company", "None") instead of a legitimate enterprise name.
+ */
+export const isGenericCompany = (company?: string, email?: string): boolean => {
+  if (!company || !company.trim()) return true;
+  const raw = company.trim();
+  const lower = raw
+    .toLowerCase()
+    .replace(/^(https?:\/\/)?(www\.)?/, '')
+    .replace(/\.(com|org|net|io|co|in|ai|app|dev|tech)$/i, '')
+    .trim();
+
+  const placeholderList = [
+    'your company', 'company', 'not provided', 'unknown', 'n/a', 'none',
+    'null', 'undefined', 'hiring team', 'recruiter', 'hr', 'talent acquisition'
+  ];
+  if (placeholderList.includes(lower)) return true;
+  if (GENERIC_EMAIL_DOMAINS.has(lower)) return true;
+
+  if (email && email.includes('@')) {
+    const domainPart = email.split('@')[1]?.toLowerCase().trim() || '';
+    const baseDomain = domainPart.split('.')[0] || '';
+    if (GENERIC_EMAIL_DOMAINS.has(baseDomain)) {
+      if (lower === baseDomain || lower === 'gmail' || lower === 'google' || lower === 'yahoo' || lower === 'outlook' || lower === 'microsoft') {
+        return true;
+      }
+    }
+  }
+
+  return false;
+};
+
+/**
+ * Infers company name from corporate email domain if company name is missing or generic.
+ * Free public email providers (e.g. Gmail, Yahoo, Outlook) are NEVER treated as companies.
  */
 export const inferCompanyFromEmail = (email?: string, currentCompany?: string): string => {
-  if (currentCompany && currentCompany.trim()) {
-    const trimmed = currentCompany.trim();
-    const lower = trimmed.toLowerCase();
-    if (!['your company', 'company', 'not provided', 'unknown', 'n/a', 'none'].includes(lower)) {
-      return trimmed;
-    }
+  if (currentCompany && currentCompany.trim() && !isGenericCompany(currentCompany, email)) {
+    return currentCompany.trim();
   }
 
   if (email && email.includes('@')) {
     const domainPart = email.split('@')[1] || '';
     const domain = domainPart.toLowerCase().trim();
     const baseDomain = domain.split('.')[0] || '';
-    const genericDomains = new Set([
-      'gmail', 'yahoo', 'outlook', 'hotmail', 'icloud', 'proton', 'protonmail',
-      'mail', 'aol', 'zoho', 'yandex', 'gmx', 'fastmail', 'live', 'me', 'msn',
-      'comcast', 'sbcglobal', 'verizon', 'att'
-    ]);
 
-    if (baseDomain && !genericDomains.has(baseDomain)) {
+    if (baseDomain && !GENERIC_EMAIL_DOMAINS.has(baseDomain)) {
       return baseDomain.charAt(0).toUpperCase() + baseDomain.slice(1);
     }
   }

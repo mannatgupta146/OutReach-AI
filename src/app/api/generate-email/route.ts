@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,10 +36,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Auto-heal contact company if falsely stored as generic public provider (e.g. Gmail)
+    if (contact.company && isGenericCompany(contact.company, contact.email)) {
+      contact.company = '';
+      await contact.save();
+    }
+
     // Infer company name from domain if contact company is missing or placeholder
     const inferredCompany = inferCompanyFromEmail(contact.email, contact.company);
     if (inferredCompany && inferredCompany !== 'your company') {
-      if (!contact.company || ['your company', 'company', 'not provided', 'unknown', 'n/a', 'none'].includes(contact.company.trim().toLowerCase())) {
+      if (!contact.company || isGenericCompany(contact.company, contact.email)) {
         contact.company = inferredCompany;
         await contact.save();
       }
@@ -61,16 +67,16 @@ export async function POST(req: NextRequest) {
       let bestScore = 0;
 
       for (const tpl of profile.resumeTemplates) {
-        if (!tpl.template && !tpl.bioHook) continue;
-
-        // Check if 100% exact match
+        // Check if 100% exact match against saved role category or template name
         if (isExactRoleMatch(contact.role, tpl.roleCategory) || isExactRoleMatch(contact.role, tpl.name)) {
           matchedTpl = tpl;
-          templateToUse = tpl.template || tpl.bioHook || null;
-          subjectToUse = tpl.subject || null;
+          templateToUse = tpl.template || tpl.bioHook || profile?.defaultTemplate || null;
+          subjectToUse = tpl.subject || profile?.defaultSubject || null;
           is100PercentMatch = true;
           break;
         }
+
+        if (!tpl.template && !tpl.bioHook) continue;
 
         // Otherwise compute score for partial context matching
         const cat = tpl.roleCategory || tpl.name || '';
@@ -170,14 +176,15 @@ ${matchedTpl ? `\nTARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE (${matchedTpl.rol
 RECRUITER / JOB CONTEXT:
 Target Email(s): ${contact.email}
 Lead Name: ${contact.name || 'Not provided'}
-Company: ${contact.company && contact.company !== 'your company' ? contact.company : tplCompany !== 'your company' ? tplCompany : 'Not provided'}
+Company: ${contact.company && !isGenericCompany(contact.company, contact.email) ? contact.company : tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'Not provided'}
 Target Job Role: ${contact.role || tplRole || 'Not provided'}
 Context Block:
 ${contact.rawContext || 'No specific context provided.'}
 
 YOUR TASKS:
 1. Review the Lead Name, Company, and Target Job Role:
-   - If Company is 'Not provided', dynamically infer it from corporate email domains (e.g. for "info@createdinam.com", the company is "Createdinam"). Only use "your company" if the email domain is a generic public provider like @gmail.com or @yahoo.com.
+   - If Company is 'Not provided', dynamically infer it ONLY from corporate/business email domains (e.g. for "info@createdinam.com", the company is "Createdinam").
+   - CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses a free public email like @gmail.com (e.g. marktomake24@gmail.com), refer to "your team" or "your company" (e.g. "I noticed your team is looking for a [Role]"). NEVER write "at Gmail", "at Google", or "at Yahoo".
    - If multiple distinct emails are present in Target Email(s), address them generically as "Hiring Team" or "Hiring Manager".
    - If names are missing for a single recipient, also use "Hiring Team".
 2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role at the Company with these strict rules:
@@ -255,18 +262,20 @@ Return ONLY valid JSON in this exact format:
       return deduplicateEmailBody(filtered.join('\n').trim());
     };
 
+    const effectiveCompany = tplCompany && tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'your company';
+
     const replacePlaceholders = (textStr: string) => {
       if (!textStr) return '';
       let res = textStr
         .replace(/\*\*\[Recruiter Name\]\*\*/gi, tplName)
-        .replace(/\*\*\[Company\]\*\*/gi, tplCompany)
-        .replace(/\*\*\[Company Name\]\*\*/gi, tplCompany)
+        .replace(/\*\*\[Company\]\*\*/gi, effectiveCompany)
+        .replace(/\*\*\[Company Name\]\*\*/gi, effectiveCompany)
         .replace(/\*\*\[Target Role\]\*\*/gi, tplRole)
         .replace(/\*\*\[Job Title\]\*\*/gi, tplRole)
         .replace(/\*\*\[Your Name\]\*\*/gi, candidateName)
         .replace(/\[Recruiter Name\]/gi, tplName)
-        .replace(/\[Company\]/gi, tplCompany)
-        .replace(/\[Company Name\]/gi, tplCompany)
+        .replace(/\[Company\]/gi, effectiveCompany)
+        .replace(/\[Company Name\]/gi, effectiveCompany)
         .replace(/\[Target Role\]/gi, tplRole)
         .replace(/\[Job Title\]/gi, tplRole)
         .replace(/\[Your Name\]/gi, candidateName)
@@ -292,7 +301,7 @@ Return ONLY valid JSON in this exact format:
 
       let finalSub = subjectToUse
         ? replacePlaceholders(subjectToUse)
-        : `Application for ${tplRole} position${tplCompany && tplCompany !== 'your company' ? ` at ${tplCompany}` : ''} - ${candidateName}`;
+        : `Application for ${tplRole} position${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}`;
 
       const subjectMatch = bodyText.match(/^Subject:\s*(.*)/im);
       if (subjectMatch) {
@@ -302,7 +311,7 @@ Return ONLY valid JSON in this exact format:
 
       aiResult = {
         name: tplName,
-        company: tplCompany,
+        company: effectiveCompany !== 'your company' ? effectiveCompany : '',
         role: tplRole,
         subject: cleanText(finalSub),
         body: cleanText(bodyText)
@@ -324,33 +333,53 @@ Return ONLY valid JSON in this exact format:
     }
 
     if (!aiResult) {
-      console.warn(`[Generate-Email] 📋 Applying fallback role template for ${contact.email} (Role: "${tplRole}", Company: "${tplCompany}").`);
+      console.warn(`[Generate-Email] 📋 Applying fallback role template for ${contact.email} (Role: "${tplRole}", Company: "${effectiveCompany}").`);
       // Template Fallback Strategy using matched Targeted Role Template
       const fallbackSubject = matchedTpl?.subject
         ? replacePlaceholders(matchedTpl.subject)
-        : `Application for ${tplRole} Role at ${tplCompany}`;
+        : `Application for ${tplRole} position${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}`;
 
       const fallbackBody = matchedTpl?.template
         ? replacePlaceholders(matchedTpl.template)
         : matchedTpl?.bioHook
           ? replacePlaceholders(`Hi [Recruiter Name],\n\n${matchedTpl.bioHook}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`)
-          : `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position at ${tplCompany}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+          : `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
 
       aiResult = {
         name: contact.name || tplName,
-        company: contact.company || tplCompany,
+        company: effectiveCompany !== 'your company' ? effectiveCompany : '',
         role: contact.role || tplRole,
         subject: cleanText(fallbackSubject),
         body: cleanText(fallbackBody)
       };
     }
 
+    // Clean any accidental generic public email domain as company name
+    const emailDomain = (contact.email?.split('@')[1] || '').toLowerCase().trim();
+    const baseEmailDomain = emailDomain.split('.')[0] || '';
+    if (GENERIC_EMAIL_DOMAINS.has(baseEmailDomain)) {
+      const genericRegex = new RegExp(`\\b(at|to|with|for)\\s+(${baseEmailDomain}|${baseEmailDomain}\\.com)\\b`, 'gi');
+      if (aiResult.subject) {
+        aiResult.subject = aiResult.subject
+          .replace(genericRegex, '')
+          .replace(/\s*-\s*(Gmail|Yahoo|Outlook|Hotmail)(\.com)?\b/gi, '')
+          .replace(/\s*\|\s*(Gmail|Yahoo|Outlook|Hotmail)(\.com)?\b/gi, '')
+          .trim();
+      }
+      if (aiResult.body) {
+        aiResult.body = aiResult.body.replace(genericRegex, '$1 your team');
+        aiResult.body = aiResult.body.replace(new RegExp(`\\b${baseEmailDomain}'s\\b`, 'gi'), "your team's");
+      }
+    }
+
     // Save generated details to contact with dash sanitization & leak cleaning
     if (aiResult.name) contact.name = aiResult.name;
-    if (aiResult.company && aiResult.company !== 'your company') {
+    if (aiResult.company && aiResult.company !== 'your company' && !isGenericCompany(aiResult.company, contact.email)) {
       contact.company = aiResult.company;
-    } else if (tplCompany && tplCompany !== 'your company') {
-      contact.company = tplCompany;
+    } else if (effectiveCompany && effectiveCompany !== 'your company' && !isGenericCompany(effectiveCompany, contact.email)) {
+      contact.company = effectiveCompany;
+    } else {
+      contact.company = '';
     }
     if (aiResult.role) contact.role = aiResult.role;
     if (aiResult.subject) contact.subject = cleanText(aiResult.subject);

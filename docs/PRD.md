@@ -32,28 +32,31 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Client Cache (Zustand)**: Prevents redundant database queries on navigation. Profile updates and new leads automatically sync or invalidate cache cleanly across authenticated routes (`/dashboard`, `/contacts`, `/settings`). Note: The root route (`/`) serves as a public-facing 3D landing page for marketing.
 
 ### D. AI Cold Email Personalization
-- **LLM Config**: Configured exclusively for Mistral AI (`mistral-medium-latest` / `mistral-large-latest`) for email generation.
-- **Prompt Engineering**: Custom-tailored prompts that analyze surrounding PDF text block, extract recruiter name, company, target job role, and write a human-sounding cold outreach message referencing the candidate's bio. It avoids em-dashes and Oxford commas, and appends a clean signature footer containing profile links.
+- **Failover LLM Architecture**: Multi-model fallback engine orchestrating Groq, OpenRouter, Gemini and Mistral with an extended timeout and 8192 token limit.
+- **Universal Tech Role Canonicalization**: Automatically canonicalizes job disciplines (e.g. `Full Stack Developer` <-> `Fullstack Engineer`, `Frontend Developer` <-> `Frontend`, `Backend Developer` <-> `Backend`, `SDE` <-> `Software Engineer`) and dynamically stems custom technical titles (`Golang`, `Rust`, `Blockchain`). Exact template matches render instantly with zero AI token consumption.
+- **Prompt Engineering**: Custom-tailored prompts that analyze surrounding PDF text blocks, extract recruiter name, company and target job role, writing a human-sounding cold outreach message referencing the candidate bio. It avoids em-dashes and Oxford commas, appending a clean signature footer containing profile links.
 - **Bulk Action**: Support for bulk-draft generation to generate all emails in one click.
 
 ### E. Interactive Editing & Sender Workspace
 - **Split-Screen Console**: Scrollable contact sidebar list displaying status dots next to a full-featured text editor.
 - **Table Density & Tooltips**: Denser layouts with custom `group-hover` CSS tooltips to view truncated columns without native tooltip delay.
 - **Manual Adjustments**: Ability to edit the Subject line and Body content of the generated email and save it.
-- **Advanced Filters**: A robust modal containing multi-select target roles (extracted automatically from the DB), extraction date ranges, and send-attempt counters to efficiently segment and organize leads over 500+ records.
+- **Advanced Filters**: A robust modal containing multi-select target roles (extracted automatically from the DB), extraction date ranges and send-attempt counters to efficiently segment and organize leads over 500+ records.
 - **Sequential Outbound Sender**: Sends emails to recruiters with the resume attached.
 - **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (e.g. 5 seconds) between dispatches to respect Google API rate limits.
 - **Fault-Tolerant Retry Engine**: Injects exponential backoff (1s, 2s, 4s) into the sending client loop to recover from temporary HTTP 500/504 errors, alongside a smart UI action button to selectively re-queue permanently failed sends without deleting their generated drafts.
 
 ### F. Analytics & Reporting
-- **Campaign KPIs**: Unified view of Total Leads, Emails Sent, Delivery Failures, and sending velocity metrics over different timeframes (Today, Weekly, Monthly).
-- **Engagement Metrics**: Visual progress bars tracking Open Rate, Reply Rate, Bounce Rate, and Delivery Rate.
+- **Campaign KPIs**: Unified view of Total Leads, Emails Sent, Delivery Failures and sending velocity metrics over different timeframes (Today, Weekly, Monthly).
+- **Accurate Sent-Date Anchoring**: Dates are tracked via `getContactSentDate` (prioritizing `contact.sentAt`) to prevent metadata updates from shifting older records into today's timeline.
+- **Automatic Period Focus**: Day, Week and Month views automatically focus on the active period, displaying dispatched emails in the list view without requiring manual row clicks.
+- **Engagement Metrics**: Visual progress bars tracking Open Rate, Reply Rate, Bounce Rate and Delivery Rate.
 - **Recipient Role Distribution**: Aggregates extracted job titles into unified buckets, capping at the top 10 to avoid noise, presented via dynamic pie chart and detailed table.
-- **Interactive Reports**: Both sending velocity and role distribution charts serve as interactive filters, allowing users to instantly view the corresponding contacts. Includes a highly polished 2-page PDF export for offline review.
+- **Interactive Reports & PDF Export**: Both sending velocity and role distribution charts serve as interactive filters, allowing users to instantly view the corresponding contacts. Includes a redesigned modal matching the workspace aesthetic and a 2-page PDF export for offline review.
 
 ### G. Integrations Diagnostics & Profile Links
 - **Google Connection Diagnostics**: Form showing loaded `.env` environment variables and a button to test connection in real-time, outputting connection results or debug error logs.
-- **Dynamic Links Manager**: Manage optional profile links (such as GitHub, LinkedIn, Portfolio, or custom names) with quick toggle presets or manual custom link fields in Settings. Links automatically parse and append dynamically as a footer to generated emails, and render as clickable HTML links when delivered.
+- **Dynamic Links Manager**: Manage optional profile links (such as GitHub, LinkedIn, Portfolio or custom names) with quick toggle presets or manual custom link fields in Settings. Links automatically parse and append dynamically as a footer to generated emails, and render as clickable HTML links when delivered.
 
 ---
 
