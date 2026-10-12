@@ -172,6 +172,8 @@ export async function POST(req: NextRequest) {
     const candidateBio = profile?.bio || 'Not available';
     let aiFailed = false;
 
+    console.log(`[Parse-Text] 🤖 Invoking AI text extraction for ${extractionDataArray.length} candidate leads. Primary AI: ${(primaryAI || 'gemini').toUpperCase()}...`);
+
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the primary Target Job Role the candidate is applying for from their text context.
 IMPORTANT: Extract the EXACT primary job title posted (e.g. "Software Engineer", "Backend Developer"). The Target Job Role MUST be an engineering candidate role (e.g. "Full Stack & AI Engineer", "Backend Developer"). NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank ("").
@@ -190,6 +192,7 @@ DATA:
 ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawContext })), null, 2)}`;
       const parsed = await generateStructuredData(prompt, true, undefined, primaryAI || 'gemini');
       if (parsed.results && Array.isArray(parsed.results)) {
+        console.log(`[Parse-Text] ✅ AI extraction completed! Successfully matched ${parsed.results.length} recruiter/role records.`);
         for (const aiResult of parsed.results) {
           const target = extractionDataArray.find(d => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
           if (target) {
@@ -199,8 +202,8 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           }
         }
       }
-    } catch (e) {
-      console.error('AI bulk extraction failed during parse-text upload.', e);
+    } catch (e: any) {
+      console.error(`[Parse-Text] ⚠️ AI bulk extraction failed (${e.message}). Falling back to heuristic rule extraction.`);
       aiFailed = true;
     }
 
@@ -217,10 +220,12 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           status: 'extracted'
         });
         contactsCreatedOrUpdated.push(contact);
+        console.log(`[Parse-Text] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${data.role || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
       } catch (err: any) {
         if (err.code === 11000) {
-          console.warn(`Skipping duplicate email during creation: ${data.email}`);
+          console.warn(`[Parse-Text] ⏩ Skipping duplicate email during creation: ${data.email}`);
         } else {
+          console.error(`[Parse-Text] ❌ Error saving contact (${data.email}):`, err.message);
           throw err;
         }
       }

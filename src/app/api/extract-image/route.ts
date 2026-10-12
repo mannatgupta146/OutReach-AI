@@ -27,19 +27,23 @@ export async function POST(req: NextRequest) {
     const profile = await Profile.findOne({});
     const candidateBio = profile?.bio || 'Not available';
 
+    console.log(`[Extract-Image] 📷 Image uploaded for OCR extraction (${(base64Image.length * 0.75 / 1024).toFixed(1)} KB, MIME: ${mimeType}). Primary AI: ${primaryAI.toUpperCase()}`);
+
     // Call AI vision model
     let parsed: any = {};
     try {
       const prompt = `Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, target job role the candidate is applying for, and any surrounding job description details). IMPORTANT: If the image mentions MULTIPLE emails for the SAME job posting (e.g. "send to hr@company.com and cc person@company.com"), COMBINE them into a single comma-separated string in the email field instead of returning them as separate leads. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering candidate role (e.g. "Full Stack & AI Engineer", "Backend Developer"). NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the image only mentions the recruiter's title and no specific target role, leave the target role blank (""). Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string (comma-separated if multiple for same job)", "company": "string (optional)", "name": "string (optional)", "role": "string (Target Job Role, or empty string)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.\n\nCANDIDATE BIO FOR ROLE MATCHING:\n${candidateBio}`;
       parsed = await extractFromImage(base64Image, mimeType, prompt, true, primaryAI);
+      console.log(`[Extract-Image] ✅ Vision extraction completed! Detected ${parsed?.leads?.length || 0} lead record(s) in image.`);
     } catch (e: any) {
-      console.error('Vision extraction failed', e);
+      console.error(`[Extract-Image] ❌ Vision extraction failed: ${e.message}`);
       return NextResponse.json({ error: e.message || 'Vision extraction failed' }, { status: 500 });
     }
 
     const leads = parsed?.leads || [];
 
     if (leads.length === 0) {
+      console.warn('[Extract-Image] ⚠️ No recruiter email addresses were found in image OCR output.');
       return NextResponse.json({
         message: 'No recruiter email addresses were detected in the image.',
         count: 0,
@@ -93,12 +97,13 @@ export async function POST(req: NextRequest) {
           status: 'extracted'
         });
       }
-
+      console.log(`[Extract-Image] 💾 Lead ${contact.isNew ? 'created' : 'updated'}: ${email} | Name: "${name || 'Hiring Team'}" | Company: "${company}" | Role: "${role || 'Unspecified'}"`);
       contactsCreatedOrUpdated.push(contact);
     }
 
     // Update status tracking markdown
     await updateOutboundStatusMarkdown();
+    console.log(`[Extract-Image] 🏁 Vision import complete: ${newCount} new leads, ${duplicateCount} updated/duplicate.`);
 
     let message = `Saved ${newCount} new contact${newCount === 1 ? '' : 's'}.`;
     if (duplicateCount > 0) {

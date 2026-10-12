@@ -124,8 +124,10 @@ Return ONLY valid JSON in this exact format:
 DATA:
 ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawContext })), null, 2)}`;
 
+      console.log(`[PDF-Extractor] 🤖 Querying AI extraction for ${extractionDataArray.length} items from PDF text. Primary AI: ${primaryAI.toUpperCase()}...`);
       const parsed = await generateStructuredData(prompt, true, undefined, primaryAI);
       if (parsed.results && Array.isArray(parsed.results)) {
+        console.log(`[PDF-Extractor] ✅ AI extraction completed! Matched ${parsed.results.length} lead records.`);
         for (const aiResult of parsed.results) {
           const target = extractionDataArray.find(d => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
           if (target) {
@@ -135,8 +137,8 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           }
         }
       }
-    } catch (e) {
-      console.error('AI bulk extraction failed during PDF upload, falling back to basic extraction.', e);
+    } catch (e: any) {
+      console.error(`[PDF-Extractor] ⚠️ AI bulk extraction failed during PDF upload (${e.message}). Falling back to heuristic email domain parsing.`);
       aiFailed = true;
     }
 
@@ -153,10 +155,12 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           status: 'extracted'
         });
         contactsCreatedOrUpdated.push(contact);
+        console.log(`[PDF-Extractor] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${data.role || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
       } catch (err: any) {
         if (err.code === 11000) {
-          console.warn(`Skipping duplicate email during creation: ${data.email}`);
+          console.warn(`[PDF-Extractor] ⏩ Skipping duplicate email during creation: ${data.email}`);
         } else {
+          console.error(`[PDF-Extractor] ❌ Error saving contact (${data.email}):`, err.message);
           throw err;
         }
       }

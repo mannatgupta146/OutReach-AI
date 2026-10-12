@@ -219,7 +219,7 @@ MISTRAL_MODEL=mistral-large-latest
 
 # Optional Fallback (Groq)
 GROQ_API_KEY=your_groq_api_key_here
-GROQ_MODEL=llama-3.1-8b-instant
+GROQ_MODEL=openai/gpt-oss-20b
 
 # Optional Fallback (OpenRouter)
 OPENROUTER_API_KEY=your_openrouter_api_key_here
@@ -249,7 +249,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div className="text-emerald-400">MISTRAL_MODEL=<span className="text-stone-300">mistral-large-latest</span></div>
                       <div className="mt-2 text-stone-500"># Optional Fallback (Groq)</div>
                       <div className="text-emerald-400">GROQ_API_KEY=<span className="text-stone-300">your_groq_api_key_here</span></div>
-                      <div className="text-emerald-400">GROQ_MODEL=<span className="text-stone-300">llama-3.1-8b-instant</span></div>
+                      <div className="text-emerald-400">GROQ_MODEL=<span className="text-stone-300">openai/gpt-oss-20b</span></div>
                       <div className="mt-2 text-stone-500"># Optional Fallback (OpenRouter)</div>
                       <div className="text-emerald-400">OPENROUTER_API_KEY=<span className="text-stone-300">your_openrouter_api_key_here</span></div>
                       <div className="text-emerald-400">OPENROUTER_MODEL=<span className="text-stone-300">openai/gpt-4o</span></div>

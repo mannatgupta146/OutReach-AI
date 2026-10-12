@@ -2,7 +2,6 @@
 
 import React, { createContext, useContext, useState, useRef, useEffect } from 'react';
 import { useAppStore } from '@/store/appStore';
-import { Loader2 } from 'lucide-react';
 
 export interface Contact {
   _id: string;
@@ -255,48 +254,6 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
   return (
     <BulkActionContext.Provider value={{ bulkStatus, bulkGenerateEmails, bulkSendEmails, bulkProcessBatch, stopBulkAction }}>
       {children}
-      {/* App-Wide Global Floating Progress Banner */}
-      {bulkStatus.inProgress && (
-        <div className="fixed bottom-6 right-6 z-50 bg-stone-900/95 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl border border-stone-800 flex items-center gap-4 animate-in fade-in slide-in-from-bottom-4 transition-all">
-          <div className="w-10 h-10 rounded-xl bg-primary/20 border border-primary/40 flex items-center justify-center text-primary shrink-0">
-            <Loader2 className="w-5 h-5 animate-spin text-primary" />
-          </div>
-          <div className="min-w-52 max-w-72">
-            <div className="flex items-center justify-between gap-2 mb-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-stone-300">
-                {bulkStatus.type === 'send'
-                  ? 'Sending Batch'
-                  : bulkStatus.type === 'generate'
-                  ? 'Generating AI Drafts'
-                  : bulkStatus.type === 'extract'
-                  ? 'Extracting Leads'
-                  : 'Processing Batch'}
-              </span>
-              {bulkStatus.total > 0 && (
-                <span className="text-xs font-mono font-bold text-primary">
-                  {bulkStatus.currentIdx}/{bulkStatus.total}
-                </span>
-              )}
-            </div>
-            <p className="text-xs text-stone-300 truncate font-mono mb-2">{bulkStatus.message}</p>
-            {bulkStatus.total > 0 && (
-              <div className="w-full bg-stone-800 h-1.5 rounded-full overflow-hidden">
-                <div
-                  className="bg-primary h-full transition-all duration-300 rounded-full"
-                  style={{ width: `${Math.min(100, Math.max(0, (bulkStatus.currentIdx / bulkStatus.total) * 100))}%` }}
-                />
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={stopBulkAction}
-            className="px-3 py-1.5 bg-stone-800 hover:bg-stone-700 border border-stone-700 text-stone-300 hover:text-white rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer"
-          >
-            Stop
-          </button>
-        </div>
-      )}
     </BulkActionContext.Provider>
   );
 };

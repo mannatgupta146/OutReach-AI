@@ -185,7 +185,7 @@ YOUR TASKS:
 WRITING RULES (follow exactly):
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
-- DO NOT use em dashes (—) anywhere in the email. Use a period or rewrite the sentence instead.
+- STRICT DASH RULE: DO NOT use em dashes (—) or en dashes (–) anywhere in the email or subject line. ONLY use a standard keyboard hyphen (-) or commas. Example subject: "Application - Mannat Gupta", NEVER "Application – Mannat Gupta".
 - DO NOT use commas before "and" or "but" in any sentence (no Oxford commas). If the candidate's bio uses them, strip them out.
 - CALL TO ACTION: End the second body paragraph with the clean, direct call-to-action question: "Could we set up a 15-minute call next week?"
 - Write in first-person, natural, human voice. Not robotic or formal.
@@ -193,7 +193,7 @@ WRITING RULES (follow exactly):
 - Mention the company name naturally.
 - Briefly connect the candidate's background to the company's potential needs.
 - State that the resume is attached.
-- Keep it extremely brief and skimmable. STRICT STRUCTURE: The email MUST follow this exact format: 1) A greeting (e.g., "Hi [Name],"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use proper double line breaks (\\n\\n) between all these sections. Do NOT write a long essay.
+- Keep it extremely brief and skimmable. STRICT STRUCTURE: The email MUST follow this exact format: 1) A greeting (e.g., "Hi [Name],"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use proper double line breaks between all these sections. Do NOT write a long essay.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
 - STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body with no modifications. Ensure it is plain text (no HTML tags like <div>, <br>, etc.):
 
@@ -205,8 +205,8 @@ Return ONLY valid JSON in this exact format:
   "name": "Recruiter Name (or Hiring Team)",
   "company": "Company Name",
   "role": "Target Job Role (e.g. SDE, Frontend Engineer)",
-  "subject": "Subject line for the cold email",
-  "body": "Full email body text only. (CRITICAL INSTRUCTION: You MUST use \\n\\n to separate paragraphs so the email is readable. Escape newlines properly for valid JSON.)"
+  "subject": "Subject line for the cold email (standard hyphen '-' only, NO en-dash '–' or em-dash '—')",
+  "body": "Full email body text only with clean paragraph breaks."
 }`;
 
     const emailSchema = {
@@ -219,6 +219,40 @@ Return ONLY valid JSON in this exact format:
         body: { type: "STRING", description: "Full email body text only" }
       },
       required: ["name", "company", "role", "subject", "body"]
+    };
+
+    // Helper to sanitize em/en-dashes, unescape literal \n, and strip any leaked prompt instruction lines
+    const cleanText = (text?: string): string => {
+      if (!text) return '';
+      // 1. Unescape any literal escaped newlines or carriage returns returned by LLMs
+      let cleaned = text
+        .replace(/\\r\\n/g, '\n')
+        .replace(/\\n/g, '\n')
+        .replace(/\\r/g, '')
+        .replace(/\\t/g, ' ');
+      // 2. Standardize all Unicode hyphens/dashes (en-dash, em-dash, non-breaking hyphen, minus) to standard ASCII '-'
+      cleaned = cleaned.replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+      const lines = cleaned.split('\n');
+      const filtered = lines.filter(line => {
+        const trimmed = line.trim().toLowerCase();
+        if (!trimmed) return true;
+        if (
+          trimmed.startsWith('/-') ||
+          trimmed.startsWith('*-') ||
+          trimmed.includes('em/en dashes') ||
+          trimmed.includes('standard hyphen used') ||
+          trimmed.includes('paragraph 1') ||
+          trimmed.includes('paragraph 2') ||
+          trimmed.includes('value prop') ||
+          trimmed.includes('must tailor to') ||
+          trimmed.includes('strict dash rule') ||
+          trimmed.includes('rules:')
+        ) {
+          return false;
+        }
+        return true;
+      });
+      return deduplicateEmailBody(filtered.join('\n').trim());
     };
 
     const replacePlaceholders = (textStr: string) => {
@@ -247,6 +281,7 @@ Return ONLY valid JSON in this exact format:
     // USER SPECIFICATION: If role matched default or added resume roles 100% exactly -> keep that template!
     // Otherwise -> use AI to generate the email dynamically!
     if (is100PercentMatch && templateToUse) {
+      console.log(`[Generate-Email] ⚡ 100% EXACT ROLE MATCH for lead ${contact.email} (Role: "${contact.role}"). Using pre-approved template "${matchedTpl?.name || matchedTpl?.roleCategory}" directly (0 AI tokens consumed).`);
       let bodyText = replacePlaceholders(templateToUse);
 
       if (!templateToUse.includes('[Links]') && !bodyText.includes(candidateName)) {
@@ -269,20 +304,27 @@ Return ONLY valid JSON in this exact format:
         name: tplName,
         company: tplCompany,
         role: tplRole,
-        subject: finalSub,
-        body: bodyText
+        subject: cleanText(finalSub),
+        body: cleanText(bodyText)
       };
     } else {
       // Role did not match 100% exactly (e.g. hybrid/custom role like "mobile and full stack") -> USE AI!
+      console.log(`[Generate-Email] 🤖 Dynamic/Hybrid role detected ("${contact.role || 'Unspecified'}"). Invoking AI copywriter with Primary AI: ${(primaryAI || 'gemini').toUpperCase()}...`);
       try {
         aiResult = await generateStructuredData(prompt, true, emailSchema, primaryAI);
-      } catch (aiError) {
-        console.error('AI generation failed, falling back to template.', aiError);
+        if (aiResult) {
+          if (aiResult.subject) aiResult.subject = cleanText(aiResult.subject);
+          if (aiResult.body) aiResult.body = cleanText(aiResult.body);
+          console.log(`[Generate-Email] ✅ AI pitch generated successfully for ${contact.email} | Subject: "${aiResult.subject}"`);
+        }
+      } catch (aiError: any) {
+        console.error(`[Generate-Email] ⚠️ AI generation failed (${aiError.message}). Falling back to candidate role template.`);
         aiFailed = true;
       }
     }
 
     if (!aiResult) {
+      console.warn(`[Generate-Email] 📋 Applying fallback role template for ${contact.email} (Role: "${tplRole}", Company: "${tplCompany}").`);
       // Template Fallback Strategy using matched Targeted Role Template
       const fallbackSubject = matchedTpl?.subject
         ? replacePlaceholders(matchedTpl.subject)
@@ -298,37 +340,10 @@ Return ONLY valid JSON in this exact format:
         name: contact.name || tplName,
         company: contact.company || tplCompany,
         role: contact.role || tplRole,
-        subject: fallbackSubject,
-        body: deduplicateEmailBody(fallbackBody)
+        subject: cleanText(fallbackSubject),
+        body: cleanText(fallbackBody)
       };
     }
-
-    // Helper to sanitize em-dashes and strip any leaked prompt instruction lines
-    const cleanText = (text?: string): string => {
-      if (!text) return '';
-      let cleaned = text.replace(/[\u2014\u2013\u2011]/g, '-');
-      const lines = cleaned.split('\n');
-      const filtered = lines.filter(line => {
-        const trimmed = line.trim().toLowerCase();
-        if (!trimmed) return true;
-        if (
-          trimmed.startsWith('/-') ||
-          trimmed.startsWith('*-') ||
-          trimmed.includes('em/en dashes') ||
-          trimmed.includes('standard hyphen used') ||
-          trimmed.includes('paragraph 1') ||
-          trimmed.includes('paragraph 2') ||
-          trimmed.includes('value prop') ||
-          trimmed.includes('must tailor to') ||
-          trimmed.includes('strict dash rule') ||
-          trimmed.includes('rules:')
-        ) {
-          return false;
-        }
-        return true;
-      });
-      return deduplicateEmailBody(filtered.join('\n').trim());
-    };
 
     // Save generated details to contact with dash sanitization & leak cleaning
     if (aiResult.name) contact.name = aiResult.name;

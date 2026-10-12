@@ -31,7 +31,9 @@ import {
   Check,
   List,
   Layers,
-  Download
+  Download,
+  ArrowRight,
+  ChevronDown
 } from 'lucide-react';
 import { useBulkAction } from '@/context/BulkActionContext';
 import { useAppStore } from '@/store/appStore';
@@ -231,7 +233,33 @@ function ContactsWorkspaceContent() {
   const [sendingSingle, setSendingSingle] = useState(false);
   const [savingSingle, setSavingSingle] = useState(false);
   const [emailFields, setEmailFields] = useState({ subject: '', body: '' });
-  const [feedbackMsg, setFeedbackMsg] = useState({ text: '', type: '' });
+  interface ToastMessage {
+    text: string;
+    type: 'success' | 'warning' | 'error' | '';
+    title?: string;
+    statusBadge?: string;
+    duration?: number;
+  }
+  const [feedbackMsg, setFeedbackMsg] = useState<ToastMessage>({ text: '', type: '' });
+  const feedbackTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const showToast = (toast: ToastMessage) => {
+    if (feedbackTimeoutRef.current) {
+      clearTimeout(feedbackTimeoutRef.current);
+    }
+    const duration = toast.duration || 1600;
+    setFeedbackMsg({ ...toast, duration });
+    feedbackTimeoutRef.current = setTimeout(() => {
+      setFeedbackMsg({ text: '', type: '' });
+    }, duration);
+  };
+
+  const dismissToast = () => {
+    if (feedbackTimeoutRef.current) {
+      clearTimeout(feedbackTimeoutRef.current);
+    }
+    setFeedbackMsg({ text: '', type: '' });
+  };
 
 
   // Bulk operation limits
@@ -246,6 +274,24 @@ function ContactsWorkspaceContent() {
   const [formData, setFormData] = useState({ name: '', email: '', company: '', role: '' });
   const [modalLoading, setModalLoading] = useState(false);
   const [modalMessage, setModalMessage] = useState({ text: '', type: '' });
+
+  // Extra status dropdown state (for generating, sending, sent)
+  const [showExtraStatuses, setShowExtraStatuses] = useState(false);
+  const extraStatusRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (extraStatusRef.current && !extraStatusRef.current.contains(e.target as Node)) {
+        setShowExtraStatuses(false);
+      }
+    };
+    if (showExtraStatuses) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showExtraStatuses]);
 
   // Helper to sync both local + global store contacts state
   const syncContacts = (list: Contact[]) => {
@@ -292,12 +338,47 @@ function ContactsWorkspaceContent() {
     init();
   }, [searchParams]);
 
-  // Seed local contacts state from store
+  // Seed local contacts state from store & sync selectedContact with fresh data
   useEffect(() => {
     if (contactsLoaded && storeContacts.length >= 0) {
-      setContacts(storeContacts as Contact[]);
+      const list = storeContacts as Contact[];
+      setContacts(list);
+
+      // Keep selectedContact up to date if its status, subject, or body was updated in the store
+      if (selectedContactRef.current) {
+        const fresh = list.find(c => c._id === selectedContactRef.current?._id);
+        if (fresh) {
+          if (
+            fresh.status !== selectedContactRef.current.status ||
+            fresh.subject !== selectedContactRef.current.subject ||
+            fresh.body !== selectedContactRef.current.body ||
+            fresh.company !== selectedContactRef.current.company
+          ) {
+            setSelectedContact(fresh);
+            setEmailFields({
+              subject: sanitizeDisplayEmailText(fresh.subject),
+              body: sanitizeDisplayEmailText(fresh.body)
+            });
+          }
+        }
+      }
     }
   }, [contactsLoaded, storeContacts]);
+
+  // Auto-switch away from empty 'extracted' filter tab if all leads have been generated
+  useEffect(() => {
+    if (!contactsLoaded || contacts.length === 0) return;
+    const extractedCount = contacts.filter(c => c.status === 'extracted').length;
+    const generatedCount = contacts.filter(c => c.status === 'generated').length;
+    if (statusFilter === 'extracted' && extractedCount === 0 && generatedCount > 0) {
+      setStatusFilter('generated');
+      localStorage.setItem('jobreach_contacts_status', 'generated');
+      const firstGenerated = contacts.find(c => c.status === 'generated');
+      if (firstGenerated) {
+        handleSelectContact(firstGenerated);
+      }
+    }
+  }, [contactsLoaded, contacts, statusFilter]);
 
   // Seed resume name from profile store
   useEffect(() => {
@@ -306,19 +387,32 @@ function ContactsWorkspaceContent() {
     }
   }, [storeProfile]);
 
+  const sanitizeDisplayEmailText = (str?: string): string => {
+    if (!str) return '';
+    return str
+      .replace(/\\r\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .replace(/\\r/g, '')
+      .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+  };
+
   // Handle contact selection for editor
   const handleSelectContact = (contact: Contact) => {
     if (bulkStatus.inProgress) return;
     setSelectedContact(contact);
     localStorage.setItem('jobreach_contacts_selected', contact._id);
     setEmailFields({
-      subject: contact.subject || '',
-      body: contact.body || ''
+      subject: sanitizeDisplayEmailText(contact.subject),
+      body: sanitizeDisplayEmailText(contact.body)
     });
-    setFeedbackMsg({ text: '', type: '' });
+    dismissToast();
   };
 
 
+
+  const hasRestoredInitialContact = useRef(false);
+  const selectedContactRef = useRef<Contact | null>(null);
+  selectedContactRef.current = selectedContact;
 
   // Restore/select contact once contacts are loaded
   // Priority: 1) URL search parameter match, 2) saved localStorage contact, 3) first contact in filter
@@ -326,6 +420,7 @@ function ContactsWorkspaceContent() {
     if (contactsLoaded && storeContacts.length > 0) {
       const searchParam = searchParams?.get('search')?.trim().toLowerCase();
       const idParam = searchParams?.get('id');
+      const latestParam = searchParams?.get('latest');
 
       if (searchParam || idParam) {
         const match = (storeContacts as Contact[]).find(c =>
@@ -336,8 +431,9 @@ function ContactsWorkspaceContent() {
             (c.company && c.company.toLowerCase().includes(searchParam))
           ))
         );
-        if (match && selectedContact?._id !== match._id) {
+        if (match && selectedContactRef.current?._id !== match._id) {
           handleSelectContact(match);
+          hasRestoredInitialContact.current = true;
           setTimeout(() => {
             const row = document.getElementById(`contact-row-${match._id}`);
             if (row) {
@@ -347,6 +443,22 @@ function ContactsWorkspaceContent() {
           return;
         }
       }
+
+      // If a contact is already selected and still exists, anchor to it without jumping
+      // (Unless latest=true was requested to specifically review the newest lead)
+      if (selectedContactRef.current && latestParam !== 'true') {
+        const stillExists = (storeContacts as Contact[]).some(c => c._id === selectedContactRef.current?._id);
+        if (stillExists) {
+          hasRestoredInitialContact.current = true;
+          return;
+        }
+      }
+
+      // If already restored once on mount, don't re-run restore logic on list updates
+      if (hasRestoredInitialContact.current && latestParam !== 'true') {
+        return;
+      }
+      hasRestoredInitialContact.current = true;
 
       const activeTab = statusFilter;
       const savedId = localStorage.getItem('jobreach_contacts_selected');
@@ -360,27 +472,34 @@ function ContactsWorkspaceContent() {
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
       );
 
-      // Check if current selected contact belongs to activeTab
-      const currentSelectedInTab = selectedContact
-        ? (activeTab === 'all' || selectedContact.status === activeTab)
-        : false;
+      const latestCandidate = sortedCandidates[0];
 
-      if (!currentSelectedInTab) {
+      // If coming via "Review Leads" (?latest=true) or new lead added, always open the latest candidate
+      let toOpen: Contact | undefined;
+      if (latestParam === 'true') {
+        toOpen = latestCandidate;
+      } else {
         const savedInFilter = savedId ? sortedCandidates.find(c => c._id === savedId) : null;
-        const toOpen: Contact | undefined = savedInFilter || sortedCandidates[0];
-
-        if (toOpen) {
-          handleSelectContact(toOpen);
-          setTimeout(() => {
-            const row = document.getElementById(`contact-row-${toOpen._id}`);
-            if (row) {
-              row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-          }, 200);
+        // If a saved contact exists and is indeed the latest, use it.
+        // If a newer lead was added (savedInFilter is not the latest), always pick the latest lead!
+        if (savedInFilter && latestCandidate && savedInFilter._id === latestCandidate._id) {
+          toOpen = savedInFilter;
         } else {
-          // If 0 contacts match activeTab, close composer panel cleanly!
-          closeComposer();
+          toOpen = latestCandidate || (savedInFilter as Contact | undefined);
         }
+      }
+
+      if (toOpen) {
+        handleSelectContact(toOpen);
+        setTimeout(() => {
+          const row = document.getElementById(`contact-row-${toOpen._id}`);
+          if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 200);
+      } else {
+        // If 0 contacts match activeTab, close composer panel cleanly!
+        closeComposer();
       }
     }
   }, [contactsLoaded, storeContacts, statusFilter, searchParams]);
@@ -402,6 +521,9 @@ function ContactsWorkspaceContent() {
         syncContacts([data.contact, ...contacts]);
         setShowAddModal(false);
         setFormData({ name: '', email: '', company: '', role: '' });
+        if (data.contact) {
+          handleSelectContact(data.contact);
+        }
       } else {
         setModalMessage({ text: data.error || 'Failed to add contact', type: 'error' });
       }
@@ -522,51 +644,81 @@ function ContactsWorkspaceContent() {
   // Single AI Generation
   const generateEmailForSelected = async () => {
     if (!selectedContact) return;
+    const wasAlreadyGenerated = selectedContact.status === 'generated';
     setGeneratingSingle(true);
-    setFeedbackMsg({ text: '', type: '' });
+    dismissToast();
 
     try {
+      const startTime = Date.now();
       const res = await fetch('/api/generate-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ contactId: selectedContact._id, primaryAI })
       });
 
+      // Enforce minimum 800ms display so the user smoothly sees the generation activity without jarring flashes
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 800) {
+        await new Promise(r => setTimeout(r, 800 - elapsed));
+      }
+
       const data = await res.json();
       if (res.ok && data.contact) {
-        if (data.fallbackUsed) {
-          setFeedbackMsg({ text: 'AI servers unavailable. Generated a basic template instead, please edit manually.', type: 'error' });
-        } else {
-          setFeedbackMsg({ text: 'AI email draft generated successfully!', type: 'success' });
-        }
-
-        // 1. Update side panel instantly
+        // 1. Update side panel instantly with the newly generated contact & email fields
         setSelectedContact(data.contact);
+        localStorage.setItem('jobreach_contacts_selected', data.contact._id);
         setEmailFields({
-          subject: data.contact.subject || '',
-          body: data.contact.body || ''
+          subject: sanitizeDisplayEmailText(data.contact.subject),
+          body: sanitizeDisplayEmailText(data.contact.body)
         });
 
-        // 2. Update the left side table instantly
+        // 2. Update list in store & local
         const updatedList = contacts.map(c => c._id === data.contact._id ? data.contact : c);
         syncContacts(updatedList);
 
-        // Auto-advance to next extracted lead if filtering by extracted status
+        // 3. Keep contact visible: If user was filtering on 'extracted', switch tab to 'generated'
+        // so the contact does NOT abruptly disappear from their left table view!
         if (statusFilter === 'extracted') {
-          const remainingExtracted = updatedList.filter(c => c.status === 'extracted' && c._id !== data.contact._id);
-          if (remainingExtracted.length > 0) {
-            setTimeout(() => {
-              handleSelectContact(remainingExtracted[0]);
-              const row = document.getElementById(`contact-row-${remainingExtracted[0]._id}`);
-              if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }, 600);
-          }
+          setStatusFilter('generated');
         }
+
+        // 4. Set clear, reassuring message (differentiating generated vs regenerated)
+        if (data.fallbackUsed) {
+          showToast({
+            title: wasAlreadyGenerated ? 'Template Re-applied! 📋' : 'Template Applied! 📋',
+            statusBadge: 'Status: Generated',
+            text: 'AI servers were busy. We generated a clean role template for you! Review and edit below before sending.',
+            type: 'warning'
+          });
+        } else if (wasAlreadyGenerated) {
+          showToast({
+            title: 'Email Draft Regenerated! ⚡',
+            statusBadge: 'Status: Generated',
+            text: 'Email draft regenerated successfully! Review your updated draft below before sending.',
+            type: 'success'
+          });
+        } else {
+          showToast({
+            title: 'Email Draft Ready to Review! 🎉',
+            statusBadge: 'Status: Generated',
+            text: 'Email draft generated successfully! Contact moved to "Generated" tab. Review your draft below before sending.',
+            type: 'success'
+          });
+        }
+
+        // 5. Scroll to this contact row in the table smoothly
+        setTimeout(() => {
+          const row = document.getElementById(`contact-row-${data.contact._id}`);
+          if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 150);
+
+        // NOTE: We deliberately DO NOT auto-advance to another contact!
+        // The user wants to see and review THIS draft that the AI just wrote for them.
       } else {
-        setFeedbackMsg({ text: data.error || 'Failed to generate email', type: 'error' });
+        showToast({ title: 'Generation Failed', text: data.error || 'Failed to generate email', type: 'error' });
       }
     } catch (err: any) {
-      setFeedbackMsg({ text: err.message || 'Error during generation', type: 'error' });
+      showToast({ title: 'Generation Error', text: err.message || 'Error during generation', type: 'error' });
     } finally {
       setGeneratingSingle(false);
     }
@@ -576,7 +728,7 @@ function ContactsWorkspaceContent() {
   const saveSelectedDraft = async () => {
     if (!selectedContact) return;
     setSavingSingle(true);
-    setFeedbackMsg({ text: '', type: '' });
+    dismissToast();
 
     try {
       const res = await fetch('/api/contacts', {
@@ -591,64 +743,26 @@ function ContactsWorkspaceContent() {
       });
 
       if (res.ok) {
-        setFeedbackMsg({ text: 'Draft modifications saved successfully!', type: 'success' });
+        showToast({ title: 'Draft Saved', text: 'Draft modifications saved successfully!', type: 'success' });
         const updatedRes = await fetch('/api/contacts');
         if (updatedRes.ok) {
           const updatedData = await updatedRes.json();
           const list = updatedData.contacts || [];
           syncContacts(list);
           const freshContact = list.find((c: Contact) => c._id === selectedContact._id);
-          if (freshContact) setSelectedContact(freshContact);
+          if (freshContact) {
+            setSelectedContact(freshContact);
+            localStorage.setItem('jobreach_contacts_selected', freshContact._id);
+          }
         }
       } else {
         const data = await res.json();
-        setFeedbackMsg({ text: data.error || 'Failed to save edits', type: 'error' });
+        showToast({ title: 'Save Failed', text: data.error || 'Failed to save edits', type: 'error' });
       }
     } catch (err: any) {
-      setFeedbackMsg({ text: err.message || 'Error saving changes', type: 'error' });
+      showToast({ title: 'Save Error', text: err.message || 'Error saving changes', type: 'error' });
     } finally {
       setSavingSingle(false);
-    }
-  };
-
-  // Helper to auto-advance to next contact in queue after send/generate
-  const selectNextContactInQueue = (currentId: string, updatedList?: Contact[], currentQueueSnapshot?: Contact[]) => {
-    const listToUse = updatedList || contacts;
-    const queue = currentQueueSnapshot || listToUse.filter(c => {
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        const match = c.email.toLowerCase().includes(q) ||
-          (c.name && c.name.toLowerCase().includes(q)) ||
-          (c.company && c.company.toLowerCase().includes(q)) ||
-          (c.role && c.role.toLowerCase().includes(q));
-        if (!match) return false;
-      }
-      if (statusFilter !== 'all') {
-        return c.status === statusFilter;
-      }
-      return true;
-    });
-
-    const currentIndex = queue.findIndex(c => c._id === currentId);
-
-    // ONLY advance forward if there is an actual next contact following this one in the queue
-    if (currentIndex !== -1 && currentIndex + 1 < queue.length) {
-      const nextContactId = queue[currentIndex + 1]._id;
-      const nextContact = listToUse.find(c => c._id === nextContactId);
-      if (nextContact) {
-        handleSelectContact(nextContact);
-        setTimeout(() => {
-          const row = document.getElementById(`contact-row-${nextContact._id}`);
-          if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 100);
-        return;
-      }
-    }
-
-    // If it was the last one in the queue or no next contact: do NOT jump! Stay on the sent contact
-    const freshSelf = listToUse.find(c => c._id === currentId);
-    if (freshSelf) {
-      setSelectedContact(freshSelf);
     }
   };
 
@@ -658,26 +772,7 @@ function ContactsWorkspaceContent() {
 
     const executeSend = async () => {
       setSendingSingle(true);
-      setFeedbackMsg({ text: '', type: '' });
-
-      // Capture queue snapshot before sending so we know if there is an actual next contact
-      const currentQueue = contacts.filter(c => {
-        if (searchQuery) {
-          const q = searchQuery.toLowerCase();
-          const match = c.email.toLowerCase().includes(q) ||
-            (c.name && c.name.toLowerCase().includes(q)) ||
-            (c.company && c.company.toLowerCase().includes(q)) ||
-            (c.role && c.role.toLowerCase().includes(q));
-          if (!match) return false;
-        }
-        if (statusFilter !== 'all') {
-          return c.status === statusFilter;
-        }
-        return true;
-      });
-
-      const currentIndexBefore = currentQueue.findIndex(c => c._id === selectedContact._id);
-      const isLastInQueue = currentIndexBefore === -1 || currentIndexBefore + 1 >= currentQueue.length;
+      dismissToast();
 
       try {
         const res = await fetch('/api/send-email', {
@@ -689,24 +784,70 @@ function ContactsWorkspaceContent() {
         const data = await res.json();
         if (res.ok) {
           const currentSentId = selectedContact._id;
-          if (isLastInQueue) {
-            setFeedbackMsg({ text: 'Email dispatched successfully!', type: 'success' });
-          } else {
-            setFeedbackMsg({ text: 'Email dispatched successfully! Advancing to next contact...', type: 'success' });
-          }
+          showToast({ title: 'Email Sent 🚀', statusBadge: 'Status: Sent', text: 'Email dispatched successfully with your resume attached!', type: 'success' });
 
           const updatedRes = await fetch('/api/contacts');
           if (updatedRes.ok) {
             const updatedData = await updatedRes.json();
             const list = updatedData.contacts || [];
             syncContacts(list);
-            selectNextContactInQueue(currentSentId, list, currentQueue);
+
+            if (statusFilter === 'all') {
+              // In 'all' section: stay anchored on the sent contact as requested
+              const freshSelf = list.find((c: Contact) => c._id === currentSentId);
+              if (freshSelf) {
+                setSelectedContact(freshSelf);
+                localStorage.setItem('jobreach_contacts_selected', freshSelf._id);
+                setEmailFields({
+                  subject: sanitizeDisplayEmailText(freshSelf.subject),
+                  body: sanitizeDisplayEmailText(freshSelf.body)
+                });
+              }
+            } else {
+              // In filtered sections (e.g. 'generated'): advance smoothly to the next contact in this queue
+              const remainingInFilter = list.filter((c: Contact) => {
+                const matchesStatus = c.status === statusFilter;
+                const matchesSearch = !searchQuery ? true : (
+                  c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  (c.company || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  (c.role || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                  (c.name || '').toLowerCase().includes(searchQuery.toLowerCase())
+                );
+                return matchesStatus && matchesSearch && c._id !== currentSentId;
+              });
+
+              if (remainingInFilter.length > 0) {
+                // Advance to the contact at the same index in the list, or the last one if at the end
+                const prevIndex = filteredContacts.findIndex((c: Contact) => c._id === currentSentId);
+                const nextContact = (prevIndex >= 0 && prevIndex < remainingInFilter.length)
+                  ? remainingInFilter[prevIndex]
+                  : remainingInFilter[remainingInFilter.length - 1];
+
+                setSelectedContact(nextContact);
+                localStorage.setItem('jobreach_contacts_selected', nextContact._id);
+                setEmailFields({
+                  subject: sanitizeDisplayEmailText(nextContact.subject),
+                  body: sanitizeDisplayEmailText(nextContact.body)
+                });
+              } else {
+                // If no more contacts remain in this queue, stay on the sent contact
+                const freshSelf = list.find((c: Contact) => c._id === currentSentId);
+                if (freshSelf) {
+                  setSelectedContact(freshSelf);
+                  localStorage.setItem('jobreach_contacts_selected', freshSelf._id);
+                  setEmailFields({
+                    subject: sanitizeDisplayEmailText(freshSelf.subject),
+                    body: sanitizeDisplayEmailText(freshSelf.body)
+                  });
+                }
+              }
+            }
           }
         } else {
-          setFeedbackMsg({ text: data.error || 'Failed to send email', type: 'error' });
+          showToast({ title: 'Send Failed', text: data.error || 'Failed to send email', type: 'error' });
         }
       } catch (err: any) {
-        setFeedbackMsg({ text: err.message || 'Error sending email', type: 'error' });
+        showToast({ title: 'Send Error', text: err.message || 'Error sending email', type: 'error' });
       } finally {
         setSendingSingle(false);
       }
@@ -742,10 +883,24 @@ function ContactsWorkspaceContent() {
         await bulkGenerateEmails(extractedList, async (processedCount: number) => {
           useAppStore.getState().invalidateContacts();
           await useAppStore.getState().loadContacts();
-          if (processedCount < extractedList.length) {
-            showAlert('Generation Stopped', `Stopped. Generated AI drafts for ${processedCount} out of ${extractedList.length} leads.`, 'alert');
+          const freshContacts = (useAppStore.getState().contacts as Contact[]) || [];
+          syncContacts(freshContacts);
+
+          // Automatically switch tab to 'generated' so user immediately sees all generated drafts!
+          setStatusFilter('generated');
+          localStorage.setItem('jobreach_contacts_status', 'generated');
+
+          const generatedLeads = freshContacts.filter(c => c.status === 'generated');
+          if (generatedLeads.length > 0) {
+            handleSelectContact(generatedLeads[0]);
           } else {
-            showAlert('Generation Complete', `Bulk AI email generation completed successfully for all ${processedCount} leads!`, 'success');
+            closeComposer();
+          }
+
+          if (processedCount < extractedList.length) {
+            showAlert('Generation Stopped', `Stopped. Generated AI drafts for ${processedCount} out of ${extractedList.length} leads. Switched to Generated tab to review.`, 'alert');
+          } else {
+            showAlert('Generation Complete', `Bulk AI email generation completed successfully for all ${processedCount} leads! Switched to Generated tab so you can review and send.`, 'success');
           }
         });
       }
@@ -776,6 +931,20 @@ function ContactsWorkspaceContent() {
         await bulkSendEmails(draftsToSend, sendDelay, async (processedCount: number) => {
           useAppStore.getState().invalidateContacts();
           await useAppStore.getState().loadContacts();
+          const freshContacts = (useAppStore.getState().contacts as Contact[]) || [];
+          syncContacts(freshContacts);
+
+          // If all generated leads have been sent, switch to 'sent'
+          const remainingDrafts = freshContacts.filter(c => c.status === 'generated');
+          if (remainingDrafts.length === 0) {
+            setStatusFilter('sent');
+            localStorage.setItem('jobreach_contacts_status', 'sent');
+            const sentLeads = freshContacts.filter(c => c.status === 'sent');
+            if (sentLeads.length > 0) {
+              handleSelectContact(sentLeads[0]);
+            }
+          }
+
           if (processedCount < draftsToSend.length) {
             showAlert('Batch Stopped', `Stopped sending batch. ${processedCount} out of ${draftsToSend.length} emails dispatched.`, 'alert');
           } else {
@@ -1124,31 +1293,110 @@ function ContactsWorkspaceContent() {
           {/* Table Container */}
           <div className="flex-1 glass-panel rounded-2xl flex flex-col min-h-0 overflow-hidden">
             {/* Status Filter Tabs in Table Header */}
-            <div className="border-b border-card-border px-6 py-3 flex items-center gap-2 shrink-0 bg-transparent">
-              <Filter className="w-3.5 h-3.5 text-stone-400 mr-2 shrink-0" />
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {['all', 'extracted', 'failed', 'generated', 'generating', 'sending', 'sent'].map((status) => {
-                  const count = status === 'all'
-                    ? contacts.length
-                    : contacts.filter(c => c.status === status).length;
+            <div className="border-b border-card-border px-6 py-3 flex items-center justify-between gap-2 shrink-0 bg-transparent relative z-30">
+              <div className="flex items-center gap-2 min-w-0">
+                <Filter className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                  {['all', 'extracted', 'generated', 'sent', 'failed'].map((status) => {
+                    const count = status === 'all'
+                      ? contacts.length
+                      : contacts.filter(c => c.status === status).length;
 
-                  return (
-                    <button
-                      key={status}
-                      onClick={() => setStatusFilter(status)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center gap-1.5 border
-                        ${statusFilter === status
-                          ? 'bg-secondary text-primary border-card-border'
-                          : 'border-transparent text-stone-500 hover:text-stone-900 hover:bg-stone-100/50 hover:border-stone-200'
-                        }`}
-                    >
-                      <span>{status}</span>
-                      <span className={`px-1.5 py-0.5 rounded-md text-[10px] ${statusFilter === status ? 'bg-background text-primary border border-card-border/50' : 'bg-stone-200/50 text-stone-500'}`}>
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
+                    return (
+                      <button
+                        key={status}
+                        onClick={() => setStatusFilter(status)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center gap-1.5 border
+                          ${statusFilter === status
+                            ? 'bg-secondary text-primary border-card-border shadow-xs'
+                            : 'border-transparent text-stone-500 hover:text-stone-900 hover:bg-stone-100/50 hover:border-stone-200'
+                          }`}
+                      >
+                        <span>{status}</span>
+                        <span className={`px-1.5 py-0.5 rounded-md text-[10px] ${statusFilter === status ? 'bg-background text-primary border border-card-border/50' : 'bg-stone-200/50 text-stone-500'}`}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Extra Statuses Dropdown: generating, sending */}
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="h-4 w-px bg-card-border shrink-0" />
+                <div ref={extraStatusRef} className="relative">
+                  {(() => {
+                    const extraStatuses = ['generating', 'sending'];
+                    const isExtraActive = extraStatuses.includes(statusFilter);
+                    const activeCount = isExtraActive
+                      ? contacts.filter(c => c.status === statusFilter).length
+                      : 0;
+
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => setShowExtraStatuses(prev => !prev)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all duration-200 cursor-pointer whitespace-nowrap flex items-center gap-1.5 border
+                            ${isExtraActive
+                              ? 'bg-secondary text-primary border-card-border shadow-xs'
+                              : 'border-stone-200/80 bg-stone-50/80 text-stone-600 hover:text-stone-900 hover:bg-stone-100 hover:border-stone-300'
+                            }`}
+                        >
+                          <span>{isExtraActive ? statusFilter : 'Extra'}</span>
+                          {isExtraActive ? (
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-background text-primary border border-card-border/50">
+                              {activeCount}
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-stone-200/70 text-stone-600 font-mono">
+                              {contacts.filter(c => extraStatuses.includes(c.status)).length}
+                            </span>
+                          )}
+                          <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-200 ${showExtraStatuses ? 'rotate-180 text-primary' : 'text-stone-400'}`} />
+                        </button>
+
+                        {showExtraStatuses && (
+                          <div className="absolute right-0 top-full mt-2 w-48 bg-white border border-card-border rounded-xl shadow-2xl z-100 py-1.5 animate-in fade-in zoom-in-95 duration-150">
+                            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400 border-b border-card-border/60 mb-1 flex items-center justify-between">
+                              <span>In-Flight Statuses</span>
+                              <span className="text-[9px] font-normal text-stone-400 lowercase">active jobs</span>
+                            </div>
+                            {extraStatuses.map((status) => {
+                              const count = contacts.filter(c => c.status === status).length;
+                              const isSelected = statusFilter === status;
+
+                              return (
+                                <button
+                                  key={status}
+                                  type="button"
+                                  onClick={() => {
+                                    setStatusFilter(status);
+                                    setShowExtraStatuses(false);
+                                  }}
+                                  className={`w-full px-3 py-2 text-left text-xs font-semibold uppercase flex items-center justify-between transition-colors cursor-pointer
+                                    ${isSelected
+                                      ? 'bg-primary/10 text-primary font-bold'
+                                      : 'text-stone-700 hover:bg-stone-100'
+                                    }`}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <span className={`w-2 h-2 rounded-full ${status === 'sending' ? 'bg-amber-500 animate-pulse' : 'bg-primary animate-pulse'}`} />
+                                    <span>{status}</span>
+                                  </div>
+                                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono ${isSelected ? 'bg-primary text-white font-bold' : 'bg-stone-200/70 text-stone-700'}`}>
+                                    {count}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
 
@@ -1160,14 +1408,66 @@ function ContactsWorkspaceContent() {
                   <p className="text-xs text-muted">Retrieving contacts...</p>
                 </div>
               ) : filteredContacts.length === 0 ? (
-                <div className="text-center p-16">
+                <div className="text-center p-16 flex flex-col items-center justify-center">
                   <Users className="w-10 h-10 text-stone-500 mx-auto mb-3 opacity-50" />
-                  <h3 className="text-sm font-semibold text-white">No recruiters found</h3>
-                  <p className="text-xs text-muted mt-1 max-w-xs mx-auto">
-                    {searchQuery || statusFilter !== 'all'
+                  <h3 className="text-sm font-semibold text-white">
+                    {statusFilter === 'extracted'
+                      ? 'No extracted leads remaining'
+                      : statusFilter === 'generated'
+                      ? 'No drafts pending send'
+                      : 'No recruiters found'}
+                  </h3>
+                  <p className="text-xs text-muted mt-1 max-w-xs mx-auto mb-4">
+                    {statusFilter === 'extracted' && contacts.some(c => c.status === 'generated')
+                      ? 'All extracted leads have been written into AI drafts! Review them in the Generated tab.'
+                      : statusFilter === 'generated' && contacts.some(c => c.status === 'sent')
+                      ? 'All generated drafts have been dispatched! Track delivery in the Sent tab.'
+                      : searchQuery || statusFilter !== 'all'
                       ? 'Adjust search keywords or status filter options.'
                       : 'Upload your leads PDF or job image from the Dashboard.'}
                   </p>
+                  {statusFilter === 'extracted' && contacts.some(c => c.status === 'generated') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('generated');
+                        localStorage.setItem('jobreach_contacts_status', 'generated');
+                      }}
+                      className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-xs font-semibold rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <span>Review Generated Drafts ({contacts.filter(c => c.status === 'generated').length})</span>
+                      <span>➔</span>
+                    </button>
+                  )}
+                  {statusFilter === 'generated' && contacts.some(c => c.status === 'sent') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('sent');
+                        localStorage.setItem('jobreach_contacts_status', 'sent');
+                      }}
+                      className="px-4 py-2 bg-primary hover:bg-primary/90 text-white text-xs font-semibold rounded-xl shadow-lg transition-all flex items-center gap-2 cursor-pointer"
+                    >
+                      <span>View Sent Emails ({contacts.filter(c => c.status === 'sent').length})</span>
+                      <span>➔</span>
+                    </button>
+                  )}
+                  {statusFilter !== 'all' && (
+                    (!contacts.some(c => c.status === 'generated') && statusFilter === 'extracted') ||
+                    (!contacts.some(c => c.status === 'sent') && statusFilter === 'generated') ||
+                    (statusFilter !== 'extracted' && statusFilter !== 'generated')
+                  ) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('all');
+                        localStorage.setItem('jobreach_contacts_status', 'all');
+                      }}
+                      className="px-3.5 py-1.5 bg-stone-800 hover:bg-stone-700 text-stone-300 text-xs font-medium rounded-lg transition-colors cursor-pointer"
+                    >
+                      View All Leads ({contacts.length})
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="overflow-x-auto min-w-full">
@@ -1390,29 +1690,36 @@ function ContactsWorkspaceContent() {
                 {selectedContact.status === 'extracted' && !generatingSingle ? (
                   /* Empty email state */
                   <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-4 animate-fade-in">
-                    <Sparkles className="w-10 h-10 text-purple-400 animate-pulse" />
-                    <h3 className="text-base font-semibold text-stone-900 mt-2">Generate personalized email draft</h3>
-                    <p className="text-sm text-stone-500 max-w-xs mt-1">
-                      No draft found. Let AI write a personalized email for this role.
-                    </p>
+                    <div className="w-14 h-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shadow-xs">
+                      <Sparkles className="w-7 h-7 text-purple-600 animate-pulse" />
+                    </div>
+                    <div>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-stone-100 text-stone-600 border border-stone-200 mb-2">
+                        <span>Lead Status: Extracted</span>
+                      </div>
+                      <h3 className="text-base font-bold text-stone-900">Ready to Write Email Pitch</h3>
+                      <p className="text-xs text-stone-500 max-w-sm mt-1 leading-relaxed">
+                        OutReach AI will synthesize this recruiter's requirements with your resume to generate a personalized cold email. Once written, this contact will move to your <strong>Generated</strong> list for review.
+                      </p>
+                    </div>
                     <button
                       onClick={generateEmailForSelected}
-                      className="px-5 py-2.5 bg-[#f5f2e5] hover:bg-[#eae7d9] text-stone-900 border border-card-border font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer hover:scale-[1.01]"
+                      className="px-6 py-2.5 bg-primary hover:bg-primary/95 text-white font-bold text-xs rounded-xl transition-all flex items-center gap-2 cursor-pointer shadow-sm hover:scale-[1.02]"
                     >
-                      <Sparkles className="w-4 h-4 text-purple-600" />
-                      Write AI Email
+                      <Sparkles className="w-4 h-4 text-purple-200" />
+                      <span>Write AI Email Draft</span>
                     </button>
                   </div>
                 ) : generatingSingle ? (
                   /* Generating Loader */
-                  <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-4 animate-fade-in">
+                  <div className="flex-1 flex flex-col items-center justify-center p-6 space-y-4 animate-fade-in text-center">
                     <div className="relative">
                       <div className="absolute inset-0 bg-purple-200 rounded-full blur-xl animate-pulse opacity-50"></div>
                       <Loader2 className="w-10 h-10 animate-spin text-purple-600 relative z-10" />
                     </div>
-                    <div className="text-center">
-                      <h3 className="text-base font-semibold text-stone-900 mt-2">Constructing outreach pitch...</h3>
-                      <p className="text-sm text-stone-500">Personalizing content details using resume hooks...</p>
+                    <div>
+                      <h3 className="text-base font-bold text-stone-900 mt-2">Writing Personalized Outreach Pitch...</h3>
+                      <p className="text-xs text-stone-500 mt-1">Matching role context with resume hooks • Moving to Generated list...</p>
                     </div>
                   </div>
                 ) : (
@@ -1453,7 +1760,7 @@ function ContactsWorkspaceContent() {
                 )}
 
                 {/* Warnings and messages */}
-                {((selectedContact.status === 'failed' && selectedContact.error) || feedbackMsg.text || selectedContact.status === 'sent') && (
+                {((selectedContact.status === 'failed' && selectedContact.error) || selectedContact.status === 'sent') && (
                   <div className="mt-4 shrink-0 space-y-2">
                     {selectedContact.status === 'failed' && selectedContact.error && (
                       <div className="p-2.5 bg-error/10 text-error border border-error/20 rounded-xl flex items-start gap-1.5 text-xs">
@@ -1465,20 +1772,7 @@ function ContactsWorkspaceContent() {
                       </div>
                     )}
 
-                    {feedbackMsg.text && (
-                      <div className={`p-2.5 rounded-xl text-xs flex items-center justify-between gap-1.5
-                      ${feedbackMsg.type === 'success' ? 'bg-success/10 text-success border border-success/20' : 'bg-error/10 text-error border border-error/20'}`}>
-                        <div className="flex items-center gap-1.5">
-                          {feedbackMsg.type === 'success' ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : <AlertCircle className="w-3.5 h-3.5 shrink-0" />}
-                          <span>{feedbackMsg.text}</span>
-                        </div>
-                        {feedbackMsg.type === 'success' && selectedContact.status === 'sent' && selectedContact.sentAt && (
-                          <span className="opacity-80 font-medium whitespace-nowrap">{formatSentAt(selectedContact.sentAt)}</span>
-                        )}
-                      </div>
-                    )}
-
-                    {selectedContact.status === 'sent' && !feedbackMsg.text && (
+                    {selectedContact.status === 'sent' && (
                       <div className="p-2.5 bg-success/10 text-success border border-success/20 rounded-xl flex items-center justify-between gap-1.5 text-xs">
                         <div className="flex items-center gap-1.5">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -1826,6 +2120,92 @@ function ContactsWorkspaceContent() {
 
       {/* Custom Confirmation & Alert Modal */}
       <ConfirmModal {...modalState} onCancel={closeModal} />
+
+      {/* Floating Top-Right Notification Toast (Auto-dismisses in 5s) */}
+      {feedbackMsg.text && (
+        <div className="fixed top-6 right-6 z-50 max-w-sm sm:max-w-md w-full p-4 rounded-2xl bg-white/95 backdrop-blur-md shadow-xl shadow-stone-900/5 border border-card-border transition-all animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="flex items-start gap-3">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5
+              ${feedbackMsg.type === 'success'
+                ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                : feedbackMsg.type === 'warning'
+                  ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                  : 'bg-rose-50 text-rose-600 border border-rose-200'}`}>
+              {feedbackMsg.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4" />
+              ) : feedbackMsg.type === 'warning' ? (
+                <Sparkles className="w-4 h-4" />
+              ) : (
+                <AlertCircle className="w-4 h-4" />
+              )}
+            </div>
+
+            <div className="flex-1 min-w-0 pr-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-stone-900 text-xs sm:text-sm">
+                  {feedbackMsg.title || (feedbackMsg.type === 'success' ? 'Email Draft Ready to Review! 🎉' : 'Notice')}
+                </span>
+                {feedbackMsg.statusBadge && (
+                  <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md border shrink-0
+                    ${feedbackMsg.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : feedbackMsg.type === 'warning'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
+                    {feedbackMsg.statusBadge}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-stone-600 text-xs leading-relaxed">
+                {feedbackMsg.text}
+              </p>
+
+              {/* If more extracted leads remain, show direct next link */}
+              {selectedContact && contacts.filter(c => c.status === 'extracted' && c._id !== selectedContact._id).length > 0 && (
+                <div className="mt-2.5 pt-2 border-t border-card-border/60 flex items-center justify-between">
+                  <span className="text-[11px] text-stone-500">
+                    Have more extracted leads?
+                  </span>
+                  <button
+                    onClick={() => {
+                      const next = contacts.find(c => c.status === 'extracted' && c._id !== selectedContact._id);
+                      if (next) {
+                        setStatusFilter('extracted');
+                        handleSelectContact(next);
+                        dismissToast();
+                      }
+                    }}
+                    className="text-[11px] font-bold text-primary hover:text-accent bg-secondary/80 hover:bg-secondary border border-card-border px-2.5 py-1 rounded-lg transition-colors inline-flex items-center gap-1 cursor-pointer shadow-2xs"
+                  >
+                    <span>Write next ({contacts.filter(c => c.status === 'extracted' && c._id !== selectedContact._id).length} left)</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={dismissToast}
+              className="text-stone-400 hover:text-stone-700 p-1 rounded-lg hover:bg-stone-100 transition-colors shrink-0 cursor-pointer"
+              title="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Animated progress bar countdown */}
+          <div className="w-full h-1 bg-stone-100 rounded-full mt-3 overflow-hidden">
+            <div
+              className={`h-full rounded-full
+                ${feedbackMsg.type === 'success' ? 'bg-emerald-500' : feedbackMsg.type === 'warning' ? 'bg-amber-500' : 'bg-rose-500'}`}
+              style={{
+                animation: `toastProgress ${((feedbackMsg.duration || 1400) / 1000).toFixed(1)}s linear forwards`
+              }}
+            />
+          </div>
+        </div>
+      )}
 
     </div>
   );

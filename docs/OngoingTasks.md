@@ -12,6 +12,124 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 26. Intelligent Contact Progression on Email Send (Queue Advance vs. 'All' Anchor)
+- **What was done**:
+  - **Symptom / User Requirement**: When dispatching an outreach email from a working queue (such as the `generated` drafts tab), the contact's status changes to `sent`, removing it from the view. The user wants the editor to automatically progress to the next available contact in that queue without requiring manual row clicks. However, when working in the overarching `all` tab, the user requested that the app must *not* advance, keeping them anchored on the sent contact to observe the updated "Sent" badge and timestamp.
+  - **Resolution**:
+    1. **Context-Aware Send Progression**:
+       - In `statusFilter === 'all'`: Stays anchored on the sent contact (`freshSelf`), updating the fields without jumping.
+       - In filtered queues (`statusFilter !== 'all'`): Automatically selects the next contact in the queue (`remainingInFilter[prevIndex] || remainingInFilter[remainingInFilter.length - 1]`), updating `selectedContact`, `emailFields`, and `jobreach_contacts_selected` in localStorage while leaving the 5s success toast intact.
+- **Tech Stack**: Next.js App Router, React State, LocalStorage Sync.
+
+---
+
+### 25. Contacts Filter Tabs Hierarchy: Sent in Primary Bar & In-Flight Statuses in Extra
+- **What was done**:
+  - **Symptom / User Requirement**: With hundreds of sent outreach emails (e.g. 676 leads), placing the `sent` status inside the "Extra" dropdown forced unnecessary clicks for users checking sent campaigns. Furthermore, having transient in-flight states (`generating`, `sending`) cluttering the main bar was distracting.
+  - **Resolution**:
+    1. **Primary Visible Tabs**: Reorganized main status bar in `contacts/page.tsx` to display: `all` ➔ `extracted` ➔ `generated` ➔ `sent` ➔ `failed`. This reflects the full end-to-end outreach lifecycle at a glance.
+    2. **Extra Dropdown Restructured**: Limited the "Extra ▾" dropdown strictly to active in-flight execution states: `generating` and `sending`, equipped with animated pulse indicators.
+- **Tech Stack**: Next.js App Router, React, Tailwind CSS.
+
+---
+
+### 24. Extracted-to-Generated Email Draft Generation Flow & Visual Telemetry
+- **What was done**:
+  - **Symptom / Confusion**: When a user selected an extracted lead under the "Extracted" filter and clicked "Write AI Email", the lead immediately changed status to "generated" and vanished from the table. Simultaneously, an auto-advance timeout (`handleSelectContact(remainingExtracted[0])`) abruptly jumped to another contact after 600ms, while the success feedback message was rendered below the fold at the very bottom of the composer. The user was left confused, seeing an abrupt flash with no visible feedback or generated draft.
+  - **Resolution**:
+    1. **Eliminated Disorienting Auto-Advance**: Removed the aggressive 600ms `handleSelectContact` jump. The user remains anchored on the contact for which they just generated an email, allowing them to see, read, and review the draft.
+    2. **Paced Generation Animation**: Enforced a minimum 800ms loading duration with a clear loading spinner and status message (`Writing Personalized Outreach Pitch...`) so the action feels deliberate, intentional, and reassuring rather than an abrupt glitch.
+    3. **Seamless Tab Synchronization**: When generating an email from the `extracted` filter tab, the app automatically switches `statusFilter` to `'generated'`. This ensures the contact remains visible and highlighted in the table with its green "Generated" badge rather than disappearing into an empty state.
+    4. **Unmissable Top Banner Notification**: Moved `feedbackMsg` to the top of the composer inputs (directly above the Subject line). Renders a prominent green card: `Email Draft Ready to Review! 🎉 [Status: Generated]` with an explanation and an optional helper button (`Write next lead (X left) ➔`) to allow manual navigation to remaining extracted leads whenever the user is ready.
+- **Tech Stack**: Next.js App Router, React Hooks, Zustand, Tailwind CSS.
+
+---
+
+### 23. Comprehensive AI Engine & Extraction Console Logging Architecture
+- **What was done**:
+  - **Goal**: Provide transparent, high-visibility server-side console logs so developers and users can easily trace which AI provider is executing, which model is called, request latency, status codes, retries, and exactly when and why fallback triggers occur.
+  - **Resolution**:
+    1. **AI Engine Lifecycle Telemetry (`src/lib/ai.ts`)**:
+       - Added structured prefix tags: `[AI Engine: generateText]`, `[AI Engine: generateStructuredData]`, and `[AI Engine: extractFromImage]`.
+       - Logs primary AI choice and execution pipeline order (e.g. `Pipeline: GROQ -> OPENROUTER -> GEMINI -> MISTRAL`).
+       - Logs individual attempt index, model, timeout cap, and active status (`⏳ Querying OpenRouter...`).
+       - Tracks exact millisecond durations (`duration = Date.now() - startTime`) upon success or failure.
+       - Logs explicit warning messages on provider retries (OpenRouter 402 free model fallback, Mistral 429 backoff, Groq 404 model rerouting, Gemini 404/503 retry).
+       - Clearly announces when a provider succeeded or if all providers were exhausted.
+    2. **API Endpoint Route Telemetry**:
+       - `/api/process-batch`: Logs batch payload size, selected AI, extraction record count, heuristic fallback triggers (email domain inference & regex name extraction), and per-lead save status with source attribution (`[Source: AI Extracted]` vs `[Source: Heuristic Rule Fallback]`).
+       - `/api/generate-email`: Logs whether an email used a 100% exact match template (0 token cost) or dynamic AI copywriting, which provider ran, generated subject lines, or if fallback role templates engaged.
+       - `/api/parse-text` & `/api/extract-emails`: Logs input size, duplicate filtering, AI extraction matching, and contact creation.
+       - `/api/extract-image`: Logs image file size, MIME type, OCR lead detection count, and database upserts.
+       - `/api/generate-default-template`: Logs template parameters and generation outcomes.
+- **Tech Stack**: Next.js App Router, TypeScript, Server Console Logging.
+
+---
+
+### 22. AI Provider Resilience & Fast Fallback (OpenRouter 402, Gemini Timeout & Mistral 429)
+- **What was done**:
+  - **Symptom 1 (OpenRouter 402 Insufficient Credits)**: When calling OpenRouter with `openai/gpt-4o`, requests failed with HTTP 402 (`"This request requires more credits, or fewer max_tokens. You requested up to 400 tokens, but can only afford 393."`).
+  - **Symptom 2 (Excessive Fallback Latency / Gemini Timeout)**: If OpenRouter stalled or failed, the user experienced a 60+ second hang because Gemini and OpenRouter were configured with 30s-45s timeouts (`AbortSignal.timeout(45000)`).
+  - **Symptom 3 (Mistral 429 Rate Limit)**: Mistral free tier returned HTTP 429 (`Rate limit exceeded`), causing bulk extraction in `/api/process-batch` to fail.
+  - **Resolution**:
+    1. **Aggressive Low-Latency Timeouts**:
+       - Reduced text/structured timeouts from 30s-45s down to 6s-8s (`OpenRouter: 7s`, `Groq: 6s`, `Gemini: 8s`, `Mistral: 7s`).
+       - Vision timeouts reduced from 45s down to 10s-12s.
+    2. **Automatic OpenRouter 402 Free Model Fallback**:
+       - When OpenRouter returns 402 (credit limit reached for paid model), it immediately retries with `meta-llama/llama-3.3-70b-instruct:free` ($0 cost, 0 credits required).
+       - Default `OPENROUTER_MODEL` in `.env.local` set to `meta-llama/llama-3.3-70b-instruct:free`.
+    3. **Sub-second Groq Priority in Fallback Chain**:
+       - In `attemptOrder` across `generateText`, `generateStructuredData`, and `extractFromImage`, Groq (`openai/gpt-oss-20b` for text, `qwen/qwen3.8-27b` for vision) is placed as the immediate second provider (`[primary, Groq, ...]`).
+       - If OpenRouter or any primary provider fails, Groq takes over in < 500ms with its 14,400 daily request limits.
+    4. **Mistral 429 Backoff & Automatic Downgrade**:
+       - On HTTP 429, Mistral backs off 800ms and retries with `mistral-small-latest`. If still rate limited, it smoothly falls over to Groq or Gemini without terminating batch processing.
+- **Tech Stack**: OpenRouter API, Groq Cloud, Google Gemini v1beta, Mistral AI, Next.js, TypeScript.
+
+---
+
+### 21. Groq Migration to Production Open Model (openai/gpt-oss-20b)
+- **What was done**:
+  - **Symptom**: Groq structured generation and text generation failed with `404 model_not_found` (`The model llama-3.1-8b-instant does not exist or you do not have access to it`).
+  - **Root Cause**: On Groq's Developer / Standard tier in 2026, `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` were designated as Enterprise-only ("Contact Sales") or decommissioned. The officially recommended, high-speed open-weight production models available on standard API keys are `openai/gpt-oss-20b` (1000 T/sec, 131k context) and `qwen/qwen3.8-27b` (450 T/sec, multimodal vision).
+  - **Resolution**:
+    - Updated `resolveGroqModel()` in `src/lib/ai.ts` to map all deprecated/inaccessible Llama model names (`llama-3.1-8b-instant`, `llama-3.3-70b-versatile`, `llama3-70b`, `llama*`) to `openai/gpt-oss-20b`.
+    - Configured `GROQ_MODEL=openai/gpt-oss-20b` in `.env.local` and in documentation examples.
+    - Updated `runGroq` in `generateText` and `generateStructuredJSON` to retry with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` on 404/400.
+    - Updated `extractFromImage` to use Groq's dedicated active vision model `qwen/qwen3.8-27b`.
+- **Tech Stack**: Groq API, Next.js, TypeScript.
+
+---
+
+### 20. Review Leads Navigation & Latest Contact Restoration Fix
+- **What was done**:
+  - **Symptom**: Clicking "Review Leads ↗" from the Dashboard opened the 2nd contact in the list rather than the latest contact that was just uploaded / created.
+  - **Root Cause**:
+    - The initial restore hook in `/contacts` gave priority to `savedInFilter` (`savedId` from `localStorage`) over `sortedCandidates[0]`.
+    - When new leads were uploaded or created, `savedId` in `localStorage` still held the previous contact (which became item #2 once the new lead was added at index 0). Because item #2 was found, the app selected the 2nd contact instead of the newly created lead.
+  - **Resolution**:
+    - Updated `contacts/page.tsx` restore logic to detect `latestParam === 'true'` (from "Review Leads ↗") and enforce selecting `latestCandidate` (`sortedCandidates[0]`).
+    - Even without `latest=true`, if `savedInFilter` is not the latest contact (i.e. a newer contact exists), it now defaults to the latest candidate (`sortedCandidates[0]`).
+    - Updated "Review Leads ↗" and "Review & Send Emails" links on the dashboard to route to `/contacts?latest=true` and clear `jobreach_contacts_selected`.
+    - Added automatic stale selection clearing when new leads are created/parsed on the Dashboard (`localStorage.removeItem('jobreach_contacts_selected')`).
+    - In `contacts/page.tsx`, `handleAddSubmit` now immediately auto-selects the newly created contact (`handleSelectContact(data.contact)`).
+- **Tech Stack**: Next.js App Router, React Hooks, LocalStorage, Zustand.
+
+---
+
+### 19. Contact Composer Single-Send Anchoring & Auto-Advance Elimination
+- **What was done**:
+  - **Symptom**: In the Outreach Workspace (`/contacts`), after sending an email to the latest contact (or any contact in the "ALL" view), the editor automatically jumped / advanced to the next contact in the queue instead of staying anchored on the sent lead.
+  - **Root Causes**:
+    1. An automatic queue advancement helper (`selectNextContactInQueue`) was actively advancing `currentIndex + 1` whenever `res.ok` succeeded.
+    2. An initial contact restore `useEffect` with `[storeContacts]` in its dependency array was re-running on every background contact sync (`syncContacts`). If `selectedContact` had not yet been updated or had an out-of-sync localStorage ID, it would overwrite the active contact with `savedInFilter` or the first item.
+  - **Resolution**:
+    - Completely removed `selectNextContactInQueue` logic.
+    - Updated `sendSelectedEmail`: upon successful dispatch (`res.ok`), it sets feedback to `'Email dispatched successfully!'`, synchronizes contacts from DB, anchors directly on `freshSelf`, updates `localStorage.setItem('jobreach_contacts_selected', freshSelf._id)`, and synchronizes `emailFields` with zero jumping.
+    - Added `hasRestoredInitialContact` ref and `selectedContactRef` check to ensure the initial restoration effect runs only once on initial mount and never overrides an active contact during background list mutations or store updates.
+- **Tech Stack**: Next.js App Router, Zustand, React Hooks, GSAP.
+
+---
+
 ### 18. Groq Llama 3.1 8B Instant Migration (Fix Retired llama-3.3-70b-versatile 404)
 - **What was done**:
   - **Symptom**: Groq structured text generation failed with `404 model_not_found` (`The model llama-3.3-70b-versatile does not exist or you do not have access to it`).
@@ -194,5 +312,56 @@ This document is a fully independent tracker for active and recently completed i
   - **Official Gmail Vector Icon Standard**: Created `/public/gmail-icon.svg` from open-source Iconify vector assets, ensuring clean, high-DPI rendering across settings cards and connect buttons.
   - **Default Email Template Editor Height Expansion**: Increased Default Template Content editor height from `h-48` (192px) to `h-80 sm:h-96` (320px–384px) in `src/app/(app)/settings/page.tsx` for comfortable draft viewing.
 - **Tech Stack**: Next.js App Router, Google OAuth 2.0 API, Nodemailer, MongoDB / Mongoose, Tailwind CSS v4.
+
+---
+
+### 25. Email Body Formatting, Literal Newline Unescaping & Strict Unicode Dash Standardization
+- **What was done**:
+  - **JSON String Sanitization (`cleanAndParseJSON`)**: Implemented recursive string sanitization inside `src/lib/ai.ts` to automatically unescape literal `\n` or `\r\n` characters produced by LLMs and normalize Unicode dashes (`–`, `—`, `‑`) to standard ASCII hyphens (`-`).
+  - **Prompt Hardening (`/api/generate-email/route.ts`)**: Updated prompt instructions to enforce the strict dash rule for subject and body text (`Application - Mannat Gupta`, never with `–` or `—`), and replaced confusing newline escape directives.
+  - **Early Result Sanitization**: Restructured `cleanText` in `/api/generate-email/route.ts` so `aiResult.subject` and `aiResult.body` are sanitized immediately upon reception and before console logging or database persistence.
+  - **Stale Contact Auto-Healing (`GET /api/contacts`)**: Added an automated self-healing pass to `GET /api/contacts` that repairs any previously generated leads stored with literal `\n` or en-dashes, updating MongoDB in the background.
+  - **Client-Side Safeguards (`contacts/page.tsx`)**: Applied `sanitizeDisplayEmailText` across `handleSelectContact`, `generateEmail`, and `handleSendSingle` to guarantee clean multi-paragraph formatting in the draft editor.
+---
+
+### 26. Removal of Duplicate Bottom-Right Floating Loader Banner
+- **What was done**:
+  - **Eliminated Redundant Floating Loader**: Removed the fixed bottom-right floating loader widget (`fixed bottom-6 right-6 z-50`) from `src/context/BulkActionContext.tsx`.
+  - **Single Unified In-Page Progress Bar**: Retained the primary, full-width top progress banner on `/contacts` (`PERSONALIZING DRAFT... 21%`), eliminating duplicate visual loading indicators and visual clutter over the contact composer panel.
+  - **Clean Code Cleanup**: Removed the unused `Loader2` import from `BulkActionContext.tsx`.
+- **Tech Stack**: Next.js App Router, React Context, Tailwind CSS.
+
+---
+
+### 27. Automatic Transition & Empty-State Recovery When Extracted Leads Reach 0
+- **What was done**:
+  - **Auto-Switch to 'Generated' Tab**: In `handleBulkGenerate`, upon completion of bulk email generation, automatically transitions `statusFilter` to `'generated'`, persists it to `localStorage`, and auto-selects the first generated lead.
+  - **Dynamic Empty Tab Auto-Healing**: Added an effect that detects if the user is on the `extracted` tab while `extractedCount === 0` and `generatedCount > 0`, seamlessly pivoting to the `'generated'` tab to display all newly written drafts.
+  - **Live Contact Selection Sync**: Updated `storeContacts` sync in `contacts/page.tsx` so that when leads transition status (e.g. from `extracted` to `generated`), `selectedContact` and `emailFields` update immediately rather than displaying stale ungenerated details.
+  - **Contextual Empty-State CTA**: Enhanced the empty table state with informative status copy and a 1-click `Review Generated Drafts (X) ➔` button so users are never stranded at an empty screen.
+  - **Composer Collapse on Empty Filters**: Closed composer panel when a filter yields 0 results so ghost contact details do not linger on the screen.
+- **Tech Stack**: Next.js App Router, React, Zustand, GSAP, Tailwind CSS.
+
+---
+
+### 28. Status Filter Tab Reordering & "Extra" Dropdown Grouping
+- **What was done**:
+  - **Reordered Primary Tabs**: Replaced the alphabetical 7-tab list with the user's natural workflow order: `ALL`, `EXTRACTED`, `GENERATED`, and `FAILED`.
+  - **Grouped Extra Statuses into Dropdown**: Moved `GENERATING`, `SENDING`, and `SENT` into an interactive "Extra ▾" dropdown menu with clean status dots, individual count pills, and click-outside dismissal.
+  - **Dynamic Extra Button Labeling**: When an extra status is selected (e.g. `sent`), the button dynamically displays that status (e.g. `SENT (676) ▾`) with active primary pill styling.
+- **Tech Stack**: Next.js App Router, React, Lucide Icons, Tailwind CSS.
+
+---
+
+### 29. Top-Right Floating 5-Second Generation & Action Toast System
+- **What was done**:
+  - **Relocated from Composer to Top-Right**: Removed the vertical-space-consuming inline notification banner from the email composer form and relocated all action alerts to a fixed top-right toast (`fixed top-6 right-6 z-50`).
+  - **5-Second Auto-Dismissal with Progress Line**: Implemented `showToast` with a 5000ms timer and an animated `@keyframes toastProgress` countdown bar, along with an instant manual `X` dismiss button.
+  - **Context-Aware Messaging (Generated vs. Regenerated)**:
+    - Initial Generation: `Email Draft Ready to Review! 🎉` | `Status: Generated` | `"Email draft generated successfully! Contact moved to 'Generated' tab. Review your draft below before sending."`
+    - Re-generation: `Email Draft Regenerated! ⚡` | `Status: Generated` | `"Email draft regenerated successfully! Review your updated draft below before sending."`
+    - Template Fallback: `Template Applied! 📋` or `Template Re-applied! 📋`.
+  - **Next Lead Fast-Action Link**: Included a 1-click `Write next (X left) ➔` link inside the toast when remaining extracted leads are queued.
+- **Tech Stack**: Next.js App Router, React, Tailwind CSS, CSS Keyframe Animations.
 
 

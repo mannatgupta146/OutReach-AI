@@ -1,4 +1,4 @@
- import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
@@ -13,8 +13,12 @@ export async function POST(req: NextRequest) {
     const { batch, primaryAI } = body;
 
     if (!batch || !Array.isArray(batch) || batch.length === 0) {
+      console.warn('[Process-Batch] ⚠️ Rejected request: Invalid or empty batch payload.');
       return NextResponse.json({ error: 'Invalid batch data' }, { status: 400 });
     }
+
+    const selectedAI = (primaryAI || 'gemini').toUpperCase();
+    console.log(`[Process-Batch] 🚀 Starting batch processing of ${batch.length} leads. Selected AI: ${selectedAI}`);
 
     // BULK AI EXTRACTION OF NAMES AND COMPANIES
     const profile = await Profile.findOne({});
@@ -22,6 +26,7 @@ export async function POST(req: NextRequest) {
     let aiFailed = false;
 
     try {
+      console.log(`[Process-Batch] 🤖 Querying AI bulk extraction for ${batch.length} lead items...`);
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the Target Job Role the candidate is applying for (e.g. "SDE", "Frontend Engineer") from their text context.
 IMPORTANT: Focus on the core technical field (e.g. Frontend, Backend, Fullstack Engineer, Software Engineer). Do NOT include seniority prefixes like "Junior", "Senior", "Sr.", "Jr.", "Lead", or "Staff" in the Target Job Role. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering candidate role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank.
 If a name is missing, use "Hiring Team". If a company is missing, you MUST infer it from the email domain (e.g., john@acme.com -> "Acme").
@@ -40,6 +45,7 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
       
       const parsed = await generateStructuredData(prompt, true, undefined, primaryAI || 'gemini');
       if (parsed.results && Array.isArray(parsed.results)) {
+        console.log(`[Process-Batch] ✅ AI extraction completed! Successfully matched ${parsed.results.length} lead records.`);
         for (const aiResult of parsed.results) {
           const target = batch.find((d: any) => d.email.toLowerCase() === aiResult.email?.toLowerCase()?.trim());
           if (target) {
@@ -48,9 +54,11 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
             if (aiResult.role) target.role = sanitizeTargetRole(aiResult.role);
           }
         }
+      } else {
+        console.warn('[Process-Batch] ⚠️ AI returned empty results array. Proceeding with heuristic fallback.');
       }
-    } catch (e) {
-      console.error('AI bulk extraction failed during process-batch.', e);
+    } catch (e: any) {
+      console.error(`[Process-Batch] ⚠️ AI bulk extraction failed (${e.message}). Falling back to deterministic heuristic parsing (email domain inference & name regex).`);
       aiFailed = true;
     }
 
@@ -58,18 +66,22 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
     for (const data of batch) {
       try {
         let finalCompany = (data.company || '').trim();
+        let companyInferred = false;
         if (!finalCompany || finalCompany.toLowerCase() === 'company') {
           const inferred = inferCompanyFromEmail(data.email, finalCompany);
           finalCompany = inferred !== 'your company' ? inferred : '';
+          companyInferred = true;
         }
 
         let finalName = (data.name || '').trim();
+        let nameInferred = false;
         if (!finalName) {
           const prefix = (data.email.split('@')[0] || '');
           if (prefix.includes('.') || prefix.includes('_')) {
             const parts = prefix.split(/[._]/).filter(Boolean);
             if (parts.length >= 2 && !['hr', 'jobs', 'careers', 'admin', 'info', 'contact', 'recruiting', 'talent'].includes(parts[0].toLowerCase())) {
               finalName = parts.map((p: string) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+              nameInferred = true;
             } else {
               finalName = 'Hiring Team';
             }
@@ -78,33 +90,40 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
           }
         }
 
+        const finalRole = sanitizeTargetRole(data.role) || sanitizeTargetRole(profile?.targetRole) || '';
+
         const contact = await Contact.create({
           email: data.email,
           name: finalName,
           company: finalCompany,
-          role: sanitizeTargetRole(data.role) || sanitizeTargetRole(profile?.targetRole) || '',
+          role: finalRole,
           rawContext: data.rawContext,
           status: 'extracted'
         });
         contactsCreatedOrUpdated.push(contact);
+
+        const sourceTag = aiFailed ? 'Heuristic Rule Fallback' : (nameInferred || companyInferred ? 'AI + Heuristic' : 'AI Extracted');
+        console.log(`[Process-Batch] 💾 Lead saved: ${data.email} | Name: "${finalName}" | Company: "${finalCompany}" | Role: "${finalRole}" [Source: ${sourceTag}]`);
       } catch (err: any) {
         if (err.code === 11000) {
-          console.warn(`Skipping duplicate email during creation: ${data.email}`);
+          console.warn(`[Process-Batch] ⏩ Skipping duplicate email already in database: ${data.email}`);
         } else {
+          console.error(`[Process-Batch] ❌ Error saving contact (${data.email}):`, err.message);
           throw err;
         }
       }
     }
 
     await updateOutboundStatusMarkdown();
+    console.log(`[Process-Batch] 🏁 Batch complete! Successfully saved ${contactsCreatedOrUpdated.length}/${batch.length} leads. (AI Status: ${aiFailed ? 'FAILED (Heuristic Fallback Used)' : 'SUCCESS'})`);
 
     return NextResponse.json({
-      message: aiFailed ? 'Batch processed (AI skipped)' : 'Batch processed successfully',
+      message: aiFailed ? 'Batch processed (AI skipped - heuristic fallback applied)' : 'Batch processed successfully with AI',
       count: contactsCreatedOrUpdated.length,
       contacts: contactsCreatedOrUpdated,
     });
   } catch (error: any) {
-    console.error('Error in process-batch:', error);
+    console.error('[Process-Batch] ❌ Fatal error in process-batch handler:', error.message);
     return NextResponse.json(
       { error: error.message || 'Failed to process batch' },
       { status: 500 }

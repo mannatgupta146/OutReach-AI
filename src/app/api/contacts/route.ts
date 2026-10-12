@@ -31,6 +31,37 @@ export async function GET() {
     // 2. Fetch contacts as lean JS objects for maximum speed
     const contacts = await Contact.find({}).sort({ createdAt: -1 }).lean();
 
+    // 3. Auto-heal any contacts containing literal escaped \n or non-standard dashes (–, —)
+    const sanitizeContactText = (str?: string): string => {
+      if (!str) return '';
+      return str
+        .replace(/\\r\\n/g, '\n')
+        .replace(/\\n/g, '\n')
+        .replace(/\\r/g, '')
+        .replace(/\\t/g, ' ')
+        .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+    };
+
+    const staleUpdates: Promise<any>[] = [];
+    contacts.forEach((c: any) => {
+      let changed = false;
+      if (c.body && (c.body.includes('\\n') || c.body.includes('\\r') || /[\u2010-\u2015\u2212]/.test(c.body))) {
+        c.body = sanitizeContactText(c.body);
+        changed = true;
+      }
+      if (c.subject && (c.subject.includes('\\n') || c.subject.includes('\\r') || /[\u2010-\u2015\u2212]/.test(c.subject))) {
+        c.subject = sanitizeContactText(c.subject);
+        changed = true;
+      }
+      if (changed) {
+        staleUpdates.push(Contact.updateOne({ _id: c._id }, { $set: { body: c.body, subject: c.subject } }));
+      }
+    });
+
+    if (staleUpdates.length > 0) {
+      Promise.all(staleUpdates).catch(err => console.error('[Contacts] Auto-heal background update failed:', err));
+    }
+
     return NextResponse.json({ contacts });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch contacts' }, { status: 500 });
@@ -98,8 +129,20 @@ export async function PUT(req: NextRequest) {
     if (company !== undefined) contact.company = company;
     if (role !== undefined) contact.role = sanitizeTargetRole(role);
     if (status !== undefined) contact.status = status;
-    if (subject !== undefined) contact.subject = subject;
-    if (emailBody !== undefined) contact.body = emailBody;
+    if (subject !== undefined) {
+      contact.subject = subject
+        .replace(/\\r\\n/g, '\n')
+        .replace(/\\n/g, '\n')
+        .replace(/\\r/g, '')
+        .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+    }
+    if (emailBody !== undefined) {
+      contact.body = emailBody
+        .replace(/\\r\\n/g, '\n')
+        .replace(/\\n/g, '\n')
+        .replace(/\\r/g, '')
+        .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+    }
 
     await contact.save();
 

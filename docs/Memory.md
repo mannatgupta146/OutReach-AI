@@ -311,6 +311,114 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   - Added automated 404/400 retry targeting `llama-3.1-8b-instant` in `runGroq` for both `generateText` and `generateStructuredJSON`.
   - Updated decommissioned vision fallback model `llama-3.2-11b-vision-preview` to Groq's active vision model `qwen/qwen3.8-27b`.
 
+### AN. Single Send Composer Anchoring & Auto-Advance Elimination
+- **Symptom**: In `/contacts`, after sending an email to the top/latest contact in "ALL", the composer automatically jumped / advanced to the next contact instead of remaining on the sent lead.
+- **Root Cause**:
+  1. A queue advancement function (`selectNextContactInQueue`) was actively running after every send dispatch, selecting `queue[currentIndex + 1]`.
+  2. The initial restore `useEffect` hook included `storeContacts` in its dependency array without an initialization guard (`hasRestoredInitialContact`), causing background `syncContacts()` updates to re-execute contact restoration logic and overwrite the active selection with stale `localStorage` or default items.
+- **Resolution**:
+  - Removed auto-advance logic completely: single sends stay strictly anchored on the sent contact.
+  - Added `hasRestoredInitialContact` ref and `selectedContactRef` to ensure the restore effect runs strictly once on mount and never re-selects or jumps during contact list state synchronization.
+  - Synchronized `localStorage.setItem('jobreach_contacts_selected', freshSelf._id)` and updated `emailFields` directly upon send completion.
+
+### AO. Review Leads Navigation & Latest Contact Restoration Fix
+- **Symptom**: Clicking "Review Leads ↗" on the dashboard opened the 2nd contact in the list rather than the newly uploaded or created lead at index 0.
+- **Root Cause**:
+  1. The initial restoration hook prioritized `savedInFilter` (derived from `localStorage.getItem('jobreach_contacts_selected')`) over `sortedCandidates[0]`.
+  2. Because the user had previously selected a contact before uploading/creating a new lead on the dashboard, `savedId` still matched that older contact. When the new lead was added at index 0, the older contact shifted to index 1 (the 2nd one). The restore hook found `savedId` at index 1 and selected it instead of the new lead.
+- **Resolution**:
+  - In `contacts/page.tsx`, updated restore logic to respect `?latest=true` and prioritize `sortedCandidates[0]`.
+  - When evaluating `savedInFilter`, the hook now checks if newer leads exist (`savedInFilter._id !== latestCandidate._id`), automatically defaulting to `latestCandidate` so older selections never overshadow freshly added leads.
+  - Updated all dashboard links for "Review Leads ↗" and "Review & Send Emails" to link to `/contacts?latest=true` and clear `jobreach_contacts_selected` on click and upon lead upload/parsing.
+  - In `contacts/page.tsx`, `handleAddSubmit` now immediately auto-selects newly added leads (`handleSelectContact(data.contact)`).
+
+### AP. Groq Migration to Production Open Model (openai/gpt-oss-20b)
+- **Symptom**: Groq structured generation and text generation threw `404 model_not_found` (`The model llama-3.1-8b-instant does not exist or you do not have access to it`).
+- **Root Cause**: On Groq's Developer / Standard tier in 2026, `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` were designated as Enterprise-only ("Contact Sales") or decommissioned. The officially recommended, high-speed open-weight production models available on standard API keys are `openai/gpt-oss-20b` (1000 T/sec, 131k context) and `qwen/qwen3.8-27b` (450 T/sec, multimodal vision).
+- **Resolution**:
+  - Updated `resolveGroqModel()` in `src/lib/ai.ts` to map all deprecated/inaccessible Llama model names (`llama-3.1-8b-instant`, `llama-3.3-70b-versatile`, `llama3-70b`, `llama*`) to `openai/gpt-oss-20b`.
+  - Configured `GROQ_MODEL=openai/gpt-oss-20b` in `.env.local` and in documentation examples.
+  - Updated `runGroq` in `generateText` and `generateStructuredJSON` to retry with `openai/gpt-oss-20b` and `qwen/qwen3.8-27b` on 404/400.
+  - Updated `extractFromImage` to use Groq's dedicated active vision model `qwen/qwen3.8-27b`.
+
+### AQ. AI Provider Resilience & Fast Fallback (OpenRouter 402, Gemini Timeout & Mistral 429)
+- **Symptom 1 (OpenRouter 402 Insufficient Credits)**: When calling OpenRouter with `openai/gpt-4o`, requests failed with HTTP 402 (`"This request requires more credits, or fewer max_tokens. You requested up to 400 tokens, but can only afford 393."`).
+- **Symptom 2 (Excessive Fallback Latency / Gemini Timeout)**: If OpenRouter stalled or failed, the user experienced a 60+ second hang because Gemini and OpenRouter were configured with 30s-45s timeouts (`AbortSignal.timeout(45000)`).
+- **Symptom 3 (Mistral 429 Rate Limit)**: Mistral free tier returned HTTP 429 (`Rate limit exceeded`), causing bulk extraction in `/api/process-batch` to fail.
+- **Resolution**:
+  1. **Aggressive Low-Latency Timeouts**:
+     - Reduced text/structured timeouts from 30s-45s down to 6s-8s (`OpenRouter: 7s`, `Groq: 6s`, `Gemini: 8s`, `Mistral: 7s`).
+     - Vision timeouts reduced from 45s down to 10s-12s.
+  2. **Automatic OpenRouter 402 Free Model Fallback**:
+     - When OpenRouter returns 402 (credit limit reached for paid model), it immediately retries with `meta-llama/llama-3.3-70b-instruct:free` ($0 cost, 0 credits required).
+     - Default `OPENROUTER_MODEL` in `.env.local` set to `meta-llama/llama-3.3-70b-instruct:free`.
+  3. **Sub-second Groq Priority in Fallback Chain**:
+     - In `attemptOrder` across `generateText`, `generateStructuredData`, and `extractFromImage`, Groq (`openai/gpt-oss-20b` for text, `qwen/qwen3.8-27b` for vision) is placed as the immediate second provider (`[primary, Groq, ...]`).
+     - If OpenRouter or any primary provider fails, Groq takes over in < 500ms with its 14,400 daily request limits.
+  4. **Mistral 429 Backoff & Automatic Downgrade**:
+     - On HTTP 429, Mistral backs off 800ms and retries with `mistral-small-latest`. If still rate limited, it smoothly falls over to Groq or Gemini without terminating batch processing.
+
+### AR. Comprehensive AI Engine & Extraction Console Logging Architecture
+- **Goal**: Full observability into which AI is generating or parsing, which provider is being queried, exact millisecond durations, error causes (e.g. 402, 429, 404), automatic fallback activations, and deterministic heuristic fallback outcomes.
+- **Implementation**:
+  1. **AI Engine Telemetry (`src/lib/ai.ts`)**:
+     - Distinct prefixes: `[AI Engine: generateText]`, `[AI Engine: generateStructuredData]`, and `[AI Engine: extractFromImage]`.
+     - Logs primary selection and failover pipeline order (`Pipeline: GROQ -> OPENROUTER -> GEMINI -> MISTRAL`).
+     - Logs individual step attempts (`⏳ Querying Groq...`), models, and exact millisecond duration (`duration = Date.now() - startTime`).
+     - Logs sub-fallbacks (e.g. OpenRouter 402 free model retry, Mistral 429 rate limit backoff, Groq 404 model reroute).
+     - Logs success payload metrics (character count, parsed JSON keys, lead counts).
+  2. **API Route Telemetry**:
+     - `/api/process-batch`: Logs batch size, AI bulk extraction status, and per-lead save logs tagged with source (`[Source: AI Extracted]` vs `[Source: Heuristic Rule Fallback]`).
+     - `/api/generate-email`: Logs 100% exact match template detection (0 token cost) vs dynamic AI copywriting, generated subject lines, and fallback role template usage.
+     - `/api/parse-text`, `/api/extract-emails`, `/api/extract-image`, `/api/generate-default-template`: Detailed logging of inputs, matching results, and database operations.
+
+### AS. Extracted-to-Generated Email Draft Generation Flow & Visual Telemetry
+- **Symptom / Confusion**: When viewing the "Extracted" tab and clicking "Write AI Email", the lead changed status to "generated" and vanished from the filtered table. A 600ms timer (`handleSelectContact`) then automatically jumped to the next ungenerated lead, while the feedback toast was placed offscreen at the bottom of the composer. Users were disoriented by the abrupt flash and could not find where their draft went.
+- **Resolution**:
+  1. **Eliminated Auto-Advance Jump**: Removed the automatic switch to the next lead. The composer stays anchored on the newly generated contact so the user can immediately review and edit the draft.
+  2. **Generation Pacing**: Enforced a minimum 800ms loading duration with a clear loading spinner and status message (`Writing Personalized Outreach Pitch...`).
+  3. **Automatic Tab Sync**: When generating an email while in the `extracted` filter tab, the app automatically switches `statusFilter` to `'generated'`. The lead remains visible and highlighted in the table with its green "Generated" badge.
+  4. **Prominent Top Notification Banner**: Moved `feedbackMsg` to the top of the composer inputs (directly above Subject line). Displays a green banner (`Email Draft Ready to Review! 🎉 [Status: Generated]`) with a button (`Write next lead (X left) ➔`) for manual progression.
+
+### AT. AI Email Newline Unescaping & Strict Unicode Dash Standardization
+- **Symptom**:
+  1. AI generated emails contained literal `\n\n` characters in the body text (e.g., `Hi Nirmal,\n\nI am a B.E. CSE graduate...`) instead of actual carriage returns / paragraph breaks.
+  2. Subject lines returned by LLMs (e.g. Groq) used Unicode en-dashes (`–`, `\u2013`) or em-dashes (`—`) instead of standard ASCII hyphens (`-`) (e.g., `"AI Engineer Application – Mannat Gupta"`).
+- **Root Cause**:
+  1. In `/api/generate-email/route.ts`, prompt instructions specified `"You MUST use \\n\\n to separate paragraphs... Escape newlines properly for valid JSON."`, which prompted certain LLMs (Groq `openai/gpt-oss-20b`, Mistral, Qwen) to double-escape backslashes (`\\n\\n`). When parsed by `JSON.parse`, the string preserved literal `\` and `n` characters.
+  2. The sanitization pipeline (`cleanText`) split on `'\n'`, which failed to split strings containing literal escaped `\n` characters.
+  3. `cleanAndParseJSON` in `src/lib/ai.ts` did not sanitize string fields, and console logging on `aiResult.subject` happened before any text cleaning was applied.
+- **Resolution**:
+  1. **Recursive JSON String Sanitization (`src/lib/ai.ts`)**: Updated `cleanAndParseJSON` to recursively sanitize all string values in parsed JSON payloads: unescaping literal `\r\n` and `\n` into real linebreaks (`\n`), and replacing Unicode dashes (`\u2010-\u2015\u2212`) with standard ASCII hyphens (`-`).
+  2. **Prompt Hardening (`src/app/api/generate-email/route.ts`)**: Updated prompt instructions to forbid em-dashes and en-dashes explicitly (`STRICT DASH RULE: DO NOT use em dashes (—) or en dashes (–)... ONLY use a standard keyboard hyphen (-)`), and removed confusing `Escape newlines properly` wording.
+  3. **Multi-Stage Sanitization (`cleanText`)**: Moved `cleanText` before `aiResult` handling so `aiResult.subject` and `aiResult.body` are sanitized immediately upon reception and before any console logging or database persistence.
+  4. **Database Auto-Healing (`GET /api/contacts`)**: Added an auto-healing layer in `GET /api/contacts` that detects contacts containing literal `\n` or Unicode dashes, sanitizes their in-memory representation, and batch-updates MongoDB records in the background.
+  5. **Client-Side Safeguards (`src/app/(app)/contacts/page.tsx`)**: Added `sanitizeDisplayEmailText` across `handleSelectContact`, `generateEmail`, and `handleSendSingle` to ensure clean multiline display in the email editor.
+
+### AU. Removal of Duplicate Bottom-Right Floating Loader Banner
+- **Symptom**: During bulk generation or sending operations, users saw two concurrent loading indicators on `/contacts`: the top inline progress bar (`PERSONALIZING DRAFT... 21%`) and a floating dark card anchored at the bottom right corner (`GENERATING AI DRAFTS 8/39`).
+- **Resolution**: Removed the floating widget from `src/context/BulkActionContext.tsx`, consolidating user feedback into the single, full-width top progress banner on `/contacts` to eliminate visual duplication and avoid covering the draft composer buttons.
+
+### AV. Automatic Tab Transition & Empty-State Recovery for Extracted Leads
+- **Symptom**: After running "Generate All Drafts" on the `EXTRACTED` tab, all extracted leads were converted to `status: 'generated'`. Because the UI remained stranded on the `EXTRACTED` tab (now count 0), the left table displayed an empty dead-end (`No recruiters found`), while the right composer displayed a stale pre-generation card (`Amantya Technologies [Extracted]` / `Ready to Write Email Pitch`).
+- **Root Cause**:
+  1. `handleBulkGenerate` did not automatically change `statusFilter` to `'generated'` upon completion.
+  2. `contacts/page.tsx` did not refresh `selectedContact` when store contacts updated their statuses.
+  3. The table empty state did not offer an action to view generated drafts.
+- **Resolution**:
+  1. **Automatic Navigation on Bulk Generation**: `handleBulkGenerate` automatically switches `statusFilter` to `'generated'`, syncs `localStorage`, and selects the first generated lead.
+  2. **Reactive Empty-Tab Healing**: Added a reactive effect that automatically switches to `'generated'` when `statusFilter === 'extracted'`, `extractedCount === 0`, and `generatedCount > 0`.
+  3. **Live Selected Contact Sync**: Enhanced `storeContacts` effect to refresh `selectedContact` and `emailFields` whenever the selected contact's status, subject, or body updates in the global store.
+  4. **Contextual Action Buttons**: Enhanced the empty state view with a 1-click `Review Generated Drafts (X) ➔` CTA button, and collapses the composer when 0 leads are in view.
+
+### AW. Status Filter Tab Reordering & "Extra" Dropdown Grouping
+- **Decision**: Grouped the 7 status filters in `src/app/(app)/contacts/page.tsx` into primary workflow tabs (`ALL`, `EXTRACTED`, `GENERATED`, `FAILED`) and moved secondary/in-flight statuses (`GENERATING`, `SENDING`, `SENT`) into an "Extra ▾" dropdown menu.
+- **Rationale**: An alphabetical list of 7 tabs caused visual crowding and placed `FAILED` before `GENERATED`. Keeping the 4 primary working tabs front-and-center provides a clean, sequential pipeline (`ALL` → `EXTRACTED` → `GENERATED` → `FAILED`), while keeping `SENT` and transit states organized within the Extra dropdown. The Extra button dynamically reflects the selected status when active.
+
+### AX. Top-Right Floating 5-Second Generation & Action Toast System
+- **Decision**: Relocated generation, save, and send status notifications from an inline banner inside the composer into a floating top-right toast (`fixed top-6 right-6 z-50`). Added automatic 5-second dismissal (`showToast`) with an animated `@keyframes toastProgress` countdown bar and an `X` dismiss button.
+- **Rationale**: The inline banner squished the Subject and Body inputs, reducing visible textarea lines. Moving notifications to the top right keeps the email composer spacious. Dynamically differentiating messages between initial generation (`Email Draft Ready to Review! 🎉`) and re-generation (`Email Draft Regenerated! ⚡`) confirms to the user that their update action succeeded.
+
 ---
 
 ## 4. Current Status: What's Done

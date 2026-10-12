@@ -445,3 +445,12 @@ a.bg-primary,
 .animation-delay-300 {
   animation-delay: 300ms;
 }
+
+@keyframes toastProgress {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}

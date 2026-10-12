@@ -10,8 +10,13 @@ import { deduplicateEmailBody } from '@/lib/roleUtils';
 function cleanGeneratedEmailText(text: string): string {
   if (!text) return '';
 
-  // 1. Standardize all em-dashes (—), en-dashes (–), and non-breaking hyphens (‑) to standard '-'
-  let cleaned = text.replace(/[\u2014\u2013\u2011]/g, '-');
+  // 1. Unescape any literal \r\n or \n characters and standardize all dashes (—, –, ‑) to standard '-'
+  let cleaned = text
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\\r/g, '')
+    .replace(/\\t/g, ' ')
+    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
 
   // 2. Strip rule leakage, instruction headers, checklist validation lines, or meta-comments
   const lines = cleaned.split('\n');
@@ -181,9 +186,11 @@ Best regards,
 ${signatureName}
 ${signatureLinks || '[Links]'}`;
 
+    console.log(`[Template Generator] ✍️ Generating default role template for candidate "${signatureName}", target role: "${targetRoleName}". Primary AI: ${primaryAI.toUpperCase()}...`);
     const template = await generateText(systemPrompt, true, primaryAI);
 
     if (!template) {
+      console.warn('[Template Generator] ⚠️ AI returned empty template text.');
       return NextResponse.json({ error: 'Failed to generate template' }, { status: 500 });
     }
 
@@ -201,9 +208,11 @@ ${signatureLinks || '[Links]'}`;
     }
 
     rawTemplate = cleanGeneratedEmailText(rawTemplate);
+    console.log(`[Template Generator] ✅ Template generated successfully (${rawTemplate.length} chars). Subject: "${subject}"`);
 
     return NextResponse.json({ subject, template: rawTemplate });
   } catch (error: any) {
+    console.error(`[Template Generator] ❌ Template generation failed: ${error.message}`);
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
