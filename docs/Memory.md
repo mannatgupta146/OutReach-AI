@@ -451,6 +451,26 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Root Cause**: The recruiter's mail server ran out of mailbox storage capacity and rejected the incoming email. The message and resume attachment were delivered properly by Gmail, but could not be stored in the recipient's overflowing inbox.
 - **Resolution**: Added documentation and diagnostic guidance explaining that 552 quota bounces originate from the recipient's mail provider rather than candidate Google OAuth settings, advising candidates to reach out to an alternative team member at the target organization.
 
+### BC. Review Leads Navigation Extracted Priority & Latest Contact Auto-Select
+- **Symptom**: When clicking "Review Leads ↗" from the dashboard, the contacts page sometimes retained the previously active filter tab (such as all, generated or sent) and did not consistently open the newly extracted lead.
+- **Root Cause**: `latestParam === 'true'` did not enforce filtering by `status === 'extracted'`, and dashboard links did not pass `status=extracted`. If localStorage had a previous tab stored, it opened the latest candidate within that previous tab instead.
+- **Resolution**: Updated all dashboard "Review Leads" links to pass `/contacts?status=extracted&latest=true` and seed `jobreach_contacts_status` to `'extracted'`. In `contacts/page.tsx`, if `latestParam === 'true'`, the restore engine explicitly isolates extracted leads, opens the latest one (`extractedCandidates[0]`), ensures `statusFilter` is `'extracted'`, and scrolls the row into view, while cleaning up `?latest=true` from the address bar so tab switching remains smooth.
+
+### BD. Outbound SMTP ECONNECTION / CONN Resets & Multi-Port Fallback Architecture
+- **Symptom**: Outbound email dispatch failed with `500` error: `Error: Connection closed unexpectedly { code: 'ECONNECTION', command: 'CONN' }` occurring after 2.9 to 3.3 seconds.
+- **Root Cause**:
+  1. Setting `pool: true` in per-request Next.js route handlers leaves unclosed TCP connection pools. Google's SMTP servers (`smtp.gmail.com`) abruptly terminate idle pooled sockets, and subsequent requests attempting to reuse the dead pool receive TCP RST packets at the greeting handshake (`command: 'CONN'`).
+  2. `service: 'gmail'` forces port 465 SSL. Under Node.js default dual-stack DNS resolution, IPv6 is resolved first. Unrouted IPv6 packets on local networks or ISPs cause a ~3 second timeout before aborting.
+  3. The catch block attempted to call `await req.json()` on an already-consumed request stream, causing an unhandled stream disturbance.
+- **Resolution**:
+  1. Removed `pool: true` in favor of discrete single-connection transports closed cleanly in a `finally` block (`activeTransporter.close()`).
+  2. Enforced IPv4 via `family: 4` in Nodemailer configuration to eliminate IPv6 DNS routing delays.
+  3. Built dual-port automatic fallback: attempts RFC 6409 standard port 587 (STARTTLS), and if a network or socket error occurs (`ECONNECTION`, `CONN`, `ETIMEDOUT`), immediately retries on port 465 (SSL).
+  4. Added automatic credential failover: if OAuth token exchange fails or is rejected, and `SMTP_PASS` is defined in `.env.local`, the dispatcher automatically falls back to direct Gmail App Password authentication.
+  5. Scoped `currentContact` to update contact status to `failed` cleanly without re-reading the consumed request stream.
+  6. Replicated the same resilient connection logic in `/api/settings/test-smtp`.
+  7. Authored `docs/GoogleOAuthProductionSetup.md` containing the pre-deployment checklist, Google Cloud Console production publishing steps, and instructions for safely removing SMTP App Passwords post-deployment.
+
 ---
 
 ## 4. Current Status: What's Done

@@ -208,6 +208,7 @@ export default function Dashboard() {
         });
         if (data.count > 0) {
           localStorage.removeItem('jobreach_contacts_selected');
+          localStorage.setItem('jobreach_contacts_status', 'extracted');
           if (entryMode === 'paste') setPasteText('');
           else {
             setManualEmail('');
@@ -274,6 +275,7 @@ export default function Dashboard() {
 
       if (!cancelBatchRef.current && totalCreated > 0) {
         localStorage.removeItem('jobreach_contacts_selected');
+        localStorage.setItem('jobreach_contacts_status', 'extracted');
         setManualMessage({ text: `Successfully processed and saved ${totalCreated} contacts!`, type: 'success' });
         setPasteText('');
       } else if (!cancelBatchRef.current) {
@@ -328,6 +330,7 @@ export default function Dashboard() {
       if (!isPdf || !data.batchData) {
         if (data.count > 0) {
           localStorage.removeItem('jobreach_contacts_selected');
+          localStorage.setItem('jobreach_contacts_status', 'extracted');
         }
         setUploadMessage({
           text: data.message || `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
@@ -391,6 +394,7 @@ export default function Dashboard() {
 
       if (!cancelBatchRef.current && totalCreated > 0) {
         localStorage.removeItem('jobreach_contacts_selected');
+        localStorage.setItem('jobreach_contacts_status', 'extracted');
         setUploadMessage({ text: `Successfully processed and saved ${totalCreated} contacts from the PDF!`, type: 'success' });
         setLeadsFile(null);
       } else if (!cancelBatchRef.current) {
@@ -607,8 +611,11 @@ export default function Dashboard() {
                   {uploadMessage.type === 'success' && (
                     <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
                       <Link
-                        href="/contacts?latest=true"
-                        onClick={() => localStorage.removeItem('jobreach_contacts_selected')}
+                        href="/contacts?status=extracted&latest=true"
+                        onClick={() => {
+                          localStorage.removeItem('jobreach_contacts_selected');
+                          localStorage.setItem('jobreach_contacts_status', 'extracted');
+                        }}
                         className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
                       >
                         Review Leads ↗
@@ -788,8 +795,11 @@ export default function Dashboard() {
                   {manualMessage.type === 'success' && (
                     <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
                       <Link
-                        href="/contacts?latest=true"
-                        onClick={() => localStorage.removeItem('jobreach_contacts_selected')}
+                        href="/contacts?status=extracted&latest=true"
+                        onClick={() => {
+                          localStorage.removeItem('jobreach_contacts_selected');
+                          localStorage.setItem('jobreach_contacts_status', 'extracted');
+                        }}
                         className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
                       >
                         Review Leads ↗
@@ -918,8 +928,13 @@ export default function Dashboard() {
             <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
-            href="/contacts?latest=true"
-            onClick={() => localStorage.removeItem('jobreach_contacts_selected')}
+            href={stats.extracted > 0 ? "/contacts?status=extracted&latest=true" : "/contacts?latest=true"}
+            onClick={() => {
+              localStorage.removeItem('jobreach_contacts_selected');
+              if (stats.extracted > 0) {
+                localStorage.setItem('jobreach_contacts_status', 'extracted');
+              }
+            }}
             className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-sm font-medium transition-all flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
           >
             Review & Send Emails {stats.extracted > 0 && `(${stats.extracted} Extracted)`}

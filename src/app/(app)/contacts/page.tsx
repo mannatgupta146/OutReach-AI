@@ -306,18 +306,36 @@ function ContactsWorkspaceContent() {
 
   // Sync statusFilter to/from localStorage cleanly without wiping on mount
   useEffect(() => {
+    const statusParam = searchParams?.get('status');
+    const latestParam = searchParams?.get('latest');
+
     if (!isStatusFilterRestored.current) {
       isStatusFilterRestored.current = true;
-      const statusParam = searchParams?.get('status');
       const savedStatus = localStorage.getItem('jobreach_contacts_status');
       if (statusParam) {
         setStatusFilter(statusParam);
         localStorage.setItem('jobreach_contacts_status', statusParam);
+      } else if (latestParam === 'true') {
+        setStatusFilter('extracted');
+        localStorage.setItem('jobreach_contacts_status', 'extracted');
       } else if (savedStatus) {
         setStatusFilter(savedStatus);
       }
       return;
     }
+
+    if (statusParam && statusParam !== statusFilter) {
+      setStatusFilter(statusParam);
+      localStorage.setItem('jobreach_contacts_status', statusParam);
+      return;
+    }
+
+    if (latestParam === 'true' && statusFilter !== 'extracted') {
+      setStatusFilter('extracted');
+      localStorage.setItem('jobreach_contacts_status', 'extracted');
+      return;
+    }
+
     if (statusFilter) {
       localStorage.setItem('jobreach_contacts_status', statusFilter);
     }
@@ -413,6 +431,7 @@ function ContactsWorkspaceContent() {
   const hasRestoredInitialContact = useRef(false);
   const selectedContactRef = useRef<Contact | null>(null);
   selectedContactRef.current = selectedContact;
+  const prevLatestParamRef = useRef<string | null>(null);
 
   // Restore/select contact once contacts are loaded
   // Priority: 1) URL search parameter match, 2) saved localStorage contact, 3) first contact in filter
@@ -421,6 +440,7 @@ function ContactsWorkspaceContent() {
       const searchParam = searchParams?.get('search')?.trim().toLowerCase();
       const idParam = searchParams?.get('id');
       const latestParam = searchParams?.get('latest');
+      const isLatestReview = latestParam === 'true';
 
       if (searchParam || idParam) {
         const match = (storeContacts as Contact[]).find(c =>
@@ -446,7 +466,7 @@ function ContactsWorkspaceContent() {
 
       // If a contact is already selected and still exists, anchor to it without jumping
       // (Unless latest=true was requested to specifically review the newest lead)
-      if (selectedContactRef.current && latestParam !== 'true') {
+      if (selectedContactRef.current && !isLatestReview) {
         const stillExists = (storeContacts as Contact[]).some(c => c._id === selectedContactRef.current?._id);
         if (stillExists) {
           hasRestoredInitialContact.current = true;
@@ -454,34 +474,58 @@ function ContactsWorkspaceContent() {
         }
       }
 
-      // If already restored once on mount, don't re-run restore logic on list updates
-      if (hasRestoredInitialContact.current && latestParam !== 'true') {
+      // If already restored once on mount and not a fresh latest review request, don't re-run
+      if (hasRestoredInitialContact.current && (!isLatestReview || prevLatestParamRef.current === 'true')) {
         return;
       }
       hasRestoredInitialContact.current = true;
+      if (isLatestReview) {
+        prevLatestParamRef.current = 'true';
+      }
 
-      const activeTab = statusFilter;
-      const savedId = localStorage.getItem('jobreach_contacts_selected');
-
-      const filterCandidates = (storeContacts as Contact[]).filter(c => {
-        if (activeTab === 'all') return true;
-        return c.status === activeTab;
-      });
-
-      const sortedCandidates = [...filterCandidates].sort(
-        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      );
-
-      const latestCandidate = sortedCandidates[0];
-
-      // If coming via "Review Leads" (?latest=true) or new lead added, always open the latest candidate
       let toOpen: Contact | undefined;
-      if (latestParam === 'true') {
-        toOpen = latestCandidate;
+
+      if (isLatestReview) {
+        // "Review Leads" requested: ALWAYS open EXTRACTED leads first, and pick the LATEST ONE!
+        const extractedCandidates = (storeContacts as Contact[])
+          .filter(c => c.status === 'extracted')
+          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+        if (extractedCandidates.length > 0) {
+          toOpen = extractedCandidates[0];
+          if (statusFilter !== 'extracted') {
+            setStatusFilter('extracted');
+            localStorage.setItem('jobreach_contacts_status', 'extracted');
+          }
+        } else {
+          // If no extracted leads exist, fall back to latest candidate in current filter or store
+          const currentFilterCandidates = (storeContacts as Contact[])
+            .filter(c => statusFilter === 'all' || c.status === statusFilter)
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          toOpen = currentFilterCandidates[0] || (storeContacts as Contact[])[0];
+        }
+
+        // Clean up ?latest=true query parameter so user can switch tabs freely afterwards
+        if (typeof window !== 'undefined' && window.location.search.includes('latest=')) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('latest');
+          window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
+        }
       } else {
+        const activeTab = statusFilter;
+        const savedId = localStorage.getItem('jobreach_contacts_selected');
+
+        const filterCandidates = (storeContacts as Contact[]).filter(c => {
+          if (activeTab === 'all') return true;
+          return c.status === activeTab;
+        });
+
+        const sortedCandidates = [...filterCandidates].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+
+        const latestCandidate = sortedCandidates[0];
         const savedInFilter = savedId ? sortedCandidates.find(c => c._id === savedId) : null;
-        // If a saved contact exists and is indeed the latest, use it.
-        // If a newer lead was added (savedInFilter is not the latest), always pick the latest lead!
         if (savedInFilter && latestCandidate && savedInFilter._id === latestCandidate._id) {
           toOpen = savedInFilter;
         } else {
@@ -497,9 +541,19 @@ function ContactsWorkspaceContent() {
             row.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }
         }, 200);
+        setTimeout(() => {
+          const row = document.getElementById(`contact-row-${toOpen._id}`);
+          if (row) {
+            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 400);
       } else {
         // If 0 contacts match activeTab, close composer panel cleanly!
         closeComposer();
+      }
+    } else {
+      if (searchParams?.get('latest') !== 'true') {
+        prevLatestParamRef.current = null;
       }
     }
   }, [contactsLoaded, storeContacts, statusFilter, searchParams]);
@@ -522,6 +576,10 @@ function ContactsWorkspaceContent() {
         setShowAddModal(false);
         setFormData({ name: '', email: '', company: '', role: '' });
         if (data.contact) {
+          if (statusFilter !== 'all' && statusFilter !== 'extracted') {
+            setStatusFilter('extracted');
+            localStorage.setItem('jobreach_contacts_status', 'extracted');
+          }
           handleSelectContact(data.contact);
         }
       } else {
