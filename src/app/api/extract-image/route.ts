@@ -63,7 +63,7 @@ Return the extracted details in JSON format exactly matching this structure: { "
       // Clean up emails (remove trailing punctuation like periods from sentences, but keep valid commas if multiple)
       const email = lead.email
         .split(',')
-        .map((e: string) => e.trim().toLowerCase().replace(/[.,;:]+$/, ''))
+        .map((e: string) => e.trim().replace(/[.,;:]+$/, ''))
         .filter((e: string) => e.includes('@'))
         .join(', ');
 
@@ -75,7 +75,8 @@ Return the extracted details in JSON format exactly matching this structure: { "
       const company = !isGenericCompany(rawComp, email) ? rawComp.trim() : '';
       const role = sanitizeTargetRole(lead.role);
 
-      let contact = await Contact.findOne({ email });
+      const escapedEmail = email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      let contact = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });
 
       if (contact) {
         duplicateCount++;

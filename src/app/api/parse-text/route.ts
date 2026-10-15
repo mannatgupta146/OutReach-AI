@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
 
     // ── Route A: single manual email entry ──────────────────────────────────
     if (manualEmail) {
-      const emailsList = manualEmail.split(/[,;]/).map((e: string) => e.trim().toLowerCase()).filter(Boolean);
+      const emailsList = manualEmail.split(/[,;]/).map((e: string) => e.trim()).filter(Boolean);
       const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
       
       for (const email of emailsList) {
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       const skippedEmails = [];
 
       for (const e of emailsList) {
-        const existing = await Contact.findOne({ email: e });
+        const existing = await Contact.findOne({ email: { $regex: new RegExp(`^${e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') } });
         if (existing) {
           skippedEmails.push(e);
           continue;
@@ -87,7 +87,17 @@ export async function POST(req: NextRequest) {
 
     const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
     const foundEmails = text.match(emailRegex) || [];
-    const uniqueEmails = Array.from(new Set(foundEmails.map((e: string) => e.toLowerCase()))) as string[];
+    
+    // Deduplicate emails case-insensitively while preserving original casing (e.g. Shruti.n@myfrido.com)
+    const uniqueEmailsMap = new Map<string, string>();
+    for (const e of foundEmails) {
+      const trimmed = e.trim();
+      const lower = trimmed.toLowerCase();
+      if (!uniqueEmailsMap.has(lower)) {
+        uniqueEmailsMap.set(lower, trimmed);
+      }
+    }
+    const uniqueEmails = Array.from(uniqueEmailsMap.values());
 
     if (uniqueEmails.length === 0) {
       return NextResponse.json({
@@ -102,8 +112,9 @@ export async function POST(req: NextRequest) {
     const validEmails = uniqueEmails;
     const invalidCount = 0;
 
-    // Fast bulk check for duplicate emails already saved in the database
-    const existingContacts = await Contact.find({ email: { $in: validEmails } }, { email: 1 }).lean();
+    // Fast bulk check for duplicate emails already saved in the database (case-insensitive)
+    const emailRegexList = validEmails.map(e => new RegExp(`^${e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
+    const existingContacts = await Contact.find({ email: { $in: emailRegexList } }, { email: 1 }).lean();
     const existingEmails = new Set(existingContacts.map((c: any) => c.email.toLowerCase()));
     
     const nonDuplicateEmails = validEmails.filter(e => !existingEmails.has(e.toLowerCase()));
@@ -122,7 +133,7 @@ export async function POST(req: NextRequest) {
     const lowerText = text.toLowerCase();
     // Map emails to their first index in the text to sort them by appearance
     const emailOccurrences = nonDuplicateEmails
-      .map(e => ({ email: e, index: lowerText.indexOf(e) }))
+      .map(e => ({ email: e, index: lowerText.indexOf(e.toLowerCase()) }))
       .filter(occ => occ.index !== -1)
       .sort((a, b) => a.index - b.index);
 

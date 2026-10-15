@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   Filter,
   Mail,
+  MailPlus,
   Send,
   Sparkles,
   Save,
@@ -303,43 +304,47 @@ function ContactsWorkspaceContent() {
 
   // Load contacts + profile via store (no-op if already cached)
   const isStatusFilterRestored = useRef(false);
+  const appliedSearchParamsRef = useRef<string | null>(null);
 
-  // Sync statusFilter to/from localStorage cleanly without wiping on mount
+  // Sync statusFilter from URL searchParams on navigation, or restore from localStorage on mount
   useEffect(() => {
+    const currentParamsStr = searchParams?.toString() || '';
     const statusParam = searchParams?.get('status');
     const latestParam = searchParams?.get('latest');
 
-    if (!isStatusFilterRestored.current) {
-      isStatusFilterRestored.current = true;
-      const savedStatus = localStorage.getItem('jobreach_contacts_status');
+    // Only process when searchParams changes or on initial mount
+    if (appliedSearchParamsRef.current !== currentParamsStr) {
+      appliedSearchParamsRef.current = currentParamsStr;
+
+      const savedStatus = typeof window !== 'undefined' ? localStorage.getItem('jobreach_contacts_status') : null;
+
       if (statusParam) {
         setStatusFilter(statusParam);
         localStorage.setItem('jobreach_contacts_status', statusParam);
       } else if (latestParam === 'true') {
         setStatusFilter('extracted');
         localStorage.setItem('jobreach_contacts_status', 'extracted');
-      } else if (savedStatus) {
+      } else if (!isStatusFilterRestored.current && savedStatus) {
         setStatusFilter(savedStatus);
       }
-      return;
-    }
+      isStatusFilterRestored.current = true;
 
-    if (statusParam && statusParam !== statusFilter) {
-      setStatusFilter(statusParam);
-      localStorage.setItem('jobreach_contacts_status', statusParam);
-      return;
+      // Clean up ?status= and ?latest= from the URL so they do not linger and cause infinite render loops
+      if (typeof window !== 'undefined' && (statusParam || latestParam)) {
+        const url = new URL(window.location.href);
+        if (statusParam) url.searchParams.delete('status');
+        if (latestParam) url.searchParams.delete('latest');
+        window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
+      }
     }
+  }, [searchParams]);
 
-    if (latestParam === 'true' && statusFilter !== 'extracted') {
-      setStatusFilter('extracted');
-      localStorage.setItem('jobreach_contacts_status', 'extracted');
-      return;
-    }
-
-    if (statusFilter) {
+  // Persist statusFilter changes to localStorage cleanly without re-triggering searchParams
+  useEffect(() => {
+    if (statusFilter && isStatusFilterRestored.current) {
       localStorage.setItem('jobreach_contacts_status', statusFilter);
     }
-  }, [statusFilter, searchParams]);
+  }, [statusFilter]);
 
   // Load contacts + profile via store (no-op if already cached)
   useEffect(() => {
@@ -505,10 +510,11 @@ function ContactsWorkspaceContent() {
           toOpen = currentFilterCandidates[0] || (storeContacts as Contact[])[0];
         }
 
-        // Clean up ?latest=true query parameter so user can switch tabs freely afterwards
-        if (typeof window !== 'undefined' && window.location.search.includes('latest=')) {
+        // Clean up ?latest=true and ?status= query parameter so user can switch tabs freely afterwards
+        if (typeof window !== 'undefined' && (window.location.search.includes('latest=') || window.location.search.includes('status='))) {
           const url = new URL(window.location.href);
           url.searchParams.delete('latest');
+          url.searchParams.delete('status');
           window.history.replaceState(null, '', url.pathname + (url.search ? url.search : ''));
         }
       } else {
@@ -1806,16 +1812,16 @@ function ContactsWorkspaceContent() {
                 {selectedContact.status === 'extracted' && !generatingSingle ? (
                   /* Empty email state */
                   <div className="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-4 animate-fade-in">
-                    <div className="w-14 h-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shadow-xs">
-                      <Sparkles className="w-7 h-7 text-purple-600 animate-pulse" />
+                    <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center shadow-xs">
+                      <MailPlus className="w-7 h-7 text-primary" />
                     </div>
                     <div>
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-stone-100 text-stone-600 border border-stone-200 mb-2">
                         <span>Lead Status: Extracted</span>
                       </div>
                       <h3 className="text-base font-bold text-stone-900">Ready to Write Email Pitch</h3>
-                      <p className="text-xs text-stone-500 max-w-sm mt-1 leading-relaxed">
-                        OutReach AI will synthesize this recruiter's requirements with your resume to generate a personalized cold email. Once written, this contact will move to your <strong>Generated</strong> list for review.
+                      <p className="text-xs text-stone-500 max-w-xs mt-1 leading-relaxed">
+                        Generate a tailored cold email pitch matching this role with your resume.
                       </p>
                     </div>
                     <button

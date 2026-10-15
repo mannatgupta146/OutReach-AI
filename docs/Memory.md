@@ -476,6 +476,26 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Root Cause**: The client-side table sorting and server-side MongoDB query ordered records by `createdAt: -1` rather than computing the contact's most recent activity milestone.
 - **Resolution**: Created `getContactEffectiveTime` in `src/lib/roleUtils.ts` returning `Math.max(sentTime, updatedTime, createdTime)`, explicitly excluding `openedAt` and `repliedAt` so recipient telemetry does not distort workflow ordering. Updated `GET /api/contacts` and `src/app/(app)/contacts/page.tsx` so table sorting, tab restores, auto-selections, and date range filters all evaluate the contact's latest activity timestamp. In Analytics, re-engineered `getContactSentDate` and all metric filters to rely strictly on `c.status === 'sent' && c.sentAt`, completely removing `updatedAt` fallbacks.
 
+### BF. Recruiter Email Exact Casing Preservation & Case-Insensitive Deduplication Architecture
+- **Symptom**: Recruiter email addresses entered or extracted from job postings (such as `Shruti.n@myfrido.com` from a Frido job post) were previously forced to lowercase (`shruti.n@myfrido.com`) across parsing pipelines and client preview badging. The user requested that exact uppercase styling be preserved without causing duplicate database collisions.
+- **Root Cause**: Email extraction routines across text parsing, image OCR, and dashboard typing listeners mapped all regex matches through `.toLowerCase()` prior to deduplication and database creation.
+- **Resolution**: Implemented case-preserving deduplication using `uniqueEmailsMap` to retain original casing strings. Upgraded database lookups across `parse-text`, `extract-emails`, `extract-image`, and `contacts` to anchored case-insensitive regular expressions (`{ $regex: new RegExp(`^${escaped}$`, 'i') }`). Updated Dashboard live detection to display exact casing in email chips while deduplicating case-insensitively.
+
+### BG. OpenRouter Deprecated Free Model Slug Resolution & Dynamic Smart Router Migration
+- **Symptom**: Querying OpenRouter during AI structured data extraction failed with `404 {"error":{"message":"This model is unavailable for free. The paid version is available now - use this slug instead: meta-llama/llama-3.3-70b-instruct","code":404}}`.
+- **Root Cause**: OpenRouter discontinued its free `:free` variant for Llama 3.3 70B, making it paid-only. Furthermore, OpenRouter error handling in `ai.ts` previously only caught status code `402` ("Insufficient Credits") before attempting a fallback model, so a `404` error threw immediately. Additionally, the fallback model variable `OPENROUTER_FREE_MODEL` was hardcoded to the same deprecated slug.
+- **Resolution**: Added `resolveOpenRouterModel` in `src/lib/ai.ts` to intercept deprecated free model slugs and automatically route them to OpenRouter's official dynamic free router slug `openrouter/free`. Set `OPENROUTER_FREE_MODEL = 'openrouter/free'`. Updated OpenRouter request handlers across `generateText`, `generateStructuredData`, and `extractFromImage` to catch both `402` and `404` responses and retry with the smart fallback before cascading to secondary providers (Groq, Gemini, or Mistral). Synchronized `.env.local` to `OPENROUTER_MODEL=openrouter/free`.
+
+### BH. Extracted Lead Composer Empty State UI Polish & Icon Redesign
+- **Symptom**: The empty email composer state for newly extracted contacts displayed a generic animated purple sparkle icon and an overly verbose 28-word description.
+- **Root Cause**: Placeholder copy written during initial prototyping was overly detailed and the `Sparkles` icon did not clearly signal an outreach draft waiting to be written.
+- **Resolution**: Updated `src/app/(app)/contacts/page.tsx` to replace `Sparkles` with `MailPlus` inside an on-brand container (`bg-primary/10 border-primary/20 text-primary`) and reduced the description to a concise single sentence: "Generate a tailored cold email pitch matching this role with your resume."
+
+### BI. Contacts Workspace Infinite Re-Render & Update Depth Elimination
+- **Symptom**: React threw `Maximum update depth exceeded. This can happen when a component calls setState inside useEffect... at ContactsWorkspaceContent.useEffect (src/app/(app)/contacts/page.tsx:328:7)`.
+- **Root Cause**: In `contacts/page.tsx`, the URL query parameter sync effect depended on `[statusFilter, searchParams]`. If a query parameter was in the URL (such as `?status=extracted`) and any event switched `statusFilter` to another tab, the effect immediately saw `statusParam !== statusFilter` and re-invoked `setStatusFilter`, clashing in an infinite loop.
+- **Resolution**: Decoupled query parameter synchronization from `statusFilter` by binding the effect strictly to `[searchParams]` and guarding execution with `appliedSearchParamsRef`. Isolated `localStorage` writing into an independent persistence effect. Added query parameter cleanup via `window.history.replaceState` so navigation directives do not linger in the location bar.
+
 ---
 
 ## 4. Current Status: What's Done

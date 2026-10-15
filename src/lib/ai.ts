@@ -22,7 +22,21 @@ function resolveGroqModel(rawModel?: string): string {
   return trimmed;
 }
 
-const OPENROUTER_FREE_MODEL = 'meta-llama/llama-3.3-70b-instruct:free';
+function resolveOpenRouterModel(rawModel?: string): string {
+  const trimmed = (rawModel || process.env.OPENROUTER_MODEL || '').trim();
+  if (
+    !trimmed ||
+    trimmed === 'meta-llama/llama-3.3-70b-instruct:free' ||
+    trimmed === 'meta-llama/llama-3.1-8b-instruct:free' ||
+    trimmed === 'meta-llama/llama-3-8b-instruct:free' ||
+    (trimmed.endsWith(':free') && (trimmed.includes('llama-3.3') || trimmed.includes('llama-3.1')))
+  ) {
+    return 'openrouter/free';
+  }
+  return trimmed;
+}
+
+const OPENROUTER_FREE_MODEL = 'openrouter/free';
 
 export async function generateText(
   prompt: string,
@@ -39,7 +53,7 @@ export async function generateText(
   const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
+  const openrouterModel = resolveOpenRouterModel();
 
   let lastError: Error | null = null;
 
@@ -61,8 +75,9 @@ export async function generateText(
       signal: AbortSignal.timeout(7000)
     });
 
-    if (!response.ok && response.status === 402) {
-      console.warn(`[AI Engine: generateText] ⚠️ OpenRouter 402 Insufficient Credits for ${openrouterModel}. Immediately retrying with free model (${OPENROUTER_FREE_MODEL})...`);
+    if (!response.ok && (response.status === 402 || response.status === 404)) {
+      const fallbackModel = (openrouterModel === OPENROUTER_FREE_MODEL) ? 'meta-llama/llama-3.3-70b-instruct' : OPENROUTER_FREE_MODEL;
+      console.warn(`[AI Engine: generateText] ⚠️ OpenRouter ${response.status} for ${openrouterModel}. Immediately retrying with fallback model (${fallbackModel})...`);
       response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -72,7 +87,7 @@ export async function generateText(
           'X-Title': 'JobReach AI'
         },
         body: JSON.stringify({
-          model: OPENROUTER_FREE_MODEL,
+          model: fallbackModel,
           messages: [{ role: 'user', content: prompt }],
           max_tokens: 400
         }),
@@ -303,7 +318,7 @@ export async function generateStructuredData(
   const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
+  const openrouterModel = resolveOpenRouterModel();
 
   let lastError: Error | null = null;
 
@@ -486,8 +501,9 @@ export async function generateStructuredData(
       signal: AbortSignal.timeout(7000)
     });
 
-    if (!response.ok && response.status === 402) {
-      console.warn(`[AI Engine: generateStructuredData] ⚠️ OpenRouter 402 insufficient credits for ${openrouterModel}. Immediately attempting free model (${OPENROUTER_FREE_MODEL})...`);
+    if (!response.ok && (response.status === 402 || response.status === 404)) {
+      const fallbackModel = (openrouterModel === OPENROUTER_FREE_MODEL) ? 'meta-llama/llama-3.3-70b-instruct' : OPENROUTER_FREE_MODEL;
+      console.warn(`[AI Engine: generateStructuredData] ⚠️ OpenRouter ${response.status} for ${openrouterModel}. Immediately attempting fallback model (${fallbackModel})...`);
       response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -497,7 +513,7 @@ export async function generateStructuredData(
           'X-Title': 'JobReach AI'
         },
         body: JSON.stringify({
-          model: OPENROUTER_FREE_MODEL,
+          model: fallbackModel,
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
           max_tokens: 400
@@ -591,7 +607,7 @@ export async function extractFromImage(
   const groqModel = (process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b').trim();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModel = (process.env.OPENROUTER_MODEL || 'openai/gpt-4o').trim();
+  const openrouterModel = resolveOpenRouterModel();
 
   let lastError: Error | null = null;
 
@@ -789,8 +805,8 @@ export async function extractFromImage(
       signal: AbortSignal.timeout(10000)
     });
 
-    if (!response.ok && response.status === 402) {
-      console.warn('[AI Engine: extractFromImage] ⚠️ OpenRouter Vision 402 insufficient credits. Attempting free vision model...');
+    if (!response.ok && (response.status === 402 || response.status === 404)) {
+      console.warn('[AI Engine: extractFromImage] ⚠️ OpenRouter Vision insufficient credits or model unavailable. Attempting free vision model...');
       response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
@@ -800,7 +816,7 @@ export async function extractFromImage(
           'X-Title': 'JobReach AI'
         },
         body: JSON.stringify({
-          model: 'meta-llama/llama-3.2-11b-vision-instruct:free',
+          model: OPENROUTER_FREE_MODEL,
           messages: [
             {
               role: 'user',

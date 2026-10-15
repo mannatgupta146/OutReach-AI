@@ -106,7 +106,16 @@ export default function Dashboard() {
     if (entryMode === 'paste') {
       const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
       const matches = pasteText.match(emailRegex) || [];
-      const uniqueEmails = Array.from(new Set(matches.map(e => e.toLowerCase())));
+      const seen = new Set<string>();
+      const uniqueEmails: string[] = [];
+      for (const m of matches) {
+        const trimmed = m.trim();
+        const lower = trimmed.toLowerCase();
+        if (!seen.has(lower)) {
+          seen.add(lower);
+          uniqueEmails.push(trimmed);
+        }
+      }
       setDetectedEmails(uniqueEmails);
 
       if (pasteText.trim() === '') {
@@ -669,7 +678,17 @@ export default function Dashboard() {
                       setPasteText(text);
                       const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
                       const found = text.match(emailRegex) || [];
-                      setDetectedEmails(Array.from(new Set(found.map(em => em.toLowerCase()))));
+                      const seen = new Set<string>();
+                      const unique: string[] = [];
+                      for (const m of found) {
+                        const trimmed = m.trim();
+                        const lower = trimmed.toLowerCase();
+                        if (!seen.has(lower)) {
+                          seen.add(lower);
+                          unique.push(trimmed);
+                        }
+                      }
+                      setDetectedEmails(unique);
                     }}
                     placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."
                     className="w-full flex-1 min-h-24 glass-input px-4 py-3 rounded-xl text-xs resize-none font-mono leading-relaxed"

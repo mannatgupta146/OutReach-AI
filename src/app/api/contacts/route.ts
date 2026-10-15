@@ -98,14 +98,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'The email address domain does not exist or cannot receive emails (missing MX records).' }, { status: 400 });
     }
 
-    // Check if email already exists
-    const existing = await Contact.findOne({ email });
+    // Check if email already exists (case-insensitive check)
+    const trimmedEmail = email.trim();
+    const escapedEmail = trimmedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existing = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });
     if (existing) {
       return NextResponse.json({ error: 'Contact with this email already exists' }, { status: 400 });
     }
 
     const contact = await Contact.create({
-      email,
+      email: trimmedEmail,
       name,
       company,
       role: sanitizeTargetRole(role),
