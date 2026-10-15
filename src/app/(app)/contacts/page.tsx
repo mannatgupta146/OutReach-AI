@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { isHRRole, sanitizeTargetRole } from '@/lib/roleUtils';
+import { isHRRole, sanitizeTargetRole, getContactEffectiveTime } from '@/lib/roleUtils';
 import { useSearchParams } from 'next/navigation';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
 import {
@@ -489,7 +489,7 @@ function ContactsWorkspaceContent() {
         // "Review Leads" requested: ALWAYS open EXTRACTED leads first, and pick the LATEST ONE!
         const extractedCandidates = (storeContacts as Contact[])
           .filter(c => c.status === 'extracted')
-          .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
 
         if (extractedCandidates.length > 0) {
           toOpen = extractedCandidates[0];
@@ -501,7 +501,7 @@ function ContactsWorkspaceContent() {
           // If no extracted leads exist, fall back to latest candidate in current filter or store
           const currentFilterCandidates = (storeContacts as Contact[])
             .filter(c => statusFilter === 'all' || c.status === statusFilter)
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
           toOpen = currentFilterCandidates[0] || (storeContacts as Contact[])[0];
         }
 
@@ -521,7 +521,7 @@ function ContactsWorkspaceContent() {
         });
 
         const sortedCandidates = [...filterCandidates].sort(
-          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          (a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a)
         );
 
         const latestCandidate = sortedCandidates[0];
@@ -656,7 +656,7 @@ function ContactsWorkspaceContent() {
             // Find next best contact in the same filter to open, otherwise close cleanly
             const nextInFilter = updatedContacts
               .filter(c => statusFilter === 'all' || c.status === statusFilter)
-              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+              .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a))[0];
 
             if (nextInFilter) {
               handleSelectContact(nextInFilter);
@@ -1102,14 +1102,15 @@ function ContactsWorkspaceContent() {
         : contact.status === statusFilter;
 
     let matchesDate = true;
+    const effectiveTime = getContactEffectiveTime(contact);
     if (filterStartDate) {
-      matchesDate = matchesDate && new Date(contact.createdAt) >= new Date(filterStartDate);
+      matchesDate = matchesDate && effectiveTime >= new Date(filterStartDate).getTime();
     }
     if (filterEndDate) {
       // Add 1 day to end date to include the entire end date day
       const end = new Date(filterEndDate);
       end.setDate(end.getDate() + 1);
-      matchesDate = matchesDate && new Date(contact.createdAt) < end;
+      matchesDate = matchesDate && effectiveTime < end.getTime();
     }
 
     let matchesRole = true;
@@ -1134,8 +1135,8 @@ function ContactsWorkspaceContent() {
       const recB = (b.name || '').toLowerCase();
       return sortDir === 'asc' ? recA.localeCompare(recB) : recB.localeCompare(recA);
     } else {
-      const dateA = new Date(a.createdAt).getTime();
-      const dateB = new Date(b.createdAt).getTime();
+      const dateA = getContactEffectiveTime(a);
+      const dateB = getContactEffectiveTime(b);
       return sortDir === 'asc' ? dateA - dateB : dateB - dateA;
     }
   });
@@ -1160,7 +1161,7 @@ function ContactsWorkspaceContent() {
     // Compute candidates fresh from raw contacts (avoids stale filteredContacts closure)
     const candidates = contacts
       .filter(c => statusFilter === 'all' || c.status === statusFilter)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
 
     if (candidates.length > 0) {
       handleSelectContact(candidates[0]);

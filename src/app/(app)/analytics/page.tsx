@@ -60,9 +60,9 @@ export default function AnalyticsDashboard() {
     const endStr = today.toISOString().split('T')[0];
 
     if (days === null) {
-      const sentContactsList = contacts.filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt));
+      const sentContactsList = contacts.filter(c => c.status === 'sent' && c.sentAt);
       const oldestDate = sentContactsList.length > 0
-        ? new Date(Math.min(...sentContactsList.map(c => new Date(c.sentAt || c.updatedAt).getTime())))
+        ? new Date(Math.min(...sentContactsList.map(c => new Date(c.sentAt!).getTime())))
         : new Date();
       oldestDate.setMinutes(oldestDate.getMinutes() - oldestDate.getTimezoneOffset());
       setPdfStartDate(oldestDate.toISOString().split('T')[0]);
@@ -142,20 +142,17 @@ export default function AnalyticsDashboard() {
   const bounceRate = sentEmails > 0 ? Math.round((bouncedEmails / sentEmails) * 100) : 0;
   const replyRate = sentEmails > 0 ? Math.round((repliedEmails / sentEmails) * 100) : 0;
 
-  // Helper to get the canonical sent timestamp for a contact
-  // If an email was resent, contact.sentAt is updated to the latest dispatch date and time
+  // Helper to get the canonical sent timestamp for a contact strictly on the basis of sent time
   const getContactSentDate = (c: any): Date | null => {
     if (c.sentAt) return new Date(c.sentAt);
-    if (c.status === 'sent' && c.updatedAt) return new Date(c.updatedAt);
-    if (c.status === 'sent' && c.createdAt) return new Date(c.createdAt);
     return null;
   };
 
   // Calculate Weekly Stats relative to today so the graph is always anchored to the current date
-  const sentContactsList = contacts.filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt));
+  const sentContactsList = contacts.filter(c => c.status === 'sent' && c.sentAt);
   const latestDate = new Date();
   const oldestDate = sentContactsList.length > 0
-    ? new Date(Math.min(...sentContactsList.map(c => new Date(c.sentAt || c.updatedAt).getTime())))
+    ? new Date(Math.min(...sentContactsList.map(c => new Date(c.sentAt!).getTime())))
     : new Date();
 
   const startOfToday = new Date(latestDate);
@@ -244,7 +241,7 @@ export default function AnalyticsDashboard() {
   }
 
   contacts
-    .filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt))
+    .filter(c => c.status === 'sent' && c.sentAt)
     .forEach(contact => {
       const date = getContactSentDate(contact);
       if (!date) return;
@@ -478,7 +475,7 @@ export default function AnalyticsDashboard() {
           companies: []
         });
       }
-      pdfContacts.filter(c => c.status === 'sent' && (c.sentAt || c.updatedAt)).forEach(c => {
+      pdfContacts.filter(c => c.status === 'sent' && c.sentAt).forEach(c => {
         const d = getContactSentDate(c);
         if (!d) return;
         const key = d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });

@@ -12,6 +12,28 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 36. Chronological Activity-Based Contact Sorting across "All" and Filter Views
+- **What was done**:
+  - **Symptom / User Requirement**: In the Leads table (especially in the "All" tab), contacts were strictly sorted by their initial extraction timestamp (`createdAt`). If a contact was extracted earlier (e.g. at 3:00 PM) but sent later (e.g. at 4:00 PM), it remained down in the list below older un-sent contacts rather than rising to the top. The user requested that the most recently active or sent contact always stay at the top ("keep latest one upper in all, like extracted at 3 but sent at last so it will be at first, time wise keep").
+  - **Resolution**:
+    1. **Unified Effective Time Utility (`getContactEffectiveTime` in `src/lib/roleUtils.ts`)**:
+       - Implemented `getContactEffectiveTime(contact)` strictly evaluating `sentAt`, `updatedAt`, and `createdAt`.
+       - Excluded `openedAt` and `repliedAt` from modifying contact positions, ensuring sorting reflects direct candidate workflow actions.
+       - Prioritizes `sentAt` for sent leads and `Math.max(updatedAt, createdAt)` for in-flight or newly extracted leads.
+    2. **Strict `sentAt` Basis in Analytics (`src/app/(app)/analytics/page.tsx`)**:
+       - Re-engineered `getContactSentDate` to strictly return `c.sentAt` (no `updatedAt` or `createdAt` fallbacks).
+       - Bounded all velocity graphs, period aggregations and PDF exports exclusively to `c.status === 'sent' && c.sentAt`.
+    3. **API Sorting (`src/app/api/contacts/route.ts`)**:
+       - Updated MongoDB query to sort by `{ updatedAt: -1, createdAt: -1 }`.
+       - Applied `getContactEffectiveTime` sorting to the contacts array before returning JSON response so all client pages receive leads ordered by latest activity.
+    4. **Leads Table & Date Filter Integration (`src/app/(app)/contacts/page.tsx`)**:
+       - Updated table column sorting when `sortField === 'date'` to compare `getContactEffectiveTime(a)` and `getContactEffectiveTime(b)` in both descending and ascending modes.
+       - Updated candidate selection on tab switches and restores to pick the latest active lead in that tab.
+       - Updated advanced date range filter (`matchesDate`) to compare against `getContactEffectiveTime` so contacts sent today match "Today" even if extracted on an earlier date.
+- **Tech Stack**: Next.js App Router, TypeScript, React Hooks, Mongoose.
+
+---
+
 ### 35. Outbound SMTP Socket Connection Resilience: Eliminate ECONNECTION / CONN Resets & Implement Multi-Port Fallback
 - **What was done**:
   - **Symptom / User Requirement**: During email sending, `/api/send-email` threw `500` server errors:

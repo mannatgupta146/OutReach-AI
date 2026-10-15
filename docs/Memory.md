@@ -471,6 +471,11 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   6. Replicated the same resilient connection logic in `/api/settings/test-smtp`.
   7. Authored `docs/GoogleOAuthProductionSetup.md` containing the pre-deployment checklist, Google Cloud Console production publishing steps, and instructions for safely removing SMTP App Passwords post-deployment.
 
+### BE. Chronological Activity-Based Contact Sorting & Strict SentAt Analytics Bounding
+- **Symptom**: In the Leads table, sorting by date defaulted exclusively to `createdAt`. When a contact was extracted hours or days prior but sent just moments ago, it stayed buried under older un-sent contacts in the "All" tab. Furthermore, Analytics required strict bounding to the true `sentAt` timestamp rather than `updatedAt`.
+- **Root Cause**: The client-side table sorting and server-side MongoDB query ordered records by `createdAt: -1` rather than computing the contact's most recent activity milestone.
+- **Resolution**: Created `getContactEffectiveTime` in `src/lib/roleUtils.ts` returning `Math.max(sentTime, updatedTime, createdTime)`, explicitly excluding `openedAt` and `repliedAt` so recipient telemetry does not distort workflow ordering. Updated `GET /api/contacts` and `src/app/(app)/contacts/page.tsx` so table sorting, tab restores, auto-selections, and date range filters all evaluate the contact's latest activity timestamp. In Analytics, re-engineered `getContactSentDate` and all metric filters to rely strictly on `c.status === 'sent' && c.sentAt`, completely removing `updatedAt` fallbacks.
+
 ---
 
 ## 4. Current Status: What's Done

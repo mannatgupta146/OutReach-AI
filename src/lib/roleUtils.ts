@@ -432,4 +432,22 @@ export const deduplicateEmailBody = (text?: string): string => {
   return trimmed;
 };
 
+/**
+ * Computes the effective latest activity timestamp for a contact.
+ * Prioritizes sentAt (if dispatched), followed by updatedAt and createdAt.
+ * This ensures that a contact extracted at 3:00 PM but sent at 4:00 PM is sorted at the very top,
+ * while excluding openedAt and repliedAt from affecting the chronological order.
+ */
+export const getContactEffectiveTime = (contact: any): number => {
+  if (!contact) return 0;
+  if (contact.status === 'sent' && contact.sentAt) {
+    return new Date(contact.sentAt).getTime();
+  }
+  const sentTime = contact.sentAt ? new Date(contact.sentAt).getTime() : 0;
+  const updatedTime = contact.updatedAt ? new Date(contact.updatedAt).getTime() : 0;
+  const createdTime = contact.createdAt ? new Date(contact.createdAt).getTime() : 0;
+  return Math.max(sentTime, updatedTime, createdTime);
+};
+
+
 

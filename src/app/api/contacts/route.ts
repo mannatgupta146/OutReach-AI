@@ -3,7 +3,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, isGenericCompany } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +29,7 @@ export async function GET() {
     ]);
 
     // 2. Fetch contacts as lean JS objects for maximum speed
-    const contacts = await Contact.find({}).sort({ createdAt: -1 }).lean();
+    const contacts = await Contact.find({}).sort({ updatedAt: -1, createdAt: -1 }).lean();
 
     // 3. Auto-heal any contacts containing literal escaped \n or non-standard dashes (–, —)
     const sanitizeContactText = (str?: string): string => {
@@ -71,6 +71,9 @@ export async function GET() {
     if (staleUpdates.length > 0) {
       Promise.all(staleUpdates).catch(err => console.error('[Contacts] Auto-heal background update failed:', err));
     }
+
+    // Sort contacts by effective activity time (latest action / sentAt / updatedAt / createdAt first)
+    contacts.sort((a: any, b: any) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
 
     return NextResponse.json({ contacts });
   } catch (error: any) {
