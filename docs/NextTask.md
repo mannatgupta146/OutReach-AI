@@ -7,7 +7,7 @@ This document details the implementation strategies, API requirements, and schem
 ## 1. Feature Specifications & Architectures
 
 ### A. Context-Aware Adaptive AI Prompting (Natively Handled)
-- **Status**: **Natively Handled by AI Engine (`gemini-3.6-flash`)**.
+- **Status**: **Natively Handled by AI Engine (`gemini-3.8-flash`)**.
 - **Details**: Explicit manual tone-shifter controls are redundant. The AI generation engine dynamically evaluates candidate biography, recipient role (e.g. Intern, Senior, Director, Recruiter), company context, and raw job descriptions to automatically adapt tone, brevity, and technical depth without requiring manual UI configuration.
 
 ---

@@ -517,6 +517,12 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 10. **Live Email Preview Tab**: Integrated a segmented control switch toggle (`Edit Draft` / `Preview Email`) rendering a styled mock desktop email browser containing formatting outputs and active signature URL links.
 11. **Pause & Stop Engine**: Robust concurrency engine with execution locks (`isExecuting` ref) and stop buttons to halt background generation/sending tasks instantly.
 12. **Documentation Suite**: Added root guides (`README.md`) and specification files in `docs/` (`PRD`, `TechStack`, `Architecture`, `Context`, `Memory`, `NextTask`, `OngoingTasks`).
+13. **SMTP Connection Resilience & Multi-Port Fallback**: Eliminated pooled socket drops (`ECONNECTION` / `CONN` resets) via clean single-connection lifecycles, forced IPv4 resolution (`family: 4`) to prevent 3-second IPv6 socket timeouts, automatic RFC 6409 Port 587 STARTTLS / Port 465 SSL failover and automatic Google OAuth to App Password credential fallback.
+14. **Chronological Activity-Based Contact Sorting**: Implemented `getContactEffectiveTime` prioritizing latest candidate milestone (`sentAt`, `updatedAt`, `createdAt`) across Leads table, tab selection restores and date filters, with strict bounding to `c.status === 'sent' && c.sentAt` in Analytics.
+15. **Recruiter Email Exact Casing Preservation**: Case-preserving deduplication (`uniqueEmailsMap`) ensuring email casing (such as `Shruti.n@myfrido.com`) is never forced to lowercase across pasted text, PDF extraction, vision OCR, manual creation and dashboard chips, paired with case-insensitive regular expression database duplicate checks (`$regex: /^...$/i`).
+16. **Dynamic Free AI Smart Routing**: Interception of deprecated or paid-only slugs via `resolveOpenRouterModel`, auto-routing free requests to `openrouter/free` with automatic 402/404 retry fallback.
+17. **Empty State UI Polish**: Streamlined extracted contact composer state with clean `MailPlus` icon and concise single-sentence copy.
+18. **Infinite Re-render Prevention**: Decoupled `useSearchParams` URL directives from reactive `statusFilter` state in the Contacts workspace, preventing `Maximum update depth exceeded` crashes and cleaning query parameters via `window.history.replaceState`.
 
 ---
 
