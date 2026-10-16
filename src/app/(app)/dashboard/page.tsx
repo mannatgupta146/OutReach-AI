@@ -475,9 +475,9 @@ export default function Dashboard() {
 
       {/* Prominent Real-Time Progress Center */}
       {isAnyProgressActive && activeProgress && (
-        <div className="glass-panel border-2 border-primary/25 bg-gradient-to-br from-white via-white to-blue-50/40 rounded-2xl p-5 shadow-lg relative overflow-hidden animate-scale-in">
+        <div className="glass-panel border-2 border-primary/25 bg-linear-to-br from-white via-white to-blue-50/40 rounded-2xl p-5 shadow-lg relative overflow-hidden animate-scale-in">
           {/* Top animated ambient accent bar */}
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-primary" />
+          <div className="absolute top-0 inset-x-0 h-1 bg-linear-to-r from-blue-600 via-indigo-500 to-primary" />
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             {/* Left: Action Icon + Operation Title & Status */}
@@ -535,11 +535,11 @@ export default function Dashboard() {
           <div className="mt-4 pt-1">
             <div className="w-full h-3 bg-stone-100 border border-stone-200/90 rounded-full overflow-hidden p-0.5 shadow-inner relative">
               <div
-                className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 ease-out relative overflow-hidden shadow-sm"
+                className="h-full bg-linear-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 ease-out relative overflow-hidden shadow-sm"
                 style={{ width: `${Math.max(3, Math.min(100, activeProgress.percent))}%` }}
               >
                 {/* Fluid moving light reflection shimmer */}
-                <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
+                <div className="absolute inset-0 w-full h-full bg-linear-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
               </div>
             </div>
           </div>
@@ -771,10 +771,10 @@ export default function Dashboard() {
                   </div>
                   <div className="w-full h-2.5 bg-stone-200/70 rounded-full overflow-hidden p-0.5 border border-stone-200/80 shadow-inner">
                     <div
-                      className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 relative overflow-hidden"
+                      className="h-full bg-linear-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 relative overflow-hidden"
                       style={{ width: `${Math.max(3, batchProgress.total > 0 ? (batchProgress.current / batchProgress.total) * 100 : 0)}%` }}
                     >
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
+                      <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
                     </div>
                   </div>
                   <div className="flex justify-between text-[11px] text-stone-500 font-medium pt-0.5">
@@ -998,10 +998,10 @@ export default function Dashboard() {
                   </div>
                   <div className="w-full h-2.5 bg-stone-200/70 rounded-full overflow-hidden p-0.5 border border-stone-200/80 shadow-inner">
                     <div
-                      className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 relative overflow-hidden"
+                      className="h-full bg-linear-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 relative overflow-hidden"
                       style={{ width: `${Math.max(3, batchProgress.total > 0 ? (batchProgress.current / batchProgress.total) * 100 : 0)}%` }}
                     >
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
+                      <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
                     </div>
                   </div>
                   <div className="flex justify-between text-[11px] text-stone-500 font-medium pt-0.5">
