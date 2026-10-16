@@ -18,7 +18,8 @@ import {
   ScanText,
   AtSign,
   Image,
-  X
+  X,
+  Sparkles
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
 import SmartRoleRecommendation from '@/components/SmartRoleRecommendation';
@@ -29,7 +30,7 @@ import { useBulkAction } from '@/context/BulkActionContext';
 
 export default function Dashboard() {
   const { contacts, contactsLoaded, profile: storeProfile, loadProfile, loadContacts, setProfile: setStoreProfile, invalidateContacts, primaryAI, setPrimaryAI } = useAppStore();
-  const { bulkProcessBatch, bulkStatus } = useBulkAction();
+  const { bulkProcessBatch, bulkStatus, stopBulkAction } = useBulkAction();
 
   // Derive stats from cached contacts
   const stats = {
@@ -422,6 +423,40 @@ export default function Dashboard() {
     }
   };
 
+  // Active progress calculation: local batch processing in dashboard OR global bulk action
+  const isGlobalBulkActive = Boolean(bulkStatus?.inProgress);
+  const isAnyProgressActive = isProcessingBatch || isGlobalBulkActive;
+
+  const activeProgress = isProcessingBatch
+    ? {
+        type: 'extract',
+        title: entryMode === 'upload' ? 'Extracting Recruiter Leads' : 'Parsing Recruiter Contacts',
+        description: entryMode === 'upload'
+          ? 'Scanning document text and extracting candidate context with AI...'
+          : 'Processing extracted emails and saving contacts to database...',
+        current: batchProgress.current,
+        total: batchProgress.total,
+        percent: batchProgress.total > 0 ? Math.round((batchProgress.current / batchProgress.total) * 100) : 0,
+        onStop: handleStopBatch,
+        icon: Users,
+      }
+    : isGlobalBulkActive
+      ? {
+          type: bulkStatus.type,
+          title: bulkStatus.type === 'send'
+            ? 'Sending Cold Email Campaign'
+            : bulkStatus.type === 'generate'
+              ? 'Generating AI Email Drafts'
+              : 'Processing Background Queue',
+          description: bulkStatus.message || 'Processing background queue...',
+          current: bulkStatus.currentIdx,
+          total: bulkStatus.total,
+          percent: bulkStatus.total > 0 ? Math.round((bulkStatus.currentIdx / bulkStatus.total) * 100) : 0,
+          onStop: stopBulkAction,
+          icon: bulkStatus.type === 'send' ? Send : Sparkles,
+        }
+      : null;
+
   return (
     <div className="space-y-5 animate-fade-in pb-10">
       {/* Header section */}
@@ -437,6 +472,94 @@ export default function Dashboard() {
 
 
       </div>
+
+      {/* Prominent Real-Time Progress Center */}
+      {isAnyProgressActive && activeProgress && (
+        <div className="glass-panel border-2 border-primary/25 bg-gradient-to-br from-white via-white to-blue-50/40 rounded-2xl p-5 shadow-lg relative overflow-hidden animate-scale-in">
+          {/* Top animated ambient accent bar */}
+          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-500 to-primary" />
+
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            {/* Left: Action Icon + Operation Title & Status */}
+            <div className="flex items-start sm:items-center gap-3.5 flex-1 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0 text-primary relative shadow-2xs">
+                <activeProgress.icon className="w-5 h-5 animate-pulse" />
+                {/* Pulsing live radar dot */}
+                <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-white"></span>
+                </span>
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base font-bold text-stone-900 tracking-tight">
+                    {activeProgress.title}
+                  </h3>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    Live
+                  </span>
+                </div>
+                <p className="text-xs text-stone-600 mt-0.5 truncate font-medium">
+                  {activeProgress.description}
+                </p>
+              </div>
+            </div>
+
+            {/* Right: Percentage Badge, Count Ratio & Cancel Button */}
+            <div className="flex items-center gap-3 shrink-0 self-end md:self-center">
+              <div className="text-right">
+                <div className="text-xs font-bold text-primary flex items-center justify-end gap-1.5">
+                  <span className="text-base font-extrabold text-stone-900">{activeProgress.percent}%</span>
+                  <span className="text-stone-400">/</span>
+                  <span className="text-stone-600 font-semibold">{activeProgress.current} of {activeProgress.total}</span>
+                </div>
+                <p className="text-[10px] text-stone-400 font-medium">
+                  {activeProgress.total - activeProgress.current > 0 ? `${activeProgress.total - activeProgress.current} remaining` : 'Finalizing...'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={activeProgress.onStop}
+                className="px-3.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 hover:text-red-700 font-bold text-xs rounded-xl border border-red-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              >
+                <X className="w-3.5 h-3.5" />
+                Stop
+              </button>
+            </div>
+          </div>
+
+          {/* High-Tech Progress Track with Smooth Shimmer Animation */}
+          <div className="mt-4 pt-1">
+            <div className="w-full h-3 bg-stone-100 border border-stone-200/90 rounded-full overflow-hidden p-0.5 shadow-inner relative">
+              <div
+                className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 ease-out relative overflow-hidden shadow-sm"
+                style={{ width: `${Math.max(3, Math.min(100, activeProgress.percent))}%` }}
+              >
+                {/* Fluid moving light reflection shimmer */}
+                <div className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
+              </div>
+            </div>
+          </div>
+
+          {/* Micro-status footer */}
+          <div className="flex items-center justify-between text-[11px] text-stone-500 font-medium mt-2.5">
+            <span className="flex items-center gap-1.5">
+              <AlertCircle className="w-3 h-3 text-amber-600" />
+              Keep this browser tab open until the queue completes
+            </span>
+            <Link
+              href="/contacts"
+              className="text-primary hover:text-primary-dark font-semibold hover:underline flex items-center gap-1"
+            >
+              View in Contacts
+              <ArrowRight className="w-3 h-3" />
+            </Link>
+          </div>
+        </div>
+      )}
 
       {/* Metrics Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -634,6 +757,39 @@ export default function Dashboard() {
                 </div>
               )}
 
+              {/* Inline Progress Bar for Upload */}
+              {isProcessingBatch && (
+                <div className="p-3.5 bg-primary/5 rounded-xl border border-primary/20 space-y-2 animate-fade-in shadow-2xs">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-primary flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                      Extracting and saving contacts...
+                    </span>
+                    <span className="font-bold text-stone-900 bg-white px-2 py-0.5 rounded-md border border-card-border shadow-2xs">
+                      {batchProgress.total > 0 ? Math.round((batchProgress.current / batchProgress.total) * 100) : 0}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 bg-stone-200/70 rounded-full overflow-hidden p-0.5 border border-stone-200/80 shadow-inner">
+                    <div
+                      className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 relative overflow-hidden"
+                      style={{ width: `${Math.max(3, batchProgress.total > 0 ? (batchProgress.current / batchProgress.total) * 100 : 0)}%` }}
+                    >
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
+                    </div>
+                  </div>
+                  <div className="flex justify-between text-[11px] text-stone-500 font-medium pt-0.5">
+                    <span>Processed {batchProgress.current} of {batchProgress.total} leads</span>
+                    <button
+                      type="button"
+                      onClick={handleStopBatch}
+                      className="text-red-600 hover:text-red-700 font-bold hover:underline cursor-pointer"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={parsingLeads || !leadsFile || isProcessingBatch}
@@ -828,6 +984,39 @@ export default function Dashboard() {
                 </div>
               )}
 
+              {/* Inline Progress Bar for Paste / Manual */}
+              {isProcessingBatch && (
+                <div className="p-3.5 bg-primary/5 rounded-xl border border-primary/20 space-y-2 animate-fade-in shadow-2xs">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-primary flex items-center gap-1.5">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
+                      Parsing and saving contacts...
+                    </span>
+                    <span className="font-bold text-stone-900 bg-white px-2 py-0.5 rounded-md border border-card-border shadow-2xs">
+                      {batchProgress.total > 0 ? Math.round((batchProgress.current / batchProgress.total) * 100) : 0}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2.5 bg-stone-200/70 rounded-full overflow-hidden p-0.5 border border-stone-200/80 shadow-inner">
+                    <div
+                      className="h-full bg-gradient-to-r from-blue-600 via-indigo-600 to-primary rounded-full transition-all duration-300 relative overflow-hidden"
+                      style={{ width: `${Math.max(3, batchProgress.total > 0 ? (batchProgress.current / batchProgress.total) * 100 : 0)}%` }}
+                    >
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/40 to-transparent animate-progress-shimmer" />
+                    </div>
+                  </div>
+                  <div className="flex justify-between text-[11px] text-stone-500 font-medium pt-0.5">
+                    <span>Processed {batchProgress.current} of {batchProgress.total} contacts</span>
+                    <button
+                      type="button"
+                      onClick={handleStopBatch}
+                      className="text-red-600 hover:text-red-700 font-bold hover:underline cursor-pointer"
+                    >
+                      Stop
+                    </button>
+                  </div>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim()) || isProcessingBatch}
@@ -895,42 +1084,6 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
-
-      {/* Global Processing Banner */}
-      {isProcessingBatch && (
-        <div className="glass-panel border border-primary/20 bg-primary/5 rounded-2xl p-6 relative overflow-hidden flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div 
-            className="absolute top-0 left-0 h-full bg-primary/10 transition-all duration-300" 
-            style={{ width: `${Math.max(2, (batchProgress.current / batchProgress.total) * 100)}%` }} 
-          >
-            <div className="absolute inset-0 bg-white/20 animate-pulse-subtle"></div>
-          </div>
-          
-          <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center gap-4 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 shadow-sm border border-primary/15">
-              <Loader2 className="w-5 h-5 text-primary animate-spin" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-primary uppercase tracking-widest">
-                Processing {batchProgress.current} / {batchProgress.total} Leads
-              </h3>
-              <p className="text-xs text-stone-600 mt-1 flex items-center gap-1.5 font-medium">
-                <AlertCircle className="w-3.5 h-3.5 text-amber-600" /> Keep this tab open until processing finishes.
-              </p>
-            </div>
-          </div>
-          
-          <div className="relative z-10">
-            <button
-              type="button"
-              onClick={handleStopBatch}
-              className="px-4 py-2 bg-error/10 text-error hover:bg-error hover:text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <X className="w-3.5 h-3.5" /> Stop Processing
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Quick Action Navigation panel */}
       <div className="glass-panel rounded-2xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">

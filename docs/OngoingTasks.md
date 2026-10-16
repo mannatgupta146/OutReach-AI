@@ -12,6 +12,28 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 41. Dashboard Real-Time Progress Center & Dynamic Shimmer Track Architecture
+- **What was done**:
+  - **Symptom / User Requirement**: The progress display in the Dashboard was previously a low-contrast background fill (`absolute top-0 left-0 h-full bg-primary/10`) placed down at the very bottom of the page without a dedicated progress track, percentage badge, animated shimmer, or support for background operations. The user requested: "PROGRESS BAR MAKE BETTER IN DAHBOARD ALSO".
+  - **Root Cause**:
+    1. **Lack of Dedicated Progress Element**: The batch processor used a washed-out container tint rather than a standalone progress bar with track geometry, percent counter and remaining count metrics.
+    2. **Missing Background Action Synchronization**: While `useBulkAction()` exposes `bulkStatus` for email generation and outbound campaigns, the Dashboard never rendered active background status, leaving users blind to operations started from Contacts or other views.
+    3. **Suboptimal Bottom Placement**: The processing alert was rendered beneath the profile summary, forcing users to scroll past cards to monitor batch progress.
+  - **Resolution**:
+    1. **Prominent Real-Time Progress Center (`src/app/(app)/dashboard/page.tsx`)**:
+       - Prominently positioned an elevated, glassmorphic progress card right beneath the Dashboard header.
+       - Built unified state evaluation (`isAnyProgressActive` and `activeProgress`) that seamlessly monitors both local Dashboard lead parsing (`isProcessingBatch`) and global background queues (`bulkStatus.inProgress`).
+       - Added dynamic operation icons (`Users` for extraction, `Sparkles` for draft generation, `Send` for outbound dispatches) paired with an animated live emerald radar pulse dot.
+       - Incorporated live progress percentage (`68%`), item count ratios (`17 of 25`), remaining work countdown, direct "Stop Processing" cancellation controls, and a quick-navigation shortcut to Contacts (`View in Contacts ↗`).
+    2. **GPU-Accelerated Shimmer Progress Track (`src/app/globals.css`)**:
+       - Designed a 12px pill track with inner shadow borders (`bg-stone-100 border border-stone-200/90 rounded-full`) and a vibrant gradient fill (`from-blue-600 via-indigo-600 to-primary`).
+       - Created `@keyframes progressShimmer` with `.animate-progress-shimmer` that sweeps a smooth, metallic light reflection across the filled progress bar.
+    3. **Card-Level Inline Progress Feedback**:
+       - Added contextual inline mini progress bars directly inside both the File Leads Upload form and the Paste / Manual Recruiter form right above the submit buttons for instant tactile feedback where the action took place.
+- **Tech Stack**: Next.js App Router, React 19, TypeScript, Tailwind CSS, Lucide Icons.
+
+---
+
 ### 40. Elimination of Maximum Update Depth Exceeded in Contacts Workspace Content
 - **What was done**:
   - **Symptom / User Requirement**: In `src/app/(app)/contacts/page.tsx`, React threw a runtime error:
@@ -110,32 +132,6 @@ This document is a fully independent tracker for active and recently completed i
 
 ---
 
-### 35. Outbound SMTP Socket Connection Resilience: Eliminate ECONNECTION / CONN Resets & Implement Multi-Port Fallback
-- **What was done**:
-  - **Symptom / User Requirement**: During email sending, `/api/send-email` threw `500` server errors:
-    ```
-    Error sending email: Error: Connection closed unexpectedly
-        at ignore-listed frames {
-      code: 'ECONNECTION',
-      command: 'CONN'
-    }
-     POST /api/send-email 500 in 2.9s (next.js: 5ms, application-code: 2.9s)
-    ```
-  - **Root Cause**:
-    1. **Stale Pooled Sockets (`pool: true`)**: The transporter was instantiated inside the request handler with `pool: true`. In per-request serverless and Next.js handlers, connection pools are recreated on every invocation and left open without calling `.close()`. Google's SMTP servers (`smtp.gmail.com`) terminate idle TCP sockets after a short timeout. Subsequent requests trying to acquire or connect through stale socket pools were rejected with `Connection closed unexpectedly` at the initial handshake (`command: 'CONN'`).
-    2. **Port 465 SSL vs Port 587 STARTTLS & IPv6 DNS Timeout**: `service: 'gmail'` forces port 465 SSL. Under Node.js default DNS resolution on macOS and various local networks, IPv6 addresses were attempted first. Unrouted IPv6 packets timed out after ~3 seconds (matching the 2.9s-3.3s in the log) and abruptly reset.
-    3. **Double `req.json()` Stream Consumption in Catch Block**: In the error handler, `await req.json()` was called a second time on the already consumed request stream, which threw a stream disturbance error when trying to mark the contact as failed.
-  - **Resolution**:
-    1. **Removed Socket Pooling**: Removed `pool: true` so each dispatch creates a clean direct socket and terminates it cleanly in a `finally` block (`activeTransporter.close()`).
-    2. **Enforced IPv4 (`family: 4`)**: Configured `family: 4` in Nodemailer options to eliminate 3-second IPv6 socket timeouts.
-    3. **Automatic Dual-Port Fallback (Port 587 STARTTLS <-> Port 465 SSL)**: Defaulted to RFC 6409 standard port 587 with STARTTLS (or configured `SMTP_PORT`), and if a socket connection failure occurs (`ECONNECTION`, `CONN`, `ETIMEDOUT`), the engine automatically retries dispatch via the alternative port (465 SSL).
-    4. **Automatic App Password Auth Failover**: If Google OAuth token authentication fails or is revoked (`invalid_grant`, `EAUTH`) and `SMTP_PASS` is set in `.env.local`, the dispatcher automatically fails over to the direct App Password transport.
-    5. **Scoped Contact Reference**: Preserved `currentContact` reference so the catch block reliably updates the contact status to `failed` and records the error message without attempting to re-read the consumed request body stream.
-    6. **Synchronized Diagnostics**: Applied identical IPv4 enforcement, port fallback and credential failover to `/api/settings/test-smtp` for accurate diagnostics.
-    7. **Production Google OAuth Guide**: Authored `docs/GoogleOAuthProductionSetup.md` documenting the deployment steps to set Google Cloud Console to "In Production", eliminate 7-day token expirations, and safely remove SMTP App Passwords.
-- **Tech Stack**: Next.js App Router, Nodemailer, Google OAuth2, SMTP STARTTLS, MongoDB Mongoose.
----
-
 > [!NOTE]
-> Older task entries (Tasks 1 through 34) have been archived to keep this active implementation tracker clean and focused. All historical architectural decisions, bug resolutions and system design records are permanently preserved in [docs/Memory.md](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md).
+> Older task entries (Tasks 1 through 35) have been archived to keep this active implementation tracker clean and focused. All historical architectural decisions, bug resolutions and system design records are permanently preserved in [docs/Memory.md](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md).
 

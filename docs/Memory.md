@@ -496,6 +496,15 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Root Cause**: In `contacts/page.tsx`, the URL query parameter sync effect depended on `[statusFilter, searchParams]`. If a query parameter was in the URL (such as `?status=extracted`) and any event switched `statusFilter` to another tab, the effect immediately saw `statusParam !== statusFilter` and re-invoked `setStatusFilter`, clashing in an infinite loop.
 - **Resolution**: Decoupled query parameter synchronization from `statusFilter` by binding the effect strictly to `[searchParams]` and guarding execution with `appliedSearchParamsRef`. Isolated `localStorage` writing into an independent persistence effect. Added query parameter cleanup via `window.history.replaceState` so navigation directives do not linger in the location bar.
 
+### BJ. Dashboard Real-Time Progress Center & Dynamic Shimmer Track Architecture
+- **Symptom**: Progress tracking in the Dashboard was previously rendered as an unformatted background box tint (`absolute top-0 left-0 h-full bg-primary/10`) placed down at the very bottom of the page beneath candidate summaries. It lacked a dedicated progress track, percentage display, animated shimmer, and failed to reflect global background email generation or outbound sending operations initiated from Contacts.
+- **Root Cause**: The batch processor relied on a washed-out container tint rather than a structured progress bar component, omitted `bulkStatus` background task integration, and was positioned below the fold.
+- **Resolution**:
+  1. Positioned an elevated, glassmorphic progress card directly below the Dashboard header with dynamic action icons (`Users` for lead parsing, `Sparkles` for AI drafting, `Send` for campaigns) and a live emerald radar pulse dot.
+  2. Built unified dual-mode state evaluation (`isAnyProgressActive` and `activeProgress`) that synchronizes both local batch lead imports and global background queues (`bulkStatus.inProgress`).
+  3. Engineered a GPU-accelerated 12px pill track with smooth gradient fill (`from-blue-600 via-indigo-600 to-primary`) and `@keyframes progressShimmer` sweeping a metallic light sheen across the bar.
+  4. Added contextual inline progress bars directly inside the upload dropzone and text paste forms right above submit buttons for immediate tactile feedback.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -523,6 +532,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 16. **Dynamic Free AI Smart Routing**: Interception of deprecated or paid-only slugs via `resolveOpenRouterModel`, auto-routing free requests to `openrouter/free` with automatic 402/404 retry fallback.
 17. **Empty State UI Polish**: Streamlined extracted contact composer state with clean `MailPlus` icon and concise single-sentence copy.
 18. **Infinite Re-render Prevention**: Decoupled `useSearchParams` URL directives from reactive `statusFilter` state in the Contacts workspace, preventing `Maximum update depth exceeded` crashes and cleaning query parameters via `window.history.replaceState`.
+19. **Dashboard Real-Time Progress Center**: Elevated, glassmorphic progress bar center at top of the dashboard tracking local lead parsing and background email generation / sending operations, equipped with a GPU-accelerated metallic shimmer track and inline form feedback.
 
 ---
 
