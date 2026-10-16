@@ -103,7 +103,8 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
           company: finalCompany,
           role: finalRole,
           rawContext: data.rawContext,
-          status: 'extracted'
+          status: 'extracted',
+          extractedAt: new Date()
         });
         contactsCreatedOrUpdated.push(contact);
 

@@ -53,7 +53,8 @@ export async function POST(req: NextRequest) {
           name: name?.trim() || '',
           role: sanitizeTargetRole(role),
           company: inferredComp !== 'your company' ? inferredComp : validComp,
-          status: 'extracted' 
+          status: 'extracted',
+          extractedAt: new Date()
         });
         createdContacts.push(contact);
       }
@@ -238,7 +239,8 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           company: finalComp,
           role: sanitizeTargetRole(data.role),
           rawContext: data.rawContext,
-          status: 'extracted'
+          status: 'extracted',
+          extractedAt: new Date()
         });
         contactsCreatedOrUpdated.push(contact);
         console.log(`[Parse-Text] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${data.role || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);

@@ -434,19 +434,37 @@ export const deduplicateEmailBody = (text?: string): string => {
 
 /**
  * Computes the effective latest activity timestamp for a contact.
- * Prioritizes sentAt (if dispatched), followed by updatedAt and createdAt.
- * This ensures that a contact extracted at 3:00 PM but sent at 4:00 PM is sorted at the very top,
- * while excluding openedAt and repliedAt from affecting the chronological order.
+ * Prioritizes sentAt (if dispatched), followed by generatedAt (if draft generated),
+ * followed by extractedAt (if extracted), followed by updatedAt and createdAt.
+ * This ensures that the last generated or extracted lead is always sorted as the latest one at the top.
  */
 export const getContactEffectiveTime = (contact: any): number => {
   if (!contact) return 0;
   if (contact.status === 'sent' && contact.sentAt) {
     return new Date(contact.sentAt).getTime();
   }
+  if (contact.status === 'generated') {
+    if (contact.generatedAt) {
+      return new Date(contact.generatedAt).getTime();
+    }
+    const fallbackTime = contact.updatedAt ? new Date(contact.updatedAt).getTime() : 0;
+    const createdTime = contact.createdAt ? new Date(contact.createdAt).getTime() : 0;
+    return Math.max(fallbackTime, createdTime);
+  }
+  if (contact.status === 'extracted') {
+    if (contact.extractedAt) {
+      return new Date(contact.extractedAt).getTime();
+    }
+    const createdTime = contact.createdAt ? new Date(contact.createdAt).getTime() : 0;
+    const fallbackTime = contact.updatedAt ? new Date(contact.updatedAt).getTime() : 0;
+    return Math.max(createdTime, fallbackTime);
+  }
   const sentTime = contact.sentAt ? new Date(contact.sentAt).getTime() : 0;
+  const generatedTime = contact.generatedAt ? new Date(contact.generatedAt).getTime() : 0;
+  const extractedTime = contact.extractedAt ? new Date(contact.extractedAt).getTime() : 0;
   const updatedTime = contact.updatedAt ? new Date(contact.updatedAt).getTime() : 0;
   const createdTime = contact.createdAt ? new Date(contact.createdAt).getTime() : 0;
-  return Math.max(sentTime, updatedTime, createdTime);
+  return Math.max(sentTime, generatedTime, extractedTime, updatedTime, createdTime);
 };
 
 

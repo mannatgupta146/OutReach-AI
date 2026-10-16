@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
 
     if (type === 'bounce') {
       // Find a sent contact that hasn't bounced yet
-      const contact = await Contact.findOne({ status: 'sent', bouncedAt: { $exists: false } });
+      const contact: any = await Contact.findOne({ status: 'sent', bouncedAt: { $exists: false } });
       if (contact) {
         contact.bouncedAt = new Date();
         await contact.save();
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
 
     if (type === 'reply') {
       // Find a sent contact that hasn't replied yet
-      const contact = await Contact.findOne({ status: 'sent', repliedAt: { $exists: false } });
+      const contact: any = await Contact.findOne({ status: 'sent', repliedAt: { $exists: false } });
       if (contact) {
         contact.repliedAt = new Date();
         await contact.save();

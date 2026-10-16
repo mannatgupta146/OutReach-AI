@@ -10,22 +10,7 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
 
-    if (id) {
-      // Background DB update
-      // We don't await this so the response is as fast as possible
-      connectDB().then(async () => {
-        try {
-          const contact = await Contact.findById(id);
-          if (contact && !contact.openedAt) {
-            contact.openedAt = new Date();
-            await contact.save();
-          }
-        } catch (dbErr) {
-          console.error('Error updating openedAt for contact:', id, dbErr);
-        }
-      });
-    }
-
+    // Pixel tracking route for outbound emails
   } catch (err) {
     console.error('Error in track route:', err);
   }

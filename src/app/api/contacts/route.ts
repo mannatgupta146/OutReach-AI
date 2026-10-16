@@ -29,7 +29,7 @@ export async function GET() {
     ]);
 
     // 2. Fetch contacts as lean JS objects for maximum speed
-    const contacts = await Contact.find({}).sort({ updatedAt: -1, createdAt: -1 }).lean();
+    const contacts = await Contact.find({}).sort({ generatedAt: -1, sentAt: -1, extractedAt: -1, updatedAt: -1, createdAt: -1 }).lean();
 
     // 3. Auto-heal any contacts containing literal escaped \n or non-standard dashes (–, —)
     const sanitizeContactText = (str?: string): string => {
@@ -46,6 +46,20 @@ export async function GET() {
     contacts.forEach((c: any) => {
       let changed = false;
       const updateFields: any = {};
+
+      // Auto-heal legacy generated contacts missing explicit generatedAt
+      if (c.status === 'generated' && !c.generatedAt) {
+        c.generatedAt = c.updatedAt || c.createdAt;
+        updateFields.generatedAt = c.generatedAt;
+        changed = true;
+      }
+
+      // Auto-heal legacy contacts missing explicit extractedAt
+      if (!c.extractedAt) {
+        c.extractedAt = c.createdAt || c.updatedAt;
+        updateFields.extractedAt = c.extractedAt;
+        changed = true;
+      }
 
       if (c.body && (c.body.includes('\\n') || c.body.includes('\\r') || /[\u2010-\u2015\u2212]/.test(c.body))) {
         c.body = sanitizeContactText(c.body);
@@ -72,7 +86,7 @@ export async function GET() {
       Promise.all(staleUpdates).catch(err => console.error('[Contacts] Auto-heal background update failed:', err));
     }
 
-    // Sort contacts by effective activity time (latest action / sentAt / updatedAt / createdAt first)
+    // Sort contacts by effective activity time (latest action / sentAt / generatedAt / extractedAt / updatedAt / createdAt first)
     contacts.sort((a: any, b: any) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
 
     return NextResponse.json({ contacts });
@@ -112,6 +126,7 @@ export async function POST(req: NextRequest) {
       company,
       role: sanitizeTargetRole(role),
       status: 'extracted',
+      extractedAt: new Date(),
     });
 
     // Update markdown status tracker
@@ -145,7 +160,18 @@ export async function PUT(req: NextRequest) {
       contact.company = isGenericCompany(company, email || contact.email) ? '' : company.trim();
     }
     if (role !== undefined) contact.role = sanitizeTargetRole(role);
-    if (status !== undefined) contact.status = status;
+    if (status !== undefined) {
+      contact.status = status;
+      if (status === 'generated' && !contact.generatedAt) {
+        contact.generatedAt = new Date();
+      }
+    }
+    if (body.generatedAt !== undefined) {
+      contact.generatedAt = new Date(body.generatedAt);
+    }
+    if (body.extractedAt !== undefined) {
+      contact.extractedAt = new Date(body.extractedAt);
+    }
     if (subject !== undefined) {
       contact.subject = subject
         .replace(/\\r\\n/g, '\n')

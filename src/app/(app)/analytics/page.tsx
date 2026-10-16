@@ -5,10 +5,7 @@ import { isHRRole } from '@/lib/roleUtils';
 import {
   BarChart3,
   Mail,
-  Eye,
   XCircle,
-  MessageCircle,
-  MousePointerClick,
   Activity,
   ArrowRight,
   ChevronLeft,
@@ -130,17 +127,8 @@ export default function AnalyticsDashboard() {
     init();
   }, [contactsLoaded, loadContacts, profileLoaded, loadProfile]);
 
-  // Derive stats from cached contacts
-  const totalLeads = contacts.length;
-  const sentEmails = contacts.filter(c => c.status === 'sent').length;
-  const openedEmails = contacts.filter(c => c.status === 'sent' && c.openedAt).length;
-  const bouncedEmails = contacts.filter(c => c.status === 'sent' && c.bouncedAt).length;
-  const repliedEmails = contacts.filter(c => c.status === 'sent' && c.repliedAt).length;
-  const failedEmails = contacts.filter(c => c.status === 'failed').length;
-
-  const openRate = sentEmails > 0 ? Math.round((openedEmails / sentEmails) * 100) : 0;
-  const bounceRate = sentEmails > 0 ? Math.round((bouncedEmails / sentEmails) * 100) : 0;
-  const replyRate = sentEmails > 0 ? Math.round((repliedEmails / sentEmails) * 100) : 0;
+  // Derive stats from cached contacts strictly based on sent emails with sentAt
+  const sentEmails = contacts.filter(c => c.status === 'sent' && c.sentAt).length;
 
   // Helper to get the canonical sent timestamp for a contact strictly on the basis of sent time
   const getContactSentDate = (c: any): Date | null => {
@@ -344,9 +332,9 @@ export default function AnalyticsDashboard() {
     }
     return 'Other Roles';
   };
-  // Calculate Role Distribution
+  // Calculate Role Distribution strictly based on sent emails
   const roleDataMap = new Map<string, number>();
-  contacts.filter(c => c.status === 'sent').forEach(c => {
+  contacts.filter(c => c.status === 'sent' && c.sentAt).forEach(c => {
     const role = normalizeRole(c.role);
     roleDataMap.set(role, (roleDataMap.get(role) || 0) + 1);
   });
@@ -384,9 +372,9 @@ export default function AnalyticsDashboard() {
   let selectedRoleContacts: typeof contacts = [];
   if (selectedRoleKey) {
     if (selectedRoleKey === 'Other Roles') {
-      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && (normalizeRole(c.role) === 'Other Roles' || !topRoleNames.includes(normalizeRole(c.role))));
+      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && c.sentAt && (normalizeRole(c.role) === 'Other Roles' || !topRoleNames.includes(normalizeRole(c.role))));
     } else {
-      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && normalizeRole(c.role) === selectedRoleKey);
+      selectedRoleContacts = contacts.filter(c => c.status === 'sent' && c.sentAt && normalizeRole(c.role) === selectedRoleKey);
     }
   }
 
@@ -414,17 +402,9 @@ export default function AnalyticsDashboard() {
       });
     }
 
-    const pdfSentEmails = pdfContacts.filter(c => c.status === 'sent').length;
+    const pdfSentEmails = pdfContacts.filter(c => c.status === 'sent' && c.sentAt).length;
     const pdfFailedEmails = pdfContacts.filter(c => c.status === 'failed').length;
     const pdfTotalLeads = pdfContacts.length;
-    const pdfOpenedEmails = pdfContacts.filter(c => c.status === 'sent' && c.openedAt).length;
-    const pdfRepliedEmails = pdfContacts.filter(c => c.status === 'sent' && c.repliedAt).length;
-    const pdfBouncedEmails = pdfContacts.filter(c => c.status === 'sent' && c.bouncedAt).length;
-
-    const pdfOpenRate = pdfSentEmails > 0 ? Math.round((pdfOpenedEmails / pdfSentEmails) * 100) : 0;
-    const pdfReplyRate = pdfSentEmails > 0 ? Math.round((pdfRepliedEmails / pdfSentEmails) * 100) : 0;
-    const pdfBounceRate = pdfSentEmails > 0 ? Math.round((pdfBouncedEmails / pdfSentEmails) * 100) : 0;
-    const pdfDeliveryRate = pdfTotalLeads > 0 ? Math.round((pdfSentEmails / pdfTotalLeads) * 100) : 0;
 
     const refDate = pdfEndDate ? new Date(pdfEndDate) : new Date();
     const startOfRef = new Date(refDate);
@@ -510,7 +490,7 @@ export default function AnalyticsDashboard() {
       }).join('');
 
     const roleDataMap = new Map<string, number>();
-    pdfContacts.filter(c => c.status === 'sent').forEach(c => {
+    pdfContacts.filter(c => c.status === 'sent' && c.sentAt).forEach(c => {
       const role = normalizeRole(c.role);
       roleDataMap.set(role, (roleDataMap.get(role) || 0) + 1);
     });
@@ -551,7 +531,7 @@ export default function AnalyticsDashboard() {
 
     const seenEmails = new Set<string>();
     const contactRowsHTML = pdfContacts
-      .filter(c => c.status === 'sent')
+      .filter(c => c.status === 'sent' && c.sentAt)
       .sort((a, b) => {
         const timeA = (getContactSentDate(a) || new Date(0)).getTime();
         const timeB = (getContactSentDate(b) || new Date(0)).getTime();
@@ -738,7 +718,7 @@ export default function AnalyticsDashboard() {
             Analytics Dashboard
           </h1>
           <p className="text-sm text-stone-500 mt-1.5">
-            Track your campaign success, open rates, and deliverability metrics in real-time using our embedded pixel tracking technology.
+            Track your campaign sending progress, outbound velocity and role distribution in real-time based on sent emails.
           </p>
         </div>
         <button
@@ -1046,7 +1026,7 @@ export default function AnalyticsDashboard() {
                   <PieChartIcon className="w-6 h-6 text-indigo-500" />
                   Recipient Job Titles
                   <span className="text-sm font-bold bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full ml-2">
-                    Total: {contacts.filter(c => c.status === 'sent').length}
+                    Total: {contacts.filter(c => c.status === 'sent' && c.sentAt).length}
                   </span>
                 </h2>
                 <p className="text-sm text-stone-500 mt-1 max-w-xl leading-relaxed">

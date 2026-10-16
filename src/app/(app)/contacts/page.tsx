@@ -54,13 +54,12 @@ interface Contact {
   subject?: string;
   body?: string;
   sentAt?: string;
+  generatedAt?: string;
+  extractedAt?: string;
   error?: string;
   sendAttempts?: number;
   createdAt: string;
   updatedAt: string;
-  openedAt?: string;
-  bouncedAt?: string;
-  repliedAt?: string;
 }
 
 function ContactsWorkspaceContent() {
@@ -296,8 +295,9 @@ function ContactsWorkspaceContent() {
 
   // Helper to sync both local + global store contacts state
   const syncContacts = (list: Contact[]) => {
-    setContacts(list);
-    setStoreContacts(list);
+    const sorted = [...list].sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
+    setContacts(sorted);
+    setStoreContacts(sorted);
   };
 
   const searchParams = useSearchParams();
@@ -396,9 +396,11 @@ function ContactsWorkspaceContent() {
     if (statusFilter === 'extracted' && extractedCount === 0 && generatedCount > 0) {
       setStatusFilter('generated');
       localStorage.setItem('jobreach_contacts_status', 'generated');
-      const firstGenerated = contacts.find(c => c.status === 'generated');
-      if (firstGenerated) {
-        handleSelectContact(firstGenerated);
+      const latestGenerated = [...contacts]
+        .filter(c => c.status === 'generated')
+        .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a))[0];
+      if (latestGenerated) {
+        handleSelectContact(latestGenerated);
       }
     }
   }, [contactsLoaded, contacts, statusFilter]);
@@ -954,9 +956,11 @@ function ContactsWorkspaceContent() {
           setStatusFilter('generated');
           localStorage.setItem('jobreach_contacts_status', 'generated');
 
-          const generatedLeads = freshContacts.filter(c => c.status === 'generated');
-          if (generatedLeads.length > 0) {
-            handleSelectContact(generatedLeads[0]);
+          const sortedGeneratedLeads = [...freshContacts]
+            .filter(c => c.status === 'generated')
+            .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
+          if (sortedGeneratedLeads.length > 0) {
+            handleSelectContact(sortedGeneratedLeads[0]);
           } else {
             closeComposer();
           }
@@ -1686,7 +1690,7 @@ function ContactsWorkspaceContent() {
                           </td>
 
                           {/* Status Badge */}
-                          <td className="py-4 px-3" title={contact.sentAt ? `Sent on ${formatSentAt(contact.sentAt)}` : undefined}>
+                          <td className="py-4 px-3" title={contact.sentAt ? `Sent on ${formatSentAt(contact.sentAt)}` : contact.generatedAt ? `Generated on ${formatSentAt(contact.generatedAt)}` : contact.extractedAt ? `Extracted on ${formatSentAt(contact.extractedAt)}` : undefined}>
                             <div className="flex flex-col items-start gap-1.5">
                               {contact.status === 'sent' ? (
                                 <span className="flex w-fit items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-stone-700 bg-emerald-50/50 border border-emerald-500/30 rounded-full whitespace-nowrap shadow-sm">

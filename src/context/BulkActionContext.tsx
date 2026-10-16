@@ -14,6 +14,8 @@ export interface Contact {
   subject?: string;
   body?: string;
   sentAt?: string;
+  generatedAt?: string;
+  extractedAt?: string;
   error?: string;
 }
 

@@ -1,10 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import Contact from '@/models/Contact';
+import { getContactEffectiveTime } from '@/lib/roleUtils';
 
 export async function updateOutboundStatusMarkdown() {
   try {
-    const contacts = await Contact.find({}).sort({ updatedAt: -1 });
+    const contacts = await Contact.find({}).sort({ generatedAt: -1, sentAt: -1, extractedAt: -1, updatedAt: -1, createdAt: -1 });
     
     const total = contacts.length;
     const sent = contacts.filter(c => c.status === 'sent').length;
@@ -53,7 +54,9 @@ This file is automatically updated in real-time by the OutReach AI agent server.
       }
 
       content += `\n### 3. Pending Outbound Drafts (${generated})\n`;
-      const generatedContacts = contacts.filter(c => c.status === 'generated');
+      const generatedContacts = contacts
+        .filter(c => c.status === 'generated')
+        .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
       if (generatedContacts.length === 0) {
         content += `*No personalized drafts ready to send. Click "Generate" in the composer console.*\n`;
       } else {
@@ -63,7 +66,9 @@ This file is automatically updated in real-time by the OutReach AI agent server.
       }
 
       content += `\n### 4. Raw Leads Pending AI Personalization (${extracted})\n`;
-      const extractedContacts = contacts.filter(c => c.status === 'extracted');
+      const extractedContacts = contacts
+        .filter(c => c.status === 'extracted')
+        .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
       if (extractedContacts.length === 0) {
         content += `*All leads have been drafted or processed.*\n`;
       } else {

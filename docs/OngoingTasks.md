@@ -12,6 +12,66 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 43. Extracted Lead Milestone Timestamp Architecture & Unused Telemetry Schema Cleanup
+- **What was done**:
+  - **Symptom / User Requirement**: Following the `generatedAt` milestone implementation, the user requested the same reverse-chronological ordering for raw extracted leads so that the last extracted lead is always displayed at the top as the latest one. Additionally, the user requested removing three unused tracking fields from the models and state stores ("also for extracted at and no need for these 3 openedAt?: string; bouncedAt?: string; repliedAt?: string; }").
+  - **Root Cause**:
+    1. **Missing `extractedAt` Timestamp**: Lead extraction pipelines across manual creation, text parsing, PDF extraction, vision OCR and batch processing did not stamp an explicit `extractedAt` timestamp, relying on `createdAt` or `updatedAt` which could be mutated on updates.
+    2. **Ambiguous Extracted Sorting**: `getContactEffectiveTime` lacked an explicit branch for `status === 'extracted'`, meaning extracted leads were ordered using fallback timestamps rather than true extraction sequence.
+    3. **Unused Schema Telemetry Bloat**: `openedAt`, `bouncedAt` and `repliedAt` fields remained defined in `IContact`, `ContactSchema` and client `Contact` interfaces despite not being utilized in outbound campaigns.
+  - **Resolution**:
+    1. **Schema & Model Cleanup (`src/models/Contact.ts`, `src/store/appStore.ts`, `src/context/BulkActionContext.tsx` and `src/app/(app)/contacts/page.tsx`)**:
+       - Added `extractedAt?: Date` to `IContact` and `ContactSchema`.
+       - Added `extractedAt?: string` to store types and component interfaces.
+       - Completely removed `openedAt`, `bouncedAt` and `repliedAt` from `IContact`, `ContactSchema`, `appStore.ts` and `contacts/page.tsx`.
+    2. **Universal Extraction Timestamp Stamping across Ingestion Pipelines**:
+       - Stamped `extractedAt: new Date()` in manual creation (`src/app/api/contacts/route.ts`).
+       - Stamped `extractedAt: new Date()` in heuristic and AI text parsing (`src/app/api/parse-text/route.ts`).
+       - Stamped `extractedAt: new Date()` in PDF extraction (`src/app/api/extract-emails/route.ts`).
+       - Stamped `extractedAt: new Date()` in Vision OCR extraction (`src/app/api/extract-image/route.ts`).
+       - Stamped `extractedAt: new Date()` in Dashboard batch processing (`src/app/api/process-batch/route.ts`).
+    3. **Effective Time Milestone & Sorting Alignment (`src/lib/roleUtils.ts`, `src/app/api/contacts/route.ts` and `src/lib/tracker.ts`)**:
+       - Added explicit branch in `getContactEffectiveTime` for `status === 'extracted'` prioritizing `contact.extractedAt`.
+       - Updated `GET /api/contacts` query sort to `{ generatedAt: -1, sentAt: -1, extractedAt: -1, updatedAt: -1, createdAt: -1 }`.
+       - Added auto-heal migration in `GET /api/contacts` for legacy contacts missing `extractedAt`.
+       - Sorted raw leads in `OutboundStatus.md` tracker by `getContactEffectiveTime`.
+    4. **UI Tooltip Extension (`src/app/(app)/contacts/page.tsx`)**:
+       - Added status badge hover tooltip `Extracted on [Date Time]` when `contact.extractedAt` is present.
+    5. **Strict `sentAt` Bounding in Analytics (`src/app/(app)/analytics/page.tsx`)**:
+       - Purged obsolete `openedEmails`, `bouncedEmails` and `repliedEmails` calculations.
+       - Enforced `c.status === 'sent' && c.sentAt` across all Analytics metrics, charts, role distribution breakdowns and PDF export pipelines.
+       - Updated page subtitle to reflect outbound velocity and role distribution rather than pixel tracking.
+- **Tech Stack**: Next.js App Router, React 19, TypeScript, Mongoose, Zustand.
+
+---
+
+### 42. Reverse-Chronological Generated Draft Milestone Ordering & `generatedAt` Architecture
+- **What was done**:
+  - **Symptom / User Requirement**: In the Leads table (specifically in the "Generated" tab and when generating email drafts), the most recently generated contact was not appearing at the top of the list. When generating an email draft for an extracted lead or running batch generation, the newly generated contact appeared out of order rather than as the latest lead on row #1. The user requested: "generated ones are not showing based on order genrated last one should be latest one".
+  - **Root Cause**:
+    1. **Missing `generatedAt` Milestone Field**: The `Contact` model and database schema tracked `sentAt`, `createdAt` and `updatedAt`, but lacked a dedicated `generatedAt` timestamp recording when an email draft was created or regenerated.
+    2. **Ambiguous Activity Sorting**: In `src/lib/roleUtils.ts`, `getContactEffectiveTime` only had a dedicated branch for `sentAt`. For contacts with status `generated`, it fell back to `Math.max(updatedTime, createdTime)`. If an older extracted lead had an older `createdAt` and was edited or re-extracted, `updatedAt` could collide with other operations, preventing reliable reverse-chronological generation ordering.
+    3. **Suboptimal Auto-Selection**: In `src/app/(app)/contacts/page.tsx`, auto-switching to the `generated` tab called `contacts.find(c => c.status === 'generated')` and bulk generation called `freshContacts.filter(c => c.status === 'generated')[0]`. These picked the first (often oldest) generated record rather than the latest generated lead.
+  - **Resolution**:
+    1. **Schema & Model Expansion (`src/models/Contact.ts`, `src/store/appStore.ts` and `src/context/BulkActionContext.tsx`)**:
+       - Added `generatedAt?: Date` to `IContact` and `ContactSchema`.
+       - Added `generatedAt?: string` to client-side store types and bulk action types.
+    2. **Backend Generation Timestamp Stamping & Auto-Healing (`src/app/api/generate-email/route.ts` and `src/app/api/contacts/route.ts`)**:
+       - Stamped `contact.generatedAt = new Date()` upon successful single or bulk email generation.
+       - Updated `GET /api/contacts` to sort queries by `{ generatedAt: -1, sentAt: -1, updatedAt: -1, createdAt: -1 }`.
+       - Added an automatic heal loop in `GET /api/contacts` for legacy generated records missing `generatedAt`, defaulting to `updatedAt || createdAt`.
+       - Updated `PUT /api/contacts` to set `contact.generatedAt = new Date()` when status transitions to `generated`.
+    3. **Milestone Sorting Engine (`src/lib/roleUtils.ts`)**:
+       - Upgraded `getContactEffectiveTime` to prioritize `contact.generatedAt` when `contact.status === 'generated'`, ensuring the latest generated contact always receives the highest sorting score.
+    4. **Client-Side State Synchronization & Auto-Selection (`src/app/(app)/contacts/page.tsx` and `src/lib/tracker.ts`)**:
+       - Upgraded `syncContacts` to sort the in-memory array by effective time so a single generation immediately moves the lead to row #1.
+       - Updated tab auto-switch and bulk generation completion handlers to sort generated leads by `getContactEffectiveTime` descending, guaranteeing the newest generated draft is auto-selected into the composer.
+       - Added hover tooltip `Generated on [Date Time]` on the contact row status cell.
+       - Sorted outbound markdown status tracker generated leads by `getContactEffectiveTime`.
+- **Tech Stack**: Next.js App Router, React 19, TypeScript, Mongoose, Zustand.
+
+---
+
 ### 41. Dashboard Real-Time Progress Center & Dynamic Shimmer Track Architecture
 - **What was done**:
   - **Symptom / User Requirement**: The progress display in the Dashboard was previously a low-contrast background fill (`absolute top-0 left-0 h-full bg-primary/10`) placed down at the very bottom of the page without a dedicated progress track, percentage badge, animated shimmer, or support for background operations. The user requested: "PROGRESS BAR MAKE BETTER IN DAHBOARD ALSO".
@@ -91,47 +151,6 @@ This document is a fully independent tracker for active and recently completed i
 
 ---
 
-### 37. Recruiter Email Exact Casing Preservation & Case-Insensitive Deduplication Architecture
-- **What was done**:
-  - **Symptom / User Requirement**: Recruiter email addresses entered or extracted from job postings (such as `Shruti.n@myfrido.com` from a Frido job post) were previously forced to lowercase (`shruti.n@myfrido.com`) across parsing pipelines and client preview badging. The user requested that exact uppercase styling be preserved ("see mail have uppercase also maybe so domnt laowerdase that update") without causing duplicate database collisions.
-  - **Resolution**:
-    1. **Preserved Original Casing in Text & Manual Entry (`src/app/api/parse-text/route.ts`)**:
-       - Replaced `.toLowerCase()` mapping with a case-preserving `uniqueEmailsMap` that preserves the original uppercase characters while deduplicating case-insensitively.
-       - Upgraded MongoDB duplicate lookup to case-insensitive regular expressions (`$regex: /^...$/i`) so records like `Shruti.n@myfrido.com` match existing entries regardless of case.
-       - Updated substring position locator to case-insensitive matching (`lowerText.indexOf(e.toLowerCase())`).
-    2. **Preserved Casing in PDF & Image OCR Pipelines (`src/app/api/extract-emails/route.ts`, `src/app/api/extract-image/route.ts`)**:
-       - Removed `.toLowerCase()` sanitization from extracted leads in both PDF and Vision OCR pipelines.
-       - Anchored lead lookup to case-insensitive regex queries to maintain duplicate detection safety.
-    3. **Case-Insensitive Manual Creation API (`src/app/api/contacts/route.ts`)**:
-       - Updated `POST /api/contacts` to inspect existing entries via case-insensitive regex while saving the exact casing entered by the user.
-    4. **Client-Side Live Chip & Badge Detection (`src/app/(app)/dashboard/page.tsx`)**:
-       - Updated the live detection `useEffect` and textarea `onChange` handlers on the Dashboard to deduplicate case-insensitively and preserve original casing so badges display `Shruti.n@myfrido.com` exactly as pasted.
-- **Tech Stack**: Next.js App Router, TypeScript, React Hooks, Mongoose Regex Queries.
-
----
-
-### 36. Chronological Activity-Based Contact Sorting across "All" and Filter Views
-- **What was done**:
-  - **Symptom / User Requirement**: In the Leads table (especially in the "All" tab), contacts were strictly sorted by their initial extraction timestamp (`createdAt`). If a contact was extracted earlier (e.g. at 3:00 PM) but sent later (e.g. at 4:00 PM), it remained down in the list below older un-sent contacts rather than rising to the top. The user requested that the most recently active or sent contact always stay at the top ("keep latest one upper in all, like extracted at 3 but sent at last so it will be at first, time wise keep").
-  - **Resolution**:
-    1. **Unified Effective Time Utility (`getContactEffectiveTime` in `src/lib/roleUtils.ts`)**:
-       - Implemented `getContactEffectiveTime(contact)` strictly evaluating `sentAt`, `updatedAt`, and `createdAt`.
-       - Excluded `openedAt` and `repliedAt` from modifying contact positions, ensuring sorting reflects direct candidate workflow actions.
-       - Prioritizes `sentAt` for sent leads and `Math.max(updatedAt, createdAt)` for in-flight or newly extracted leads.
-    2. **Strict `sentAt` Basis in Analytics (`src/app/(app)/analytics/page.tsx`)**:
-       - Re-engineered `getContactSentDate` to strictly return `c.sentAt` (no `updatedAt` or `createdAt` fallbacks).
-       - Bounded all velocity graphs, period aggregations and PDF exports exclusively to `c.status === 'sent' && c.sentAt`.
-    3. **API Sorting (`src/app/api/contacts/route.ts`)**:
-       - Updated MongoDB query to sort by `{ updatedAt: -1, createdAt: -1 }`.
-       - Applied `getContactEffectiveTime` sorting to the contacts array before returning JSON response so all client pages receive leads ordered by latest activity.
-    4. **Leads Table & Date Filter Integration (`src/app/(app)/contacts/page.tsx`)**:
-       - Updated table column sorting when `sortField === 'date'` to compare `getContactEffectiveTime(a)` and `getContactEffectiveTime(b)` in both descending and ascending modes.
-       - Updated candidate selection on tab switches and restores to pick the latest active lead in that tab.
-       - Updated advanced date range filter (`matchesDate`) to compare against `getContactEffectiveTime` so contacts sent today match "Today" even if extracted on an earlier date.
-- **Tech Stack**: Next.js App Router, TypeScript, React Hooks, Mongoose.
-
----
-
 > [!NOTE]
-> Older task entries (Tasks 1 through 35) have been archived to keep this active implementation tracker clean and focused. All historical architectural decisions, bug resolutions and system design records are permanently preserved in [docs/Memory.md](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md).
+> Older task entries (Tasks 1 through 37) have been archived to keep this active implementation tracker clean and focused. All historical architectural decisions, bug resolutions and system design records are permanently preserved in [docs/Memory.md](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md).
 

@@ -98,7 +98,8 @@ Return the extracted details in JSON format exactly matching this structure: { "
           name,
           company,
           role,
-          status: 'extracted'
+          status: 'extracted',
+          extractedAt: new Date()
         });
       }
       console.log(`[Extract-Image] 💾 Lead ${contact.isNew ? 'created' : 'updated'}: ${email} | Name: "${name || 'Hiring Team'}" | Company: "${company}" | Role: "${role || 'Unspecified'}"`);

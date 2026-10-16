@@ -41,12 +41,11 @@ export interface Contact {
   body?: string;
   sendAttempts?: number;
   sentAt?: string;
+  generatedAt?: string;
+  extractedAt?: string;
   error?: string;
   createdAt: string;
   updatedAt: string;
-  openedAt?: string;
-  bouncedAt?: string;
-  repliedAt?: string;
 }
 
 // ─── Store State ─────────────────────────────────────────────────────────────

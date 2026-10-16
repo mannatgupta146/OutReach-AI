@@ -505,6 +505,33 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. Engineered a GPU-accelerated 12px pill track with smooth gradient fill (`from-blue-600 via-indigo-600 to-primary`) and `@keyframes progressShimmer` sweeping a metallic light sheen across the bar.
   4. Added contextual inline progress bars directly inside the upload dropzone and text paste forms right above submit buttons for immediate tactile feedback.
 
+### BK. Reverse-Chronological Generated Draft Milestone Ordering & `generatedAt` Architecture
+- **Symptom**: In the Leads table (specifically inside the "Generated" tab and when generating email drafts), the most recently generated contact was not appearing at the top of the table. When generating a draft for an extracted lead or executing bulk AI generation, the newly generated contact was placed out of order rather than appearing as the latest lead on row #1.
+- **Root Cause**:
+  1. The `Contact` schema and model lacked a dedicated `generatedAt` timestamp to track the exact instant an AI or template draft was synthesized.
+  2. `getContactEffectiveTime` in `src/lib/roleUtils.ts` only evaluated `sentAt` explicitly, falling back to `Math.max(updatedTime, createdTime)` for generated contacts. If older extracted contacts were updated or edited, their position collided with newer contacts.
+  3. In `src/app/(app)/contacts/page.tsx`, auto-switching to the `generated` tab and bulk generation completion routines used `contacts.find(c => c.status === 'generated')` and `[0]` index lookups on unsorted arrays, selecting the oldest generated contact rather than the latest one.
+- **Resolution**:
+  1. Added `generatedAt?: Date` to `IContact` and `ContactSchema` in `src/models/Contact.ts` and `generatedAt?: string` in `src/store/appStore.ts` and `src/context/BulkActionContext.tsx`.
+  2. Updated `/api/generate-email` to stamp `contact.generatedAt = new Date()` upon draft generation.
+  3. Updated `GET /api/contacts` to sort queries by `{ generatedAt: -1, sentAt: -1, updatedAt: -1, createdAt: -1 }`, added an auto-healing migration loop for legacy generated records without `generatedAt` and updated `PUT /api/contacts` to set `generatedAt` on status transitions to `generated`.
+  4. Upgraded `getContactEffectiveTime` in `src/lib/roleUtils.ts` to prioritize `contact.generatedAt` for generated contacts, ensuring the most recently drafted lead always receives the highest chronological rank.
+  5. Updated `contacts/page.tsx` so `syncContacts` sorts contacts immediately upon generation, auto-switch and bulk completion routines sort generated leads by effective time to auto-select the latest lead into the composer and the table status cell displays a `Generated on [Date Time]` tooltip.
+
+### BL. Extracted Lead Milestone Timestamp Architecture & Unused Telemetry Schema Cleanup
+- **Symptom**: Following the `generatedAt` milestone release, extracted leads still relied on `createdAt` or `updatedAt` for positioning, resulting in inconsistent ordering when updating contacts. Additionally, the user requested removing three unused telemetry fields (`openedAt`, `bouncedAt` and `repliedAt`) from schemas and state interfaces.
+- **Root Cause**:
+  1. No dedicated `extractedAt` timestamp existed in `IContact` or `ContactSchema`.
+  2. `getContactEffectiveTime` lacked an explicit branch for `status === 'extracted'`, meaning extracted leads were sorted based on fallback timestamps.
+  3. Legacy telemetry fields (`openedAt`, `bouncedAt`, `repliedAt`) persisted in the schema despite outbound sending relying strictly on Google OAuth delivery confirmations.
+- **Resolution**:
+  1. Added `extractedAt?: Date` to `IContact` and `ContactSchema` in `src/models/Contact.ts` and `extractedAt?: string` in `src/store/appStore.ts`, `src/context/BulkActionContext.tsx` and `src/app/(app)/contacts/page.tsx`.
+  2. Completely removed `openedAt`, `bouncedAt` and `repliedAt` definitions from all schemas, state stores and contact interfaces.
+  3. Stamped `extractedAt: new Date()` across all 5 extraction ingestion endpoints (`parse-text`, `extract-emails`, `extract-image`, `process-batch` and `POST /api/contacts`).
+  4. Updated `getContactEffectiveTime` to prioritize `contact.extractedAt` for extracted contacts, ensuring newly extracted leads immediately take row #1 in the Extracted view.
+  5. Updated `GET /api/contacts` query sort to include `extractedAt: -1` and added auto-healing for legacy contacts missing `extractedAt`.
+  6. Enforced `c.status === 'sent' && c.sentAt` strictly across all Analytics metrics, graphs, role distributions and PDF exports, purging obsolete open/bounce/reply calculations and updating subtitles.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -533,6 +560,8 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 17. **Empty State UI Polish**: Streamlined extracted contact composer state with clean `MailPlus` icon and concise single-sentence copy.
 18. **Infinite Re-render Prevention**: Decoupled `useSearchParams` URL directives from reactive `statusFilter` state in the Contacts workspace, preventing `Maximum update depth exceeded` crashes and cleaning query parameters via `window.history.replaceState`.
 19. **Dashboard Real-Time Progress Center**: Elevated, glassmorphic progress bar center at top of the dashboard tracking local lead parsing and background email generation / sending operations, equipped with a GPU-accelerated metallic shimmer track and inline form feedback.
+20. **Reverse-Chronological Generated Draft Milestone Ordering**: Implemented dedicated `generatedAt` milestone tracking across Mongoose schema, API endpoints and Zustand stores, coupled with `getContactEffectiveTime` sorting so the most recently generated email draft immediately rises to row #1 as the latest lead across the table and composer auto-selection.
+21. **Extracted Lead Milestone Timestamp Architecture & Unused Telemetry Schema Cleanup**: Implemented dedicated `extractedAt` milestone tracking across all ingestion pipelines (manual, text, PDF, image OCR, batch) with `getContactEffectiveTime` prioritization so newly extracted leads strictly appear as row #1, while eliminating unused telemetry fields (`openedAt`, `bouncedAt` and `repliedAt`) from schemas and interfaces.
 
 ---
 

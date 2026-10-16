@@ -386,6 +386,7 @@ Return ONLY valid JSON in this exact format:
     if (aiResult.body) contact.body = cleanText(aiResult.body);
 
     contact.status = 'generated';
+    contact.generatedAt = new Date();
     await contact.save();
 
     // Update markdown status tracker
