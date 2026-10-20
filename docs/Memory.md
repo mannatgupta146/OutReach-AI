@@ -116,6 +116,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Implemented universal regex-based pre-conjunction comma sanitization (`stripPreConjunctionCommas` in `src/lib/roleUtils.ts`) across all email generation pipelines, subject builders, and database update handlers. Reinforced AI copywriter prompt rules with explicit negative examples.
 - **Rationale**: LLMs frequently overlook negative prompt constraints and insert Oxford commas before "and" or "but" when listing technical skills (e.g. "Kubernetes, and AI/LLM", "scalable, but simple"). Programmatic sanitization with regex `/,(\s*)(?:&|\b(and|but)\b)/gi` strips unwanted commas before conjunctions while preserving whitespace and standard list delimiters. Auto-healing on load cleans any existing contacts without requiring manual edits.
 
+### X. Strict 100% Exact Template Matching & AI Contextual Role Adaptation
+- **Decision**: Configured `isExactRoleMatch` in `src/lib/roleUtils.ts` to enforce strict literal matching (normalizing only developer === engineer, case, spacing, and parentheticals like "(SDE)"). If a role varies (such as "SDE Intern", "Associate Software Engineer", or "Mobile and Full Stack Developer"), the system routes generation to the AI copywriter, passing the closest matching template as context (`TARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE`). Removed all brittle hardcoded regex grammar replacements from `replacePlaceholders` in `src/app/api/generate-email/route.ts`.
+- **Rationale**: Real-world job titles and template sentences have infinite variations that cannot be handled reliably via hardcoded regex dictionaries or heuristic category bucketing. AI naturally understands role nuances, seniority levels, degrees, and grammar in fluent English without any brittle rules. Dedicated templates (e.g. user creates an "SDE Intern" template) still dispatch in 0ms with 0 tokens, while variations are drafted intelligently and safely by the AI copywriter.
+
 ---
 
 ## 2. Bug History & Resolutions

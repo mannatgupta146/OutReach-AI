@@ -190,8 +190,12 @@ export const normalizeTechRoleCategory = (role?: string): string => {
 
   // 6. AI & Data / Machine Learning
   if (
+    str === 'ai' ||
+    str === 'ml' ||
     str.includes('machine learning') ||
     str.includes('deep learning') ||
+    str.includes('data science') ||
+    str.includes('data scientist') ||
     str.includes('data engineer') ||
     str.includes('ai engineer') ||
     str.includes('ml engineer') ||
@@ -268,7 +272,7 @@ export const getRoleTrackAndLevel = (roleStr?: string | null): {
  * "Senior Cloud Architect", "AI Research Intern") are never falsely matched to a generic template,
  * but instead naturally route to the AI engine for intelligent, tailored email drafting.
  */
-export const isExactRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
+export const isLiteralRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
   if (!contactRole || !targetRoleOrName) return false;
 
   const normalizeClean = (str: string) => {
@@ -286,9 +290,11 @@ export const isExactRoleMatch = (contactRole?: string, targetRoleOrName?: string
   const cNorm = normalizeClean(contactRole);
   const tNorm = normalizeClean(targetRoleOrName);
 
-  if (!cNorm || !tNorm) return false;
+  return !!cNorm && !!tNorm && cNorm === tNorm;
+};
 
-  return cNorm === tNorm;
+export const isExactRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
+  return isLiteralRoleMatch(contactRole, targetRoleOrName);
 };
 
 /**

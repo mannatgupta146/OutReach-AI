@@ -63,7 +63,6 @@ export async function POST(req: NextRequest) {
       const contactRoleText = (contact.role || '').toLowerCase();
       const contextText = (contact.rawContext || '').toLowerCase();
       const fullTextLower = `${contactRoleText} ${contextText}`.trim();
-
       let bestScore = 0;
 
       for (const tpl of profile.resumeTemplates) {
@@ -298,15 +297,34 @@ Return ONLY valid JSON in this exact format:
       }
 
       // If template or subject text has hardcoded candidate targetRole or matched template role instead of placeholders,
-      // adapt it dynamically to tplRole so the wrong role title is never leaked.
+      // adapt it dynamically to tplRole (e.g. "Software Engineer" -> "SDE Intern") so the exact contact role is pitched.
       if (tplRole) {
-        if (profile?.targetRole && profile.targetRole.trim() && profile.targetRole.trim().toLowerCase() !== tplRole.toLowerCase()) {
-          const escapedTarget = profile.targetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          res = res.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedTarget}(?![a-zA-Z0-9])`, 'gi'), `$1${tplRole}`);
+        const replaceRolePhrase = (targetPhrase?: string) => {
+          if (!targetPhrase) return;
+          const cleanPhrase = targetPhrase.trim();
+          if (!cleanPhrase || cleanPhrase.toLowerCase() === tplRole.toLowerCase() || cleanPhrase.length < 3) return;
+          const escaped = cleanPhrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          res = res.replace(new RegExp(`(^|[^a-zA-Z0-9])${escaped}(?![a-zA-Z0-9])`, 'gi'), `$1${tplRole}`);
+        };
+
+        if (profile?.targetRole) {
+          replaceRolePhrase(profile.targetRole);
+          const cleanTargetNoParen = profile.targetRole.replace(/\s*\([^)]*\)/g, '').trim();
+          replaceRolePhrase(cleanTargetNoParen);
         }
-        if (matchedTpl?.roleCategory && matchedTpl.roleCategory.trim() && matchedTpl.roleCategory.trim().toLowerCase() !== tplRole.toLowerCase()) {
-          const escapedCat = matchedTpl.roleCategory.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          res = res.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedCat}(?![a-zA-Z0-9])`, 'gi'), `$1${tplRole}`);
+
+        if (matchedTpl?.roleCategory) {
+          replaceRolePhrase(matchedTpl.roleCategory);
+          const cleanCatNoParen = matchedTpl.roleCategory.replace(/\s*\([^)]*\)/g, '').trim();
+          replaceRolePhrase(cleanCatNoParen);
+        }
+
+        if (matchedTpl?.name) {
+          const cleanTplName = matchedTpl.name
+            .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
+            .replace(/\s*\([^)]*\)/g, '')
+            .trim();
+          replaceRolePhrase(cleanTplName);
         }
       }
 
