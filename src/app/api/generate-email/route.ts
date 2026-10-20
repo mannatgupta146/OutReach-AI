@@ -421,6 +421,8 @@ Return ONLY valid JSON in this exact format:
     if (aiResult.name) contact.name = aiResult.name;
     if (aiResult.company && aiResult.company !== 'your company' && !isGenericCompany(aiResult.company, contact.email)) {
       contact.company = aiResult.company;
+    } else if (contact.company && contact.company !== 'your company' && !isGenericCompany(contact.company, contact.email)) {
+      // Keep existing valid company set by user
     } else if (effectiveCompany && effectiveCompany !== 'your company' && !isGenericCompany(effectiveCompany, contact.email)) {
       contact.company = effectiveCompany;
     } else {

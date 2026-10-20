@@ -194,7 +194,10 @@ export async function PUT(req: NextRequest) {
     if (name !== undefined) contact.name = name;
     if (email !== undefined) contact.email = email;
     if (company !== undefined) {
-      contact.company = isGenericCompany(company, email || contact.email) ? '' : company.trim();
+      const cleanCompany = (company || '').trim();
+      const lower = cleanCompany.toLowerCase();
+      const isPlaceholder = ['your company', 'company', 'not provided', 'unknown', 'n/a', 'none', 'null', 'undefined', 'no company'].includes(lower);
+      contact.company = isPlaceholder ? '' : cleanCompany;
     }
     if (role !== undefined) contact.role = sanitizeTargetRole(role);
     if (status !== undefined) {

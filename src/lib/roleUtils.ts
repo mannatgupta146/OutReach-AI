@@ -355,14 +355,14 @@ export const isRoleMatch = (contactRole?: string, targetRoleOrName?: string): bo
 };
 
 export const GENERIC_EMAIL_DOMAINS = new Set([
-  'gmail', 'yahoo', 'outlook', 'hotmail', 'icloud', 'proton', 'protonmail',
-  'mail', 'aol', 'zoho', 'yandex', 'gmx', 'fastmail', 'live', 'me', 'msn',
-  'comcast', 'sbcglobal', 'verizon', 'att', 'googlemail', 'rediffmail'
+  'gmail', 'googlemail', 'hotmail', 'outlook', 'icloud', 'proton', 'protonmail',
+  'fastmail', 'gmx', 'yandex', 'rediffmail', 'mail'
 ]);
 
 /**
  * Checks if a company name is empty, a placeholder, or a generic public email domain
- * (e.g. "Gmail", "Yahoo", "your company", "None") instead of a legitimate enterprise name.
+ * (e.g. "Gmail", "your company", "None") instead of a legitimate enterprise name.
+ * Real companies like AOL, Yahoo, Zoho, Verizon, Comcast, and AT&T are always permitted.
  */
 export const isGenericCompany = (company?: string, email?: string): boolean => {
   if (!company || !company.trim()) return true;
@@ -375,16 +375,24 @@ export const isGenericCompany = (company?: string, email?: string): boolean => {
 
   const placeholderList = [
     'your company', 'company', 'not provided', 'unknown', 'n/a', 'none',
-    'null', 'undefined', 'hiring team', 'recruiter', 'hr', 'talent acquisition'
+    'null', 'undefined', 'hiring team', 'recruiter', 'hr', 'talent acquisition',
+    'no company'
   ];
   if (placeholderList.includes(lower)) return true;
-  if (GENERIC_EMAIL_DOMAINS.has(lower)) return true;
+
+  // Personal consumer webmail product names that are not employer company names in recruitment context
+  const personalWebmailServices = new Set([
+    'gmail', 'googlemail', 'hotmail', 'outlook', 'icloud', 'protonmail'
+  ]);
+  if (personalWebmailServices.has(lower)) {
+    return true;
+  }
 
   if (email && email.includes('@')) {
     const domainPart = email.split('@')[1]?.toLowerCase().trim() || '';
     const baseDomain = domainPart.split('.')[0] || '';
-    if (GENERIC_EMAIL_DOMAINS.has(baseDomain)) {
-      if (lower === baseDomain || lower === 'gmail' || lower === 'google' || lower === 'yahoo' || lower === 'outlook' || lower === 'microsoft') {
+    if (personalWebmailServices.has(baseDomain)) {
+      if (lower === baseDomain || (baseDomain === 'gmail' && lower === 'google')) {
         return true;
       }
     }
