@@ -294,7 +294,31 @@ export const isLiteralRoleMatch = (contactRole?: string, targetRoleOrName?: stri
 };
 
 export const isExactRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
-  return isLiteralRoleMatch(contactRole, targetRoleOrName);
+  if (!contactRole || !targetRoleOrName) return false;
+
+  // 1. Literal exact match takes immediate priority
+  if (isLiteralRoleMatch(contactRole, targetRoleOrName)) return true;
+
+  // Seniority conflict check: Senior, Lead, Principal, Staff, Architect, Director, Manager, VP, Head
+  const isSeniorOrExec = (str: string) => /\b(senior|sr|sr\.|lead|principal|staff|architect|director|head|vp|manager|chief|cto)\b/i.test(str);
+  const cIsSenior = isSeniorOrExec(contactRole);
+  const tIsSenior = isSeniorOrExec(targetRoleOrName);
+
+  // If seniority levels conflict (e.g. Senior/Lead vs Intern/Junior), route to AI copywriter
+  if (cIsSenior !== tIsSenior) {
+    return false;
+  }
+
+  // 2. Technical discipline track match: Early-career level variations (SDE Intern, Trainee, Associate)
+  // inherit the pre-approved template for their discipline directly (0ms, 0 AI tokens)
+  const cCat = normalizeTechRoleCategory(contactRole);
+  const tCat = normalizeTechRoleCategory(targetRoleOrName);
+
+  if (cCat && tCat && cCat === tCat) {
+    return true;
+  }
+
+  return false;
 };
 
 /**
