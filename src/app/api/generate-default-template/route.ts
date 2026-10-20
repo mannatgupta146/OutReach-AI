@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateText } from '@/lib/ai';
-import { deduplicateEmailBody } from '@/lib/roleUtils';
+import { deduplicateEmailBody, stripDiacriticsAndAccents } from '@/lib/roleUtils';
 
 /**
  * Sanitizes generated template text:
@@ -10,13 +10,15 @@ import { deduplicateEmailBody } from '@/lib/roleUtils';
 function cleanGeneratedEmailText(text: string): string {
   if (!text) return '';
 
-  // 1. Unescape any literal \r\n or \n characters and standardize all dashes (—, –, ‑) to standard '-'
-  let cleaned = text
-    .replace(/\\r\\n/g, '\n')
-    .replace(/\\n/g, '\n')
-    .replace(/\\r/g, '')
-    .replace(/\\t/g, ' ')
-    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+  // 1. Unescape any literal \r\n or \n characters, standardize all dashes (—, –, ‑) to standard '-', and strip all diacritics
+  let cleaned = stripDiacriticsAndAccents(
+    text
+      .replace(/\\r\\n/g, '\n')
+      .replace(/\\n/g, '\n')
+      .replace(/\\r/g, '')
+      .replace(/\\t/g, ' ')
+      .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+  );
 
   // 2. Strip rule leakage, instruction headers, checklist validation lines, or meta-comments
   const lines = cleaned.split('\n');
@@ -97,7 +99,8 @@ INSTRUCTIONS:
 3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
 4. Write exactly TWO short paragraphs. End paragraph 2 with "Could we set up a 15-minute call next week?".
 5. Use standard hyphens (-) only. Do not use Oxford commas.
-6. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
+6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
+7. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
 Example Output Format:
 

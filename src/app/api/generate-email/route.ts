@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -201,6 +201,7 @@ WRITING RULES (follow exactly):
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
 - STRICT DASH RULE: DO NOT use em dashes (—) or en dashes (–) anywhere in the email or subject line. ONLY use a standard keyboard hyphen (-) or commas. Example subject: "Application - Mannat Gupta", NEVER "Application – Mannat Gupta".
+- STRICT PLAIN ASCII ENGLISH RULE: Write exclusively in standard plain ASCII English. NEVER use accented letters, acute marks, or diacritics anywhere in the subject or body (e.g. write "resume" NEVER "résumé", "role" NEVER "rôle", "facade" NEVER "façade", "naive" NEVER "naïve", "cafe" NEVER "café"). All text must be pure standard ASCII.
 - DO NOT use commas before "and" or "but" in any sentence (no Oxford commas). If the candidate's bio uses them, strip them out.
 - CALL TO ACTION: End the second body paragraph with the clean, direct call-to-action question: "Could we set up a 15-minute call next week?"
 - Write in first-person, natural, human voice. Not robotic or formal.
@@ -248,6 +249,8 @@ Return ONLY valid JSON in this exact format:
         .replace(/\\t/g, ' ');
       // 2. Standardize all Unicode hyphens/dashes (en-dash, em-dash, non-breaking hyphen, minus) to standard ASCII '-'
       cleaned = cleaned.replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+      // 3. Strip all diacritics, accents, and accented character variants universally across all words (résumé -> resume, café -> cafe, etc.)
+      cleaned = stripDiacriticsAndAccents(cleaned);
       const lines = cleaned.split('\n');
       const filtered = lines.filter(line => {
         const trimmed = line.trim().toLowerCase();

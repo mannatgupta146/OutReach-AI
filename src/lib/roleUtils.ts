@@ -497,6 +497,21 @@ export const getContactEffectiveTime = (contact: any): number => {
 };
 
 /**
+ * Strips all diacritics, accents, and non-ASCII character variants (e.g. résumé -> resume,
+ * café -> cafe, façade -> facade, naïve -> naive, vitæ -> vitae), converting text to plain ASCII English.
+ */
+export const stripDiacriticsAndAccents = (str?: string | null): string => {
+  if (!str) return '';
+  return str
+    .replace(/[\u00E6\u00C6]/g, m => m === '\u00C6' ? 'Ae' : 'ae')
+    .replace(/[\u0153\u0152]/g, m => m === '\u0152' ? 'Oe' : 'oe')
+    .replace(/\u00DF/g, 'ss')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC');
+};
+
+/**
  * Constructs or sanitizes a high-converting, professional subject line strictly aligned with the target job role.
  * Ensures the subject line reflects the contact's target role and never leaks a conflicting profile role.
  */
@@ -525,10 +540,11 @@ export const formatOptimalSubject = ({
     return defaultSub;
   }
 
-  let sub = subject
-    .replace(/^subject:\s*/i, '')
-    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
-    .trim();
+  let sub = stripDiacriticsAndAccents(
+    subject
+      .replace(/^subject:\s*/i, '')
+      .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+  ).trim();
 
   // 1. If candidate's profileTargetRole (e.g. "Full Stack & AI Engineer") is in subject and differs from cleanRole, replace it
   if (profileTargetRole && profileTargetRole.trim() && profileTargetRole.trim().toLowerCase() !== cleanRole.toLowerCase()) {

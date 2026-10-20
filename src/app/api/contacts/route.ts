@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject, stripDiacriticsAndAccents } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,15 +32,17 @@ export async function GET() {
     // 2. Fetch contacts as lean JS objects for maximum speed
     const contacts = await Contact.find({}).sort({ generatedAt: -1, sentAt: -1, extractedAt: -1, updatedAt: -1, createdAt: -1 }).lean();
 
-    // 3. Auto-heal any contacts containing literal escaped \n or non-standard dashes (–, —)
+    // 3. Auto-heal any contacts containing literal escaped \n, non-standard dashes (–, —), or non-ASCII accented words
     const sanitizeContactText = (str?: string): string => {
       if (!str) return '';
-      return str
-        .replace(/\\r\\n/g, '\n')
-        .replace(/\\n/g, '\n')
-        .replace(/\\r/g, '')
-        .replace(/\\t/g, ' ')
-        .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
+      return stripDiacriticsAndAccents(
+        str
+          .replace(/\\r\\n/g, '\n')
+          .replace(/\\n/g, '\n')
+          .replace(/\\r/g, '')
+          .replace(/\\t/g, ' ')
+          .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+      );
     };
 
     const profile = await Profile.findOne({}).lean();
@@ -66,12 +68,12 @@ export async function GET() {
         changed = true;
       }
 
-      if (c.body && (c.body.includes('\\n') || c.body.includes('\\r') || /[\u2010-\u2015\u2212]/.test(c.body))) {
+      if (c.body && (c.body.includes('\\n') || c.body.includes('\\r') || /[^\x00-\x7F]/.test(c.body))) {
         c.body = sanitizeContactText(c.body);
         updateFields.body = c.body;
         changed = true;
       }
-      if (c.subject && (c.subject.includes('\\n') || c.subject.includes('\\r') || /[\u2010-\u2015\u2212]/.test(c.subject))) {
+      if (c.subject && (c.subject.includes('\\n') || c.subject.includes('\\r') || /[^\x00-\x7F]/.test(c.subject))) {
         c.subject = sanitizeContactText(c.subject);
         updateFields.subject = c.subject;
         changed = true;
