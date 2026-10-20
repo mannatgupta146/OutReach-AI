@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Profile from '@/models/Profile';
-import { deduplicateEmailBody } from '@/lib/roleUtils';
+import { deduplicateEmailBody, stripPreConjunctionCommas } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     profile.email = email;
     profile.bio = bio;
     profile.targetRole = targetRole;
-    if (formData.has('defaultSubject')) profile.defaultSubject = defaultSubject;
+    if (formData.has('defaultSubject')) profile.defaultSubject = stripPreConjunctionCommas(defaultSubject);
     if (formData.has('defaultTemplate')) profile.defaultTemplate = deduplicateEmailBody(defaultTemplate);
     profile.links = links;
 

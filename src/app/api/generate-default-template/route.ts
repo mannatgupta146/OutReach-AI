@@ -1,23 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateText } from '@/lib/ai';
-import { deduplicateEmailBody, stripDiacriticsAndAccents } from '@/lib/roleUtils';
+import { deduplicateEmailBody, stripDiacriticsAndAccents, stripPreConjunctionCommas } from '@/lib/roleUtils';
 
 /**
  * Sanitizes generated template text:
  * 1. Converts all em-dashes (—), en-dashes (–), and non-breaking hyphens (‑) to standard '-'
  * 2. Removes any leaked prompt instructions, bullet headers, or meta-rule lines.
+ * 3. Strips any pre-conjunction commas (e.g. "Kubernetes, and AI/LLM" -> "Kubernetes and AI/LLM").
  */
 function cleanGeneratedEmailText(text: string): string {
   if (!text) return '';
 
-  // 1. Unescape any literal \r\n or \n characters, standardize all dashes (—, –, ‑) to standard '-', and strip all diacritics
-  let cleaned = stripDiacriticsAndAccents(
-    text
-      .replace(/\\r\\n/g, '\n')
-      .replace(/\\n/g, '\n')
-      .replace(/\\r/g, '')
-      .replace(/\\t/g, ' ')
-      .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+  // 1. Unescape any literal \r\n or \n characters, standardize all dashes (—, –, ‑) to standard '-', strip all diacritics, and strip commas before and/but
+  let cleaned = stripPreConjunctionCommas(
+    stripDiacriticsAndAccents(
+      text
+        .replace(/\\r\\n/g, '\n')
+        .replace(/\\n/g, '\n')
+        .replace(/\\r/g, '')
+        .replace(/\\t/g, ' ')
+        .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+    )
   );
 
   // 2. Strip rule leakage, instruction headers, checklist validation lines, or meta-comments
@@ -98,7 +101,7 @@ INSTRUCTIONS:
 2. Use exact placeholders [Recruiter Name] and [Company].
 3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
 4. Write exactly TWO short paragraphs. End paragraph 2 with "Could we set up a 15-minute call next week?".
-5. Use standard hyphens (-) only. Do not use Oxford commas.
+5. Use standard hyphens (-) only. STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
 6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
 7. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
@@ -108,9 +111,9 @@ Subject: ${category} Role Opportunity - ${signatureName}
 
 Hi [Recruiter Name],
 
-I am a candidate specializing in ${category} with a strong background in software engineering, modern frameworks, and building scalable web applications.
+I am a candidate specializing in ${category} with a strong background in software engineering, modern frameworks and building scalable web applications.
 
-At [Company], I can help optimize backend systems, scale infrastructure, and deliver high-impact features. Could we set up a 15-minute call next week?
+At [Company], I can help optimize backend systems, scale infrastructure and deliver high-impact features. Could we set up a 15-minute call next week?
 
 Best regards,
 ${signatureName}

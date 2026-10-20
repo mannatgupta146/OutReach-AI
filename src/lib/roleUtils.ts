@@ -466,7 +466,7 @@ export const deduplicateEmailBody = (text?: string): string => {
     }
   }
 
-  return trimmed;
+  return stripPreConjunctionCommas(trimmed);
 };
 
 /**
@@ -520,6 +520,17 @@ export const stripDiacriticsAndAccents = (str?: string | null): string => {
 };
 
 /**
+ * Strips any comma preceding 'and', 'but', or '&' (e.g. "Kubernetes, and AI/LLM" -> "Kubernetes and AI/LLM",
+ * "scalable, but simple" -> "scalable but simple") to enforce zero Oxford/pre-conjunction commas.
+ */
+export const stripPreConjunctionCommas = (str?: string | null): string => {
+  if (!str) return '';
+  return str.replace(/,(\s*)(?:&|\b(and|but)\b)/gi, (_, spaces, word) => {
+    return `${spaces || ' '}${word || '&'}`;
+  });
+};
+
+/**
  * Constructs or sanitizes a high-converting, professional subject line strictly aligned with the target job role.
  * Ensures the subject line reflects the contact's target role and never leaks a conflicting profile role.
  */
@@ -540,18 +551,22 @@ export const formatOptimalSubject = ({
   const nameStr = (candidateName || 'Mannat Gupta').trim();
   const validCompany = company && company !== 'your company' && !isGenericCompany(company) ? company.trim() : '';
 
-  const defaultSub = validCompany
-    ? `${cleanRole} Role at ${validCompany} - ${nameStr}`
-    : `${cleanRole} - ${nameStr}`;
+  const defaultSub = stripPreConjunctionCommas(
+    validCompany
+      ? `${cleanRole} Role at ${validCompany} - ${nameStr}`
+      : `${cleanRole} - ${nameStr}`
+  );
 
   if (!subject || !subject.trim()) {
     return defaultSub;
   }
 
-  let sub = stripDiacriticsAndAccents(
-    subject
-      .replace(/^subject:\s*/i, '')
-      .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+  let sub = stripPreConjunctionCommas(
+    stripDiacriticsAndAccents(
+      subject
+        .replace(/^subject:\s*/i, '')
+        .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+    )
   ).trim();
 
   // 1. If candidate's profileTargetRole (e.g. "Full Stack & AI Engineer") is in subject and differs from cleanRole, replace it
@@ -579,7 +594,7 @@ export const formatOptimalSubject = ({
   // 5. Clean up any accidental double hyphens or spacing
   sub = sub.replace(/\s*-\s*-\s*/g, ' - ').replace(/\s+/g, ' ').trim();
 
-  return sub;
+  return stripPreConjunctionCommas(sub);
 };
 
 

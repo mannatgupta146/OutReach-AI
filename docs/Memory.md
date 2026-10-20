@@ -112,6 +112,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Prioritized Direct SMTP App Password (`SMTP_PASS`) over stale Google OAuth tokens, trimmed handshake timeouts from 12s to 4s, eliminated redundant port 465 retries for rejected OAuth credentials, and persisted working `authProvider: 'smtp'` status to MongoDB `Profile`.
 - **Rationale**: When an OAuth refresh token expires or is rejected by Google SMTP, the server socket closes abruptly. Previously, the dispatcher treated this as a connection glitch and retried port 465 with the same rejected OAuth token, wasting 12-20s per message before falling back to `SMTP_PASS`. Prioritizing `SMTP_PASS`, skipping dead OAuth retries, and persisting the working provider in MongoDB reduces email dispatch times from 16-20 seconds to under 500 milliseconds.
 
+### W. Universal Pre-Conjunction Comma (Oxford Comma) Stripping Engine
+- **Decision**: Implemented universal regex-based pre-conjunction comma sanitization (`stripPreConjunctionCommas` in `src/lib/roleUtils.ts`) across all email generation pipelines, subject builders, and database update handlers. Reinforced AI copywriter prompt rules with explicit negative examples.
+- **Rationale**: LLMs frequently overlook negative prompt constraints and insert Oxford commas before "and" or "but" when listing technical skills (e.g. "Kubernetes, and AI/LLM", "scalable, but simple"). Programmatic sanitization with regex `/,(\s*)(?:&|\b(and|but)\b)/gi` strips unwanted commas before conjunctions while preserving whitespace and standard list delimiters. Auto-healing on load cleans any existing contacts without requiring manual edits.
+
 ---
 
 ## 2. Bug History & Resolutions

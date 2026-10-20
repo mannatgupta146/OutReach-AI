@@ -12,6 +12,31 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 49. Universal Pre-Conjunction Comma (Oxford Comma) Stripping & AI Prompt Enforcement
+- **What was done**:
+  - **Symptom / User Requirement**: In email generator output, the AI generated phrases with commas before "and" or "but" (such as "Kubernetes, and AI/LLM"). The user requested: "Kubernetes, and AI/LLM in email genrator make sure ai not having comma , before and and but".
+  - **Root Cause**:
+    1. While earlier system prompts included generic notes against Oxford commas, LLMs frequently overlooked negative constraints when combining tech stacks or adjectives.
+    2. Post-processing sanitizers in `cleanText`, `cleanGeneratedEmailText`, `formatOptimalSubject`, and `sanitizeContactText` lacked programmatic regex stripping for pre-conjunction commas, allowing commas before "and" and "but" to pass through directly into candidate subject lines and bodies.
+    3. The default template example in `src/app/api/generate-default-template/route.ts` contained Oxford commas in its few-shot prompt example ("modern frameworks, and building", "scale infrastructure, and deliver"), encouraging the LLM to reproduce the pattern.
+  - **Resolution**:
+    1. **Universal Regex Sanitizer (`stripPreConjunctionCommas` in `src/lib/roleUtils.ts`)**:
+       - Implemented and exported `stripPreConjunctionCommas` using regex `/,(\s*)(?:&|\b(and|but)\b)/gi` to strip commas preceding "and", "but", and "&" while preserving whitespace (e.g. "Kubernetes, and AI/LLM" -> "Kubernetes and AI/LLM", "scalable, but simple" -> "scalable but simple").
+    2. **Integrated Across All Generation & Cleaning Pipelines**:
+       - Embedded `stripPreConjunctionCommas` inside `cleanText` in `src/app/api/generate-email/route.ts`.
+       - Embedded `stripPreConjunctionCommas` inside `cleanGeneratedEmailText` in `src/app/api/generate-default-template/route.ts`.
+       - Integrated into `formatOptimalSubject` and `deduplicateEmailBody` in `src/lib/roleUtils.ts`.
+    3. **Strengthened Few-Shot Examples & AI Prompt Directives**:
+       - Updated AI copywriting prompts in `generate-email` and `generate-default-template` with explicit rules and negative examples: `STRICT NO-COMMA BEFORE "AND" / "BUT" RULE (ZERO OXFORD COMMAS): NEVER put a comma before "and" or "but" anywhere in the email body or subject line. For example, write "Kubernetes and AI/LLM" (NEVER "Kubernetes, and AI/LLM"), write "Python, Go and AWS" (NEVER "Python, Go, and AWS"), write "challenging but exciting" (NEVER "challenging, but exciting").`
+       - Removed Oxford commas from the few-shot template prompt examples.
+       - Enforced the rule in JSON schema output descriptions.
+    4. **On-Load Auto-Healing & Update Cleansing (`src/app/api/contacts/route.ts`)**:
+       - Enhanced `GET /api/contacts` auto-healer to detect and strip pre-conjunction commas from existing draft subjects and bodies on load.
+       - Wrapped `PUT /api/contacts` subject and emailBody handlers in `stripPreConjunctionCommas`.
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Regex Text Sanitization.
+
+---
+
 ### 48. Sub-Second Email Dispatch Speed Optimization & Dead OAuth Loop Elimination
 - **What was done**:
   - **Symptom / User Requirement**: Outbound email sending was suffering extreme 12s-20s latency per message (`POST /api/send-email 200 in 16.1s`, `20.7s`, `12.1s`) accompanied by server warning logs:
