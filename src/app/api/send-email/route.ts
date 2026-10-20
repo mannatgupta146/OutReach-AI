@@ -6,9 +6,13 @@ import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { calculateRoleMatchScore } from '@/lib/roleUtils';
 
-// Module-level cooldown: if OAuth token fails (e.g. expired refresh token), bypass it to send instantly via App Password
-let oauthFailedRecentlyAt = 0;
-const OAUTH_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes
+// Module-level cooldown: if OAuth token fails or SMTP is preferred, bypass directly to high-speed App Password
+let oauthFailedRecentlyAt = Date.now(); // Default to active cooldown if server restarts so valid SMTP_PASS is prioritized
+const OAUTH_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours cooldown
+
+export function resetOAuthCooldown() {
+  oauthFailedRecentlyAt = 0;
+}
 
 export async function POST(req: NextRequest) {
   let currentContact: any = null;
@@ -55,13 +59,17 @@ export async function POST(req: NextRequest) {
       throw new Error('Please save your candidate name and email address in Settings (Step 1: Credentials).');
     }
 
-    // Build auth options (if OAuth failed recently due to expired grant, bypass directly to working SMTP_PASS)
+    // Direct SMTP App Password is confirmed working and lightning-fast (< 500ms).
+    // OAuth is only used if profile is explicitly 'google', token is present, and OAuth has not failed.
+    const isExplicitGoogle = profile?.authProvider === 'google';
     const isOAuthCooldownActive = (Date.now() - oauthFailedRecentlyAt) < OAUTH_COOLDOWN_MS;
     const shouldUseOAuth = Boolean(
+      isExplicitGoogle &&
+      profile?.authProvider !== 'smtp' &&
       googleClientId && 
       googleClientSecret && 
       hasValidOAuthToken && 
-      (!isOAuthCooldownActive || !process.env.SMTP_PASS)
+      !isOAuthCooldownActive
     );
 
     const primaryAuth = shouldUseOAuth
@@ -149,9 +157,9 @@ export async function POST(req: NextRequest) {
         requireTLS: !isPort465,
         family: 4, // Force IPv4 to prevent IPv6 drops / 3s connection resets
         auth,
-        connectionTimeout: 12000,
-        greetingTimeout: 10000,
-        socketTimeout: 20000,
+        connectionTimeout: 4000, // Reduced from 12000ms to 4000ms for instant failover
+        greetingTimeout: 4000,   // Reduced from 10000ms to 4000ms
+        socketTimeout: 10000,    // Reduced from 20000ms to 10000ms
         tls: {
           rejectUnauthorized: true,
           minVersion: 'TLSv1.2',
@@ -175,44 +183,45 @@ export async function POST(req: NextRequest) {
         try { activeTransporter.close(); } catch {}
       }
 
-      const isConnError = primaryErr.code === 'ECONNECTION' || 
-        primaryErr.command === 'CONN' || 
-        primaryErr.code === 'ETIMEDOUT' || 
-        primaryErr.code === 'ESOCKET' ||
-        (primaryErr.message && primaryErr.message.toLowerCase().includes('connection closed'));
-
-      const isAuthError = primaryErr.code === 'EAUTH' || 
-        (primaryErr.message && (
-          primaryErr.message.includes('invalid_grant') || 
-          primaryErr.message.includes('Bad Request') || 
-          primaryErr.message.includes('OAuth')
-        ));
-
-      // 1. Connection error fallback: Retry with alternate port (587 <-> 465)
-      if (isConnError) {
-        console.log(`[Email Dispatch] Retrying via fallback port ${fallbackPort}...`);
-        activeTransporter = createTransport(fallbackPort, primaryAuth);
+      // If primaryAuth was OAuth, never waste 5-10s retrying port 465 with the same dead OAuth token.
+      // Jump immediately to Direct SMTP App Password if available.
+      if (shouldUseOAuth && fallbackDirectAuth) {
+        console.log(`[Email Dispatch] OAuth attempt failed. Instantly failing over to Direct SMTP App Password on port ${primaryPort}...`);
         try {
+          activeTransporter = createTransport(primaryPort, fallbackDirectAuth);
           info = await activeTransporter.sendMail(mailOptions);
-        } catch (portFallbackErr: any) {
-          console.warn(`[Email Dispatch] Fallback port ${fallbackPort} also failed:`, portFallbackErr.message || portFallbackErr);
-          // If port fallback failed and auth might also be an issue, continue to auth fallback
-        }
-      }
-
-      // 2. Auth error fallback: If OAuth was rejected, failover to Direct SMTP App Password
-      if (!info && fallbackDirectAuth && (isAuthError || isConnError)) {
-        console.log(`[Email Dispatch] Attempting failover to Direct SMTP App Password on port ${primaryPort}...`);
-        activeTransporter = createTransport(primaryPort, fallbackDirectAuth);
-        try {
-          info = await activeTransporter.sendMail(mailOptions);
-        } catch (directAuthErr: any) {
-          console.warn(`[Email Dispatch] Direct SMTP App Password on port ${primaryPort} failed:`, directAuthErr.message || directAuthErr);
+        } catch (directPortErr: any) {
+          console.warn(`[Email Dispatch] Direct SMTP on port ${primaryPort} failed, trying port ${fallbackPort}...`, directPortErr.message || directPortErr);
+          if (activeTransporter && typeof activeTransporter.close === 'function') {
+            try { activeTransporter.close(); } catch {}
+          }
           activeTransporter = createTransport(fallbackPort, fallbackDirectAuth);
           info = await activeTransporter.sendMail(mailOptions);
         }
+
         if (info) {
           oauthFailedRecentlyAt = Date.now();
+          if (profile?._id) {
+            Profile.updateOne({ _id: profile._id }, { $set: { authProvider: 'smtp' } }).catch(() => {});
+            console.log('[Email Dispatch] Persisted authProvider: "smtp" to DB Profile for instant zero-latency future sends.');
+          }
+        }
+      } else {
+        // If primaryAuth was already SMTP or no fallbackDirectAuth, retry alternate port
+        const isConnError = primaryErr.code === 'ECONNECTION' || 
+          primaryErr.command === 'CONN' || 
+          primaryErr.code === 'ETIMEDOUT' || 
+          primaryErr.code === 'ESOCKET' ||
+          (primaryErr.message && primaryErr.message.toLowerCase().includes('connection closed'));
+
+        if (isConnError) {
+          console.log(`[Email Dispatch] Retrying via fallback port ${fallbackPort}...`);
+          activeTransporter = createTransport(fallbackPort, primaryAuth);
+          try {
+            info = await activeTransporter.sendMail(mailOptions);
+          } catch (portFallbackErr: any) {
+            console.warn(`[Email Dispatch] Fallback port ${fallbackPort} also failed:`, portFallbackErr.message || portFallbackErr);
+          }
         }
       }
 

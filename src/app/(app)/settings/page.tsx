@@ -714,7 +714,9 @@ function SettingsContent() {
                         </div>
                         <div>
                           <h4 className="text-xs font-extrabold text-stone-900 uppercase tracking-wider">Direct Email Connector</h4>
-                          <p className="text-[11px] text-stone-500 font-medium">1-Click Google OAuth Transport</p>
+                          <p className="text-[11px] text-stone-500 font-medium">
+                            {profile.authProvider === 'smtp' ? 'Direct Gmail SMTP Transport (High Speed)' : '1-Click Google OAuth Transport'}
+                          </p>
                         </div>
                       </div>
                       <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${profile.hasGmailConnected
@@ -729,7 +731,9 @@ function SettingsContent() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-stone-100">
                       <p className="text-[12px] text-stone-600 font-medium max-w-sm">
                         {profile.hasGmailConnected
-                          ? 'Your Gmail account is authorized for direct email sending.'
+                          ? (profile.authProvider === 'smtp'
+                              ? 'Your Gmail account is verified and sending via high-speed Direct SMTP App Password.'
+                              : 'Your Gmail account is authorized for direct email sending.')
                           : 'Connect your account to send outreach emails directly via 1-Click Google OAuth.'}
                       </p>
                       {profile.hasGmailConnected ? (

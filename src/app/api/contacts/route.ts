@@ -46,6 +46,9 @@ export async function GET() {
     };
 
     const profile = await Profile.findOne({}).lean();
+    if (profile && process.env.SMTP_PASS && profile.authProvider !== 'smtp' && profile.authProvider !== 'disconnected') {
+      await Profile.updateOne({ _id: profile._id }, { $set: { authProvider: 'smtp' } }).catch(() => {});
+    }
     const candidateName = profile?.name || 'Mannat Gupta';
     const profileTargetRole = profile?.targetRole || '';
 

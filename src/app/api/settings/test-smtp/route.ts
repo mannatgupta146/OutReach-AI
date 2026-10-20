@@ -22,7 +22,16 @@ export async function POST() {
       profile.gmailRefreshToken.length > 20 && 
       !['connected_oauth_token', 'active_google_oauth_token'].includes(profile.gmailRefreshToken);
 
-    const primaryAuth = (googleClientId && googleClientSecret && hasValidOAuthToken)
+    const isExplicitGoogle = profile?.authProvider === 'google';
+    const shouldUseOAuth = Boolean(
+      isExplicitGoogle &&
+      profile?.authProvider !== 'smtp' &&
+      googleClientId && 
+      googleClientSecret && 
+      hasValidOAuthToken
+    );
+
+    const primaryAuth = shouldUseOAuth
       ? {
           type: 'OAuth2' as const,
           user: senderEmail,
@@ -51,9 +60,9 @@ export async function POST() {
         requireTLS: !isPort465,
         family: 4, // Force IPv4 to prevent IPv6 drops / 3s resets
         auth,
-        connectionTimeout: 12000,
-        greetingTimeout: 10000,
-        socketTimeout: 20000,
+        connectionTimeout: 4000,
+        greetingTimeout: 4000,
+        socketTimeout: 10000,
         tls: {
           rejectUnauthorized: true,
           minVersion: 'TLSv1.2',
@@ -79,23 +88,36 @@ export async function POST() {
         try { activeTransporter.close(); } catch {}
       }
 
-      // Try fallback port
-      try {
-        activeTransporter = createTransport(fallbackPort, primaryAuth);
-        await activeTransporter.verify();
-        verified = true;
-      } catch (portErr: any) {
-        lastError = portErr;
-      }
-
-      // Try Direct Auth if OAuth failed
-      if (!verified && fallbackDirectAuth) {
+      // If OAuth failed, failover immediately to Direct SMTP App Password without retrying port 465 with dead OAuth
+      if (shouldUseOAuth && fallbackDirectAuth) {
         try {
           activeTransporter = createTransport(primaryPort, fallbackDirectAuth);
           await activeTransporter.verify();
           verified = true;
+          if (profile?._id) {
+            Profile.updateOne({ _id: profile._id }, { $set: { authProvider: 'smtp' } }).catch(() => {});
+          }
         } catch (directErr: any) {
           lastError = directErr;
+          try {
+            activeTransporter = createTransport(fallbackPort, fallbackDirectAuth);
+            await activeTransporter.verify();
+            verified = true;
+            if (profile?._id) {
+              Profile.updateOne({ _id: profile._id }, { $set: { authProvider: 'smtp' } }).catch(() => {});
+            }
+          } catch (p465Err: any) {
+            lastError = p465Err;
+          }
+        }
+      } else {
+        // Try fallback port for SMTP
+        try {
+          activeTransporter = createTransport(fallbackPort, primaryAuth);
+          await activeTransporter.verify();
+          verified = true;
+        } catch (portErr: any) {
+          lastError = portErr;
         }
       }
     } finally {

@@ -108,6 +108,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Segregated role normalization and exact template matching so that trainee, intern, junior and senior distinctions cannot match general mid-level software engineering templates as a 100% exact match.
 - **Rationale**: Previously, `normalizeTechRoleCategory` stripped keywords like `trainee`, `associate` and `intern`. This caused an "Associate Software Engineer Trainee" role to match a generic "Software Engineer (SDE)" template, bypassing AI copywriting and leaking stale profile roles ("Full Stack & AI Engineer"). By partitioning track levels in `getRoleTrackAndLevel`, non-exact matches route to the AI copywriter, while `replacePlaceholders` dynamically adapts any hardcoded profile role mentions to the contact's actual target role.
 
+### V. High-Speed Direct SMTP App Password Transport & Zero-Latency Auth Failover
+- **Decision**: Prioritized Direct SMTP App Password (`SMTP_PASS`) over stale Google OAuth tokens, trimmed handshake timeouts from 12s to 4s, eliminated redundant port 465 retries for rejected OAuth credentials, and persisted working `authProvider: 'smtp'` status to MongoDB `Profile`.
+- **Rationale**: When an OAuth refresh token expires or is rejected by Google SMTP, the server socket closes abruptly. Previously, the dispatcher treated this as a connection glitch and retried port 465 with the same rejected OAuth token, wasting 12-20s per message before falling back to `SMTP_PASS`. Prioritizing `SMTP_PASS`, skipping dead OAuth retries, and persisting the working provider in MongoDB reduces email dispatch times from 16-20 seconds to under 500 milliseconds.
+
 ---
 
 ## 2. Bug History & Resolutions

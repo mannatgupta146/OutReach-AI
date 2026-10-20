@@ -3,6 +3,8 @@ import connectDB from '@/lib/db';
 import Profile from '@/models/Profile';
 import nodemailer from 'nodemailer';
 
+import { resetOAuthCooldown } from '@/app/api/send-email/route';
+
 export async function POST(req: NextRequest) {
   try {
     await connectDB();
@@ -16,7 +18,7 @@ export async function POST(req: NextRequest) {
 
     if (action === 'disconnect') {
       profile.gmailRefreshToken = '';
-      profile.authProvider = 'google';
+      profile.authProvider = 'disconnected';
       await profile.save();
       return NextResponse.json({
         message: 'Gmail connector disconnected.',
@@ -30,6 +32,9 @@ export async function POST(req: NextRequest) {
     profile.gmailRefreshToken = tokenToSave;
     profile.authProvider = 'google';
     await profile.save();
+    try {
+      resetOAuthCooldown();
+    } catch {}
 
     return NextResponse.json({
       message: 'Gmail Direct Transport successfully connected! 1-Click Google OAuth active.',

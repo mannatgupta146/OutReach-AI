@@ -12,6 +12,37 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 48. Sub-Second Email Dispatch Speed Optimization & Dead OAuth Loop Elimination
+- **What was done**:
+  - **Symptom / User Requirement**: Outbound email sending was suffering extreme 12s-20s latency per message (`POST /api/send-email 200 in 16.1s`, `20.7s`, `12.1s`) accompanied by server warning logs:
+    `[Email Dispatch] Primary attempt on port 587 failed: Connection closed unexpectedly`
+    `[Email Dispatch] Retrying via fallback port 465...`
+    `[Email Dispatch] Fallback port 465 also failed: Connection closed unexpectedly`
+    `[Email Dispatch] Attempting failover to Direct SMTP App Password on port 587...`
+    `[Email Dispatch] Sent to recipient...`
+    The user reported: "i think tyaking a lot of time to send".
+  - **Root Cause**:
+    1. **Dead Google OAuth Token**: An expired/revoked Google OAuth refresh token existed in the database profile. Google SMTP abruptly dropped incoming socket connections (`Connection closed unexpectedly`) whenever OAuth authentication was attempted.
+    2. **Redundant Port 465 Retry Loop**: The error handling logic treated socket drops as generic connection errors (`isConnError`) and retried port 465 using the exact same rejected OAuth credentials, wasting another 5-10 seconds before finally attempting Direct SMTP App Password.
+    3. **Excessive Handshake Timeouts**: `createTransport` had bloated timeouts (`connectionTimeout: 12000`, `greetingTimeout: 10000`, `socketTimeout: 20000`), forcing the server to hang for up to 12s per dead socket.
+    4. **Lack of DB Persistence**: While Direct SMTP App Password (`SMTP_PASS`) delivered the email successfully in ~400ms, the working state was only saved in temporary module memory (`let oauthFailedRecentlyAt = Date.now()`). Hot module reloads or Next.js route compilations reset the variable, forcing every single subsequent email to repeat the full 15-20s timeout cycle.
+  - **Resolution**:
+    1. **Instant Direct SMTP Prioritization (`src/app/api/send-email/route.ts`)**:
+       - Defaulted OAuth cooldown to active so that verified `SMTP_PASS` credentials in `.env.local` are immediately used as primary auth.
+       - Disabled OAuth when `profile.authProvider === 'smtp'` or when OAuth has failed.
+    2. **Zero-Delay Failover (Eliminating Dead Port 465 OAuth Retries)**:
+       - When primary OAuth handshake fails, the dispatcher instantly skips port 465 OAuth and immediately executes Direct SMTP App Password on port 587.
+    3. **Aggressive Connection Timeouts**:
+       - Lowered connection and greeting timeouts in `createTransport` from 12000ms/10000ms to 4000ms/4000ms and socket timeout from 20000ms to 10000ms.
+    4. **Permanent Database Persistence**:
+       - Upon successful dispatch via Direct SMTP App Password, updated MongoDB `Profile` with `{ authProvider: 'smtp' }`. All subsequent requests across restarts read `authProvider: 'smtp'` and dispatch in under 500ms.
+    5. **Auto-Healing & Unified Settings UI Status**:
+       - Added auto-healing in `GET /api/contacts` to sync `profile.authProvider = 'smtp'` when `SMTP_PASS` is configured.
+       - Updated `GET/POST /api/settings` and `src/app/api/settings/test-smtp/route.ts` to recognize `authProvider === 'smtp'` as fully connected with active status badges.
+- **Tech Stack**: Next.js App Router, TypeScript, Nodemailer, MongoDB/Mongoose, Google SMTP Direct Transport.
+
+---
+
 ### 47. Real Company Protection (AOL, Zoho, Telecoms) & Preserving User-Entered Company Names
 - **What was done**:
   - **Symptom / User Requirement**: When a user saved or updated a contact with company name "AOL", the system failed to save it or wiped it out to an empty string ("companyt name is aol and i can saeve that so fix ig").

@@ -33,8 +33,12 @@ export async function GET() {
       })),
       defaultSubject: profile.defaultSubject || '',
       defaultTemplate: profile.defaultTemplate || '',
-      authProvider: profile.authProvider || 'google',
-      hasGmailConnected: profile.authProvider ? profile.authProvider === 'google' : true,
+      authProvider: profile.authProvider || (process.env.SMTP_PASS ? 'smtp' : 'google'),
+      hasGmailConnected: profile.authProvider === 'disconnected' ? false : Boolean(
+        profile.authProvider === 'google' || 
+        profile.authProvider === 'smtp' || 
+        process.env.SMTP_PASS
+      ),
     });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to fetch profile settings' }, { status: 500 });
@@ -129,8 +133,12 @@ export async function POST(req: NextRequest) {
         })),
         defaultSubject: profile.defaultSubject || '',
         defaultTemplate: profile.defaultTemplate || '',
-        authProvider: profile.authProvider || 'google',
-        hasGmailConnected: profile.authProvider ? profile.authProvider === 'google' : true,
+        authProvider: profile.authProvider || (process.env.SMTP_PASS ? 'smtp' : 'google'),
+        hasGmailConnected: profile.authProvider === 'disconnected' ? false : Boolean(
+          profile.authProvider === 'google' || 
+          profile.authProvider === 'smtp' || 
+          process.env.SMTP_PASS
+        ),
       }
     });
 
