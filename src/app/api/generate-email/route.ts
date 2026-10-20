@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
         if (isExactRoleMatch(contact.role, tpl.roleCategory) || isExactRoleMatch(contact.role, tpl.name)) {
           matchedTpl = tpl;
           templateToUse = tpl.template || tpl.bioHook || profile?.defaultTemplate || null;
-          subjectToUse = tpl.subject || profile?.defaultSubject || null;
+          subjectToUse = tpl.subject || (tpl.roleCategory ? `${tpl.roleCategory} Role - ${candidateName}` : null);
           is100PercentMatch = true;
           break;
         }
@@ -163,6 +163,11 @@ export async function POST(req: NextRequest) {
     const tplName = contact.name || 'Hiring Team';
     const tplRole = contact.role || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
     const tplCompany = inferCompanyFromEmail(contact.email, contact.company);
+    const effectiveCompany = tplCompany && tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'your company';
+
+    const availableTracks = (profile?.resumeTemplates || [])
+      .map((t: any) => `- Track: ${t.roleCategory || t.name}${t.bioHook ? ` (Focus: ${t.bioHook})` : ''}`)
+      .join('\n');
 
     const prompt = `You are an expert cold email copywriter helping job seekers send outreach emails to recruiters and hiring managers.
 
@@ -171,6 +176,7 @@ Name: ${candidateName}
 Email: ${candidateEmail}
 Bio / Experience:
 ${effectiveBio}${linksSection}
+${availableTracks ? `\nCANDIDATE'S PREDEFINED RESUME TRACKS (Reference for relevant background):\n${availableTracks}\n` : ''}
 ${matchedTpl ? `\nTARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE (${matchedTpl.roleCategory || matchedTpl.name}):\n${matchedTpl.template || matchedTpl.bioHook}\n` : ''}
 
 RECRUITER / JOB CONTEXT:
@@ -190,6 +196,8 @@ YOUR TASKS:
 2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role at the Company with these strict rules:
 
 WRITING RULES (follow exactly):
+- STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}". CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. If Target Job Role is "${tplRole}", you MUST use "${tplRole}" in the subject.
+- INTELLIGENT SENIORITY & LEVEL ADAPTATION: Dynamically detect the seniority level and role track (e.g. Trainee, Intern, Junior, Associate, Mid-level, Senior, Lead, Architect, Director) directly from the Target Job Role ("${tplRole}") and Context. Tailor the tone and positioning accordingly: for Trainee or Intern roles, emphasize rapid learning speed, foundational technical rigor, and eagerness to contribute; for Junior/Associate roles, highlight hands-on development capability and agility; for Senior/Lead roles, emphasize technical ownership, scalable architecture, and leadership.
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
 - STRICT DASH RULE: DO NOT use em dashes (—) or en dashes (–) anywhere in the email or subject line. ONLY use a standard keyboard hyphen (-) or commas. Example subject: "Application - Mannat Gupta", NEVER "Application – Mannat Gupta".
@@ -211,18 +219,19 @@ Return ONLY valid JSON in this exact format:
 {
   "name": "Recruiter Name (or Hiring Team)",
   "company": "Company Name",
-  "role": "Target Job Role (e.g. SDE, Frontend Engineer)",
-  "subject": "Subject line for the cold email (standard hyphen '-' only, NO en-dash '–' or em-dash '—')",
+  "role": "${tplRole}",
+  "subject": "${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}",
   "body": "Full email body text only with clean paragraph breaks."
-}`;
+}
+`;
 
     const emailSchema = {
       type: "OBJECT",
       properties: {
         name: { type: "STRING", description: "Recruiter Name (or Hiring Team)" },
         company: { type: "STRING", description: "Company Name" },
-        role: { type: "STRING", description: "Target Job Role" },
-        subject: { type: "STRING", description: "Subject line for the cold email" },
+        role: { type: "STRING", description: `Target Job Role: ${tplRole}` },
+        subject: { type: "STRING", description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
         body: { type: "STRING", description: "Full email body text only" }
       },
       required: ["name", "company", "role", "subject", "body"]
@@ -262,8 +271,6 @@ Return ONLY valid JSON in this exact format:
       return deduplicateEmailBody(filtered.join('\n').trim());
     };
 
-    const effectiveCompany = tplCompany && tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'your company';
-
     const replacePlaceholders = (textStr: string) => {
       if (!textStr) return '';
       let res = textStr
@@ -284,6 +291,20 @@ Return ONLY valid JSON in this exact format:
       if (res.includes('[Links]')) {
         res = res.replace(/\[Links\]/gi, formattedLinks);
       }
+
+      // If template or subject text has hardcoded candidate targetRole or matched template role instead of placeholders,
+      // adapt it dynamically to tplRole so the wrong role title is never leaked.
+      if (tplRole) {
+        if (profile?.targetRole && profile.targetRole.trim() && profile.targetRole.trim().toLowerCase() !== tplRole.toLowerCase()) {
+          const escapedTarget = profile.targetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          res = res.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedTarget}(?![a-zA-Z0-9])`, 'gi'), `$1${tplRole}`);
+        }
+        if (matchedTpl?.roleCategory && matchedTpl.roleCategory.trim() && matchedTpl.roleCategory.trim().toLowerCase() !== tplRole.toLowerCase()) {
+          const escapedCat = matchedTpl.roleCategory.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          res = res.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedCat}(?![a-zA-Z0-9])`, 'gi'), `$1${tplRole}`);
+        }
+      }
+
       return res.replace(/\*\*(.*?)\*\*/g, '$1');
     };
 
@@ -305,9 +326,17 @@ Return ONLY valid JSON in this exact format:
 
       const subjectMatch = bodyText.match(/^Subject:\s*(.*)/im);
       if (subjectMatch) {
-        finalSub = subjectMatch[1].trim();
+        finalSub = replacePlaceholders(subjectMatch[1].trim());
         bodyText = bodyText.replace(subjectMatch[0], '').trim();
       }
+
+      finalSub = formatOptimalSubject({
+        subject: finalSub,
+        targetRole: tplRole,
+        company: effectiveCompany,
+        candidateName,
+        profileTargetRole: profile?.targetRole
+      });
 
       aiResult = {
         name: tplName,
@@ -322,9 +351,18 @@ Return ONLY valid JSON in this exact format:
       try {
         aiResult = await generateStructuredData(prompt, true, emailSchema, primaryAI);
         if (aiResult) {
-          if (aiResult.subject) aiResult.subject = cleanText(aiResult.subject);
+          if (aiResult.subject) {
+            aiResult.subject = formatOptimalSubject({
+              subject: cleanText(aiResult.subject),
+              targetRole: tplRole,
+              company: aiResult.company || effectiveCompany,
+              candidateName,
+              profileTargetRole: profile?.targetRole
+            });
+          }
           if (aiResult.body) aiResult.body = cleanText(aiResult.body);
-          console.log(`[Generate-Email] ✅ AI pitch generated successfully for ${contact.email} | Subject: "${aiResult.subject}"`);
+          if (contact.role) aiResult.role = contact.role;
+          console.log(`[Generate-Email] ✅ AI pitch generated successfully for ${contact.email} | Role: "${aiResult.role || tplRole}" | Subject: "${aiResult.subject}"`);
         }
       } catch (aiError: any) {
         console.error(`[Generate-Email] ⚠️ AI generation failed (${aiError.message}). Falling back to candidate role template.`);
@@ -335,9 +373,13 @@ Return ONLY valid JSON in this exact format:
     if (!aiResult) {
       console.warn(`[Generate-Email] 📋 Applying fallback role template for ${contact.email} (Role: "${tplRole}", Company: "${effectiveCompany}").`);
       // Template Fallback Strategy using matched Targeted Role Template
-      const fallbackSubject = matchedTpl?.subject
-        ? replacePlaceholders(matchedTpl.subject)
-        : `Application for ${tplRole} position${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}`;
+      const fallbackSubject = formatOptimalSubject({
+        subject: matchedTpl?.subject ? replacePlaceholders(matchedTpl.subject) : null,
+        targetRole: tplRole,
+        company: effectiveCompany,
+        candidateName,
+        profileTargetRole: profile?.targetRole
+      });
 
       const fallbackBody = matchedTpl?.template
         ? replacePlaceholders(matchedTpl.template)
@@ -381,9 +423,25 @@ Return ONLY valid JSON in this exact format:
     } else {
       contact.company = '';
     }
-    if (aiResult.role) contact.role = aiResult.role;
-    if (aiResult.subject) contact.subject = cleanText(aiResult.subject);
-    if (aiResult.body) contact.body = cleanText(aiResult.body);
+    contact.role = contact.role || aiResult.role || tplRole;
+    const finalEffectiveRole = contact.role || tplRole;
+    if (aiResult.subject) {
+      contact.subject = formatOptimalSubject({
+        subject: cleanText(aiResult.subject),
+        targetRole: finalEffectiveRole,
+        company: contact.company || effectiveCompany,
+        candidateName,
+        profileTargetRole: profile?.targetRole
+      });
+    }
+    if (aiResult.body) {
+      let cleanedBody = cleanText(aiResult.body);
+      if (finalEffectiveRole && profile?.targetRole && profile.targetRole.trim().toLowerCase() !== finalEffectiveRole.toLowerCase()) {
+        const escapedProfile = profile.targetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        cleanedBody = cleanedBody.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedProfile}(?![a-zA-Z0-9])`, 'gi'), `$1${finalEffectiveRole}`);
+      }
+      contact.body = cleanedBody;
+    }
 
     contact.status = 'generated';
     contact.generatedAt = new Date();

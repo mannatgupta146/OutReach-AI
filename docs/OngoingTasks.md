@@ -12,6 +12,55 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 45. AI-First Role Matching & Seniority Adaptation Architecture (Replacing Brittle Regexes)
+- **What was done**:
+  - **Symptom / User Requirement**: The user pointed out that hardcoded keyword regexes like `getRoleTrackAndLevel` (`intern|internship|trainee|fresher|apprentice...`, `junior|jr|associate...`, `senior|sr|lead|principal|staff...`) are brittle and requested: "predefined things good as can be other than this so better make ai or somethiojng powerful not hardcoded ig".
+  - **Root Cause**:
+    1. Rather than letting AI dynamically evaluate role nuances and levels, earlier code relied on hardcoded regex dictionaries to detect seniority and tracks.
+    2. Over-aggressive normalization stripped seniority prefixes in `cleanRoleUniversal` and `normalizeRoleString`, causing distinct roles like "Associate Software Engineer Trainee" to flatten into generic titles and trigger false template matches.
+  - **Resolution**:
+    1. **Predefined Exact Matching Without Word Stripping (`src/lib/roleUtils.ts`)**:
+       - Refactored `isExactRoleMatch` to only trigger when the contact's role literally matches the user's predefined template title (normalizing only developer/engineer and spacing).
+       - Roles with specialized seniority or tracks (such as "Associate Software Engineer Trainee", "Machine Learning Intern" or "Senior Cloud Architect") are never stripped or forced into generic templates. They naturally route to the AI copywriter.
+    2. **Seniority Stripping Removed from Normalization (`src/lib/roleUtils.ts`)**:
+       - Removed hardcoded seniority regex stripping from `cleanRoleUniversal` and `normalizeRoleString` so that original role levels are preserved.
+       - Capped partial scoring in `calculateRoleMatchScore` at 85 so 100 points is reserved strictly for genuine predefined matches.
+    3. **AI Prompt Enriched with Candidate Tracks & Level Intelligence (`src/app/api/generate-email/route.ts`)**:
+       - Passed all user predefined resume tracks into the AI copywriter prompt as background context.
+       - Added explicit instruction for dynamic seniority and level adaptation: the LLM dynamically calibrates pitch tone, technical depth and value proposition for Trainee, Intern, Junior, Mid, Senior, Lead and Principal roles directly from context without rigid keyword lists.
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Groq/Gemini/OpenRouter Multi-Provider AI Engine.
+
+---
+
+### 44. Role Track/Level Match Precision & Dynamic Placeholder Adaptation in Email Generation
+- **What was done**:
+  - **Symptom / User Requirement**: For a contact with role "Associate Software Engineer Trainee", the email generation pipeline falsely claimed a 100% exact match with a pre-approved template named "Software Engineer (SDE) Resume Template" and bypassed AI generation (0 AI tokens consumed). When generating the email, the subject and body leaked the candidate's profile target role ("Full Stack & AI Engineer - Mannat Gupta") rather than pitching for "Associate Software Engineer Trainee" at Taazaa. The user requested: "role is kind of differnt in name then why also subject line same Full Stack & AI Engineer - Mannat Gupta fix make it better approach".
+  - **Root Cause**:
+    1. **Over-Aggressive Seniority Stripping in Role Normalization**: `normalizeTechRoleCategory` and `cleanRoleUniversal` stripped seniority, track and level prefixes (`trainee`, `associate`, `intern`, `senior`, `junior`) unconditionally. Consequently, "Associate Software Engineer Trainee" reduced to `software_engineer`, matching generic "Software Engineer (SDE)" templates as an exact 100% match and bypassing AI copywriter adaptation.
+    2. **Stale Subject Line Fallback**: In `generate-email/route.ts`, when `tpl.subject` was empty, `subjectToUse` fell back to `profile.defaultSubject` which was hardcoded with `profile.targetRole` ("Full Stack & AI Engineer - Mannat Gupta").
+    3. **Static Role Titles in Template Text**: `replacePlaceholders` only replaced explicit `[Target Role]` or `[Job Title]` tokens. Hardcoded role mentions from profile settings or template categories were left unreplaced.
+    4. **Unconstrained AI Subject Generation**: The AI prompt lacked an explicit writing rule mandating that the subject line must feature the target job role, prompting LLMs to echo the candidate's bio role ("Full Stack & AI Engineer") instead of the target job role.
+    5. **Seniority Stripping in Batch Extraction Prompt**: In `process-batch/route.ts`, the extraction prompt explicitly instructed AI not to include seniority prefixes, causing trainee and intern roles to be reduced to generic engineer titles during ingestion.
+  - **Resolution**:
+    1. **Seniority & Track Tier Partitioning (`src/lib/roleUtils.ts`)**:
+       - Added `getRoleTrackAndLevel` to inspect trainee/internship, junior/associate and senior/lead tiers.
+       - Enforced level tier equivalence in `isExactRoleMatch`. Roles with differing track levels (such as trainee/intern vs standard engineer) are strictly rejected from 100% exact match and routed to AI copywriter for tailored pitch generation.
+       - Restricted `calculateRoleMatchScore` from awarding 100 points unless `isExactRoleMatch` confirms true level alignment.
+    2. **Universal Optimal Subject Construction (`formatOptimalSubject` in `src/lib/roleUtils.ts`)**:
+       - Built `formatOptimalSubject` to enforce that every generated subject line explicitly features the target role (`${targetRole} Role at ${company} - ${candidateName}` or `${targetRole} - ${candidateName}`).
+       - Replaced any occurrences of `profile.targetRole` in subject lines and verified role presence. If a subject lacks the target role or uses an unrelated role, it is automatically corrected.
+    3. **Strict Subject Line Rules in AI Copywriter (`src/app/api/generate-email/route.ts`)**:
+       - Added strict prompt writing rules and JSON schema descriptions mandating that LLM output must explicitly name the Target Job Role in the subject line.
+       - Wrapped all generation branches (template match, AI generation, fallback and database save) with `formatOptimalSubject`.
+       - Dynamically adapted interest statements in body text so that `profile.targetRole` is replaced with `contact.role`.
+    4. **On-Load Auto-Healing in Contacts API (`src/app/api/contacts/route.ts`)**:
+       - Added background auto-healing in `GET /api/contacts` to inspect existing drafts and automatically update any stale subjects or bodies that leaked `profile.targetRole` instead of `contact.role`.
+    5. **Exact Role Preservation in Batch Extraction (`src/app/api/process-batch/route.ts`)**:
+       - Updated AI extraction prompt to preserve the exact primary job title posted (such as "Associate Software Engineer Trainee" or "Software Engineer Intern").
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Gemini/Groq AI Copywriter.
+
+---
+
 ### 43. Extracted Lead Milestone Timestamp Architecture & Unused Telemetry Schema Cleanup
 - **What was done**:
   - **Symptom / User Requirement**: Following the `generatedAt` milestone implementation, the user requested the same reverse-chronological ordering for raw extracted leads so that the last extracted lead is always displayed at the top as the latest one. Additionally, the user requested removing three unused tracking fields from the models and state stores ("also for extracted at and no need for these 3 openedAt?: string; bouncedAt?: string; repliedAt?: string; }").

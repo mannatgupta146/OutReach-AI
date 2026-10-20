@@ -69,7 +69,6 @@ export const cleanRoleUniversal = (r?: string): string => {
     .toLowerCase()
     .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
     .replace(/\s*\([^)]*\)/g, '') // remove anything in parentheses (e.g. "(SDE)", "(Contract)")
-    .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '') // strip seniority prefixes
     .replace(/[^a-z0-9]/g, ''); // strip spaces, hyphens, slashes, punctuation
 };
 
@@ -79,7 +78,6 @@ export const normalizeRoleString = (r?: string): string => {
     .toLowerCase()
     .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
     .replace(/\s*\([^)]*\)/g, '')
-    .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -243,23 +241,54 @@ export const normalizeTechRoleCategory = (role?: string): string => {
 };
 
 /**
- * Checks if contact role is an EXACT 100% match with a template role category or name.
+ * @deprecated Legacy regex classifier. Roles are now dynamically analyzed and adapted directly by the AI copywriter.
+ */
+export const getRoleTrackAndLevel = (roleStr?: string | null): {
+  isInternOrTrainee: boolean;
+  isJuniorOrAssociate: boolean;
+  isSeniorOrLead: boolean;
+} => {
+  if (!roleStr) {
+    return { isInternOrTrainee: false, isJuniorOrAssociate: false, isSeniorOrLead: false };
+  }
+  const lower = roleStr.toLowerCase();
+  return {
+    isInternOrTrainee: /\b(intern|internship|trainee|fresher|apprentice|co-op|coop|get)\b/i.test(lower),
+    isJuniorOrAssociate: /\b(junior|jr|jr\.|associate|entry)\b/i.test(lower),
+    isSeniorOrLead: /\b(senior|sr|sr\.|lead|principal|staff|architect|director|head|vp)\b/i.test(lower),
+  };
+};
+
+/**
+ * Checks if contact role is an EXACT match for a predefined template category or name.
+ * A predefined match applies ONLY when the contact's role literally matches the predefined template,
+ * without stripping away seniority, level, or trainee qualifiers.
+ *
+ * This ensures that specialized or level-specific roles (e.g. "Associate Software Engineer Trainee",
+ * "Senior Cloud Architect", "AI Research Intern") are never falsely matched to a generic template,
+ * but instead naturally route to the AI engine for intelligent, tailored email drafting.
  */
 export const isExactRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
   if (!contactRole || !targetRoleOrName) return false;
 
-  // 1. Check normalized canonical tech category (handles Developer <-> Engineer, Full Stack <-> Fullstack, SDE <-> SWE)
-  const cCat = normalizeTechRoleCategory(contactRole);
-  const tCat = normalizeTechRoleCategory(targetRoleOrName);
-  if (cCat && tCat && cCat === tCat) {
-    return true;
-  }
+  const normalizeClean = (str: string) => {
+    return str
+      .toLowerCase()
+      .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
+      .replace(/\s*\([^)]*\)/g, ' ') // Strip parenthetical annotations like "(SDE)", "(Contract)"
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\b(developer|programmer|dev)\b/g, 'engineer') // developer == engineer
+      .replace(/\b(full\s*stack|full-stack)\b/g, 'fullstack')
+      .replace(/\s+/g, ' ')
+      .trim();
+  };
 
-  // 2. Universal clean string match
-  const cClean = cleanRoleUniversal(contactRole);
-  const tClean = cleanRoleUniversal(targetRoleOrName);
-  if (!cClean || !tClean) return false;
-  return cClean === tClean;
+  const cNorm = normalizeClean(contactRole);
+  const tNorm = normalizeClean(targetRoleOrName);
+
+  if (!cNorm || !tNorm) return false;
+
+  return cNorm === tNorm;
 };
 
 /**
@@ -269,19 +298,18 @@ export const isExactRoleMatch = (contactRole?: string, targetRoleOrName?: string
 export const calculateRoleMatchScore = (contactRole?: string, targetRoleOrName?: string): number => {
   if (!contactRole || !targetRoleOrName) return 0;
 
+  // 100% Exact predefined match
+  if (isExactRoleMatch(contactRole, targetRoleOrName)) return 100;
+
   const cClean = cleanRoleUniversal(contactRole);
   const tClean = cleanRoleUniversal(targetRoleOrName);
   if (!cClean || !tClean) return 0;
 
-  // 100% Exact match
-  if (isExactRoleMatch(contactRole, targetRoleOrName)) return 100;
-  if (cClean === tClean) return 100;
-
   let score = 0;
 
-  // Universal substring match (e.g. "fullstack" in "mobilefullstackengineer")
+  // Universal substring match (e.g. "softwareengineer" in "associatesoftwareengineertrainee")
   if (cClean.includes(tClean) || tClean.includes(cClean)) {
-    score += 40;
+    score += 35;
   }
 
   // Universal token overlap
@@ -318,7 +346,8 @@ export const calculateRoleMatchScore = (contactRole?: string, targetRoleOrName?:
     }
   }
 
-  return score;
+  // Non-exact matches are capped at 85 so only true exact predefined matches get 100
+  return Math.min(score, 85);
 };
 
 export const isRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
@@ -465,6 +494,68 @@ export const getContactEffectiveTime = (contact: any): number => {
   const updatedTime = contact.updatedAt ? new Date(contact.updatedAt).getTime() : 0;
   const createdTime = contact.createdAt ? new Date(contact.createdAt).getTime() : 0;
   return Math.max(sentTime, generatedTime, extractedTime, updatedTime, createdTime);
+};
+
+/**
+ * Constructs or sanitizes a high-converting, professional subject line strictly aligned with the target job role.
+ * Ensures the subject line reflects the contact's target role and never leaks a conflicting profile role.
+ */
+export const formatOptimalSubject = ({
+  subject,
+  targetRole,
+  company,
+  candidateName,
+  profileTargetRole
+}: {
+  subject?: string | null;
+  targetRole?: string | null;
+  company?: string | null;
+  candidateName?: string | null;
+  profileTargetRole?: string | null;
+}): string => {
+  const cleanRole = sanitizeTargetRole(targetRole) || sanitizeTargetRole(profileTargetRole) || 'Software Engineer';
+  const nameStr = (candidateName || 'Mannat Gupta').trim();
+  const validCompany = company && company !== 'your company' && !isGenericCompany(company) ? company.trim() : '';
+
+  const defaultSub = validCompany
+    ? `${cleanRole} Role at ${validCompany} - ${nameStr}`
+    : `${cleanRole} - ${nameStr}`;
+
+  if (!subject || !subject.trim()) {
+    return defaultSub;
+  }
+
+  let sub = subject
+    .replace(/^subject:\s*/i, '')
+    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+    .trim();
+
+  // 1. If candidate's profileTargetRole (e.g. "Full Stack & AI Engineer") is in subject and differs from cleanRole, replace it
+  if (profileTargetRole && profileTargetRole.trim() && profileTargetRole.trim().toLowerCase() !== cleanRole.toLowerCase()) {
+    const escapedProfile = profileTargetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    sub = sub.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedProfile}(?![a-zA-Z0-9])`, 'gi'), `$1${cleanRole}`);
+  }
+
+  // 2. Standardize parentheticals e.g. "(SDE)"
+  sub = sub.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+
+  const subLower = sub.toLowerCase();
+  const roleLower = cleanRole.toLowerCase();
+
+  // 3. If the subject line still does not contain the target role title, use defaultSub
+  if (!subLower.includes(roleLower)) {
+    return defaultSub;
+  }
+
+  // 4. Ensure candidate name is present at the end
+  if (nameStr && !subLower.includes(nameStr.toLowerCase())) {
+    sub = `${sub} - ${nameStr}`;
+  }
+
+  // 5. Clean up any accidental double hyphens or spacing
+  sub = sub.replace(/\s*-\s*-\s*/g, ' - ').replace(/\s+/g, ' ').trim();
+
+  return sub;
 };
 
 

@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
+import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +43,10 @@ export async function GET() {
         .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-');
     };
 
+    const profile = await Profile.findOne({}).lean();
+    const candidateName = profile?.name || 'Mannat Gupta';
+    const profileTargetRole = profile?.targetRole || '';
+
     const staleUpdates: Promise<any>[] = [];
     contacts.forEach((c: any) => {
       let changed = false;
@@ -71,6 +76,34 @@ export async function GET() {
         updateFields.subject = c.subject;
         changed = true;
       }
+
+      // Auto-heal mismatched subject lines that leaked candidate profile targetRole instead of contact role
+      if (c.role && c.subject && profileTargetRole && c.role.trim().toLowerCase() !== profileTargetRole.trim().toLowerCase()) {
+        if (c.subject.toLowerCase().includes(profileTargetRole.toLowerCase()) && !c.subject.toLowerCase().includes(c.role.toLowerCase())) {
+          c.subject = formatOptimalSubject({
+            subject: c.subject,
+            targetRole: c.role,
+            company: c.company,
+            candidateName,
+            profileTargetRole
+          });
+          updateFields.subject = c.subject;
+          changed = true;
+        }
+      }
+
+      // Auto-heal body if interest statement leaked profileTargetRole instead of contact.role
+      if (c.role && c.body && profileTargetRole && c.role.trim().toLowerCase() !== profileTargetRole.trim().toLowerCase()) {
+        const lowerBody = c.body.toLowerCase();
+        const lowerProfile = profileTargetRole.toLowerCase();
+        if (lowerBody.includes(lowerProfile) && (lowerBody.includes(`interest in the ${lowerProfile}`) || lowerBody.includes(`interest in ${lowerProfile}`) || lowerBody.includes(`position as a ${lowerProfile}`) || lowerBody.includes(`for the ${lowerProfile}`))) {
+          const escapedProfile = profileTargetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          c.body = c.body.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedProfile}(?![a-zA-Z0-9])`, 'gi'), `$1${c.role}`);
+          updateFields.body = c.body;
+          changed = true;
+        }
+      }
+
       // Auto-heal falsely deduced generic public domains (e.g. Gmail for marktomake24@gmail.com)
       if (c.company && isGenericCompany(c.company, c.email)) {
         c.company = '';
@@ -83,7 +116,9 @@ export async function GET() {
     });
 
     if (staleUpdates.length > 0) {
-      Promise.all(staleUpdates).catch(err => console.error('[Contacts] Auto-heal background update failed:', err));
+      Promise.all(staleUpdates)
+        .then(() => updateOutboundStatusMarkdown())
+        .catch(err => console.error('[Contacts] Auto-heal background update failed:', err));
     }
 
     // Sort contacts by effective activity time (latest action / sentAt / generatedAt / extractedAt / updatedAt / createdAt first)

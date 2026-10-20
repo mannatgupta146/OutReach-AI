@@ -104,6 +104,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Re-architected the Export PDF Report dialog in `src/components/analytics/PdfExportModal.tsx` using `createPortal(..., document.body)` with `z-[99999]` and redesigned its layout to match the exact aesthetic, proportions and borders of the Edit Recruiter Details modal.
 - **Rationale**: Rendering modal dialogs inline within deep analytics card trees can cause viewport clipping, scroll container conflicts and cut-off action buttons on smaller screens. Portaling directly to `document.body` guarantees full viewport coverage and seamless responsive interaction.
 
+### U. Role Track and Level Distinction in Template Matching
+- **Decision**: Segregated role normalization and exact template matching so that trainee, intern, junior and senior distinctions cannot match general mid-level software engineering templates as a 100% exact match.
+- **Rationale**: Previously, `normalizeTechRoleCategory` stripped keywords like `trainee`, `associate` and `intern`. This caused an "Associate Software Engineer Trainee" role to match a generic "Software Engineer (SDE)" template, bypassing AI copywriting and leaking stale profile roles ("Full Stack & AI Engineer"). By partitioning track levels in `getRoleTrackAndLevel`, non-exact matches route to the AI copywriter, while `replacePlaceholders` dynamically adapts any hardcoded profile role mentions to the contact's actual target role.
+
 ---
 
 ## 2. Bug History & Resolutions
@@ -562,6 +566,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 19. **Dashboard Real-Time Progress Center**: Elevated, glassmorphic progress bar center at top of the dashboard tracking local lead parsing and background email generation / sending operations, equipped with a GPU-accelerated metallic shimmer track and inline form feedback.
 20. **Reverse-Chronological Generated Draft Milestone Ordering**: Implemented dedicated `generatedAt` milestone tracking across Mongoose schema, API endpoints and Zustand stores, coupled with `getContactEffectiveTime` sorting so the most recently generated email draft immediately rises to row #1 as the latest lead across the table and composer auto-selection.
 21. **Extracted Lead Milestone Timestamp Architecture & Unused Telemetry Schema Cleanup**: Implemented dedicated `extractedAt` milestone tracking across all ingestion pipelines (manual, text, PDF, image OCR, batch) with `getContactEffectiveTime` prioritization so newly extracted leads strictly appear as row #1, while eliminating unused telemetry fields (`openedAt`, `bouncedAt` and `repliedAt`) from schemas and interfaces.
+22. **AI-First Role Matching & Dynamic Seniority Adaptation**: Eliminated hardcoded regex dictionaries (`getRoleTrackAndLevel`) and keyword stripping from role normalization. Predefined templates apply strictly when the contact's role literally matches the user's template title. All non-predefined, specialized or level-specific roles (trainee, intern, junior, senior, lead, architect) route directly to the AI copywriter with full candidate resume tracks and context to dynamically calibrate tone, depth and subject lines.
 
 ---
 
