@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -117,6 +117,30 @@ export async function GET() {
         updateFields.company = '';
         changed = true;
       }
+
+      // Auto-heal lowercase or all-caps recruiter names (e.g. "prabal" -> "Prabal", "gayatri" -> "Gayatri")
+      if (c.name) {
+        const formatted = formatRecruiterName(c.name);
+        if (formatted && formatted !== c.name) {
+          c.name = formatted;
+          updateFields.name = c.name;
+          changed = true;
+        }
+      }
+
+      // Auto-heal greeting in body if name was lowercase (e.g. "Hi prabal," -> "Hi Prabal,")
+      if (c.body && c.name) {
+        const nameTrimmed = c.name.trim();
+        if (nameTrimmed && nameTrimmed !== 'Hiring Team') {
+          const lowerName = nameTrimmed.toLowerCase();
+          const greetingRegex = new RegExp(`(^|\\n)(Hi|Dear|Hello|Hey)\\s+${lowerName}([,\\s])`, 'i');
+          if (greetingRegex.test(c.body)) {
+            c.body = c.body.replace(new RegExp(`(^|\\n)(Hi|Dear|Hello|Hey)\\s+${lowerName}([,\\s])`, 'gi'), `$1$2 ${nameTrimmed}$3`);
+            updateFields.body = c.body;
+            changed = true;
+          }
+        }
+      }
       if (changed) {
         staleUpdates.push(Contact.updateOne({ _id: c._id }, { $set: updateFields }));
       }
@@ -164,7 +188,7 @@ export async function POST(req: NextRequest) {
 
     const contact = await Contact.create({
       email: trimmedEmail,
-      name,
+      name: formatRecruiterName(name),
       company,
       role: sanitizeTargetRole(role),
       status: 'extracted',
@@ -196,7 +220,7 @@ export async function PUT(req: NextRequest) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
     }
 
-    if (name !== undefined) contact.name = name;
+    if (name !== undefined) contact.name = formatRecruiterName(name);
     if (email !== undefined) contact.email = email;
     if (company !== undefined) {
       const cleanCompany = (company || '').trim();

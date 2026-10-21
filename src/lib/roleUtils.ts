@@ -34,6 +34,58 @@ export const isHRRole = (role: string | undefined | null): boolean => {
 export const isNonTechnicalOrHr = isHRRole;
 
 /**
+ * Capitalizes a recruiter or contact name properly into Title Case.
+ * e.g. "prabal" -> "Prabal"
+ * e.g. "anushree kane" -> "Anushree Kane"
+ * e.g. "SHUBHAM KATIYAR" -> "Shubham Katiyar"
+ * e.g. "gayatri" -> "Gayatri"
+ * e.g. "hiring team" -> "Hiring Team"
+ * Preserves hyphenated names: "Jean-Luc" -> "Jean-Luc"
+ * Preserves initials: "A. Bagarwal" -> "A. Bagarwal", "Manoj K" -> "Manoj K"
+ */
+export const formatRecruiterName = (rawName?: string | null): string => {
+  if (!rawName || !rawName.trim()) return '';
+  const trimmed = rawName.trim();
+
+  // If already "Hiring Team" or "Hiring Manager", return standardized Title Case
+  if (/^hiring\s*team$/i.test(trimmed)) return 'Hiring Team';
+  if (/^hiring\s*manager$/i.test(trimmed)) return 'Hiring Manager';
+  if (/^(unknown|not provided|n\/a|none|null)$/i.test(trimmed)) return '';
+
+  return trimmed
+    .split(/\s+/)
+    .map(word => {
+      if (!word) return '';
+      // If word contains a hyphen (e.g. "Jean-Luc"), capitalize each part
+      if (word.includes('-')) {
+        return word
+          .split('-')
+          .map(part => part ? part.charAt(0).toUpperCase() + part.slice(1).toLowerCase() : '')
+          .join('-');
+      }
+      // If it's an initial like "A." or single letter "K"
+      if (word.length === 1) {
+        return word.toUpperCase();
+      }
+      if (word.length === 2 && word.endsWith('.')) {
+        return word.toUpperCase();
+      }
+      // If word is all uppercase (e.g. "PRABAL") or all lowercase (e.g. "prabal")
+      const isAllUpper = word === word.toUpperCase() && /[A-Z]/.test(word);
+      const isAllLower = word === word.toLowerCase() && /[a-z]/.test(word);
+      if (isAllUpper || isAllLower) {
+        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+      }
+      // If word is mixed case with first letter lowercase
+      if (/^[a-z]/.test(word)) {
+        return word.charAt(0).toUpperCase() + word.slice(1);
+      }
+      return word;
+    })
+    .join(' ');
+};
+
+/**
  * Sanitizes a target role string. If it is empty, non-technical, or an HR/Recruiter title,
  * returns fallback (or empty string).
  */

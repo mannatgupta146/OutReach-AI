@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { extractFromImage } from '@/lib/ai';
-import { sanitizeTargetRole, isGenericCompany } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, formatRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -82,7 +82,7 @@ Return the extracted details in JSON format exactly matching this structure: { "
         duplicateCount++;
         // Update context & parsed fields
         contact.rawContext = rawContext || contact.rawContext;
-        if (name) contact.name = name;
+        if (name) contact.name = formatRecruiterName(name);
         if (company) contact.company = company;
         if (role) contact.role = role;
         if (contact.status === 'failed') {
@@ -95,7 +95,7 @@ Return the extracted details in JSON format exactly matching this structure: { "
         contact = await Contact.create({
           email,
           rawContext,
-          name,
+          name: formatRecruiterName(name),
           company,
           role,
           status: 'extracted',

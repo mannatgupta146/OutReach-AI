@@ -5,7 +5,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -165,7 +165,7 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
         const finalComp = inferredComp !== 'your company' ? inferredComp : validComp;
         const contact = await Contact.create({
           email: data.email,
-          name: data.name || '',
+          name: formatRecruiterName(data.name),
           company: finalComp,
           role: sanitizeTargetRole(data.role),
           rawContext: data.rawContext,

@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -99,7 +99,7 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
 
         const contact = await Contact.create({
           email: data.email,
-          name: finalName,
+          name: formatRecruiterName(finalName),
           company: finalCompany,
           role: finalRole,
           rawContext: data.rawContext,

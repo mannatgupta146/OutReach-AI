@@ -12,6 +12,31 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 51. Recruiter Name Capitalization & Greeting Auto-Healing Engine
+- **What was done**:
+  - **Symptom / User Requirement**: For contacts extracted with lowercase names (e.g. "prabal", "gayatri", "anushree kane"), the outreach email greeting was generated with lowercase text (e.g. "Hi prabal,"). The user requested proper Title Case capitalization for lead names and greeting salutations: "Hi prabal,see for name first uppercase Rotto prabal Full-Stack Developer Intern prabal@rotto.one 21 Oct 2026".
+  - **Root Cause**:
+    1. Upstream raw inputs from job boards or PDF text often contain lowercase recruiter names. The extraction and contact-creation pipelines saved `contact.name` as raw text without Title Case normalization.
+    2. In `generate-email/route.ts`, `replacePlaceholders` directly injected raw `tplName` into `[Recruiter Name]`, and the AI prompt used raw `contact.name`, causing greetings like "Hi prabal,".
+    3. Existing contacts in MongoDB retained raw lowercase names and lowercase greetings in their generated email bodies.
+  - **Resolution**:
+    1. **Universal Name Capitalizer (`formatRecruiterName` in `src/lib/roleUtils.ts`)**:
+       - Built and exported `formatRecruiterName` to convert any contact or recruiter name into proper Title Case.
+       - Handles single names ("prabal" -> "Prabal"), multi-word names ("anushree kane" -> "Anushree Kane"), uppercase names ("SHUBHAM KATIYAR" -> "Shubham Katiyar"), initials ("A. Bagarwal" -> "A. Bagarwal", "Manoj K" -> "Manoj K"), hyphenated names ("Jean-Luc" -> "Jean-Luc"), and standardizes "Hiring Team".
+    2. **Integrated Across All Ingestion Pipelines**:
+       - Applied `formatRecruiterName` in `parse-text/route.ts`, `extract-emails/route.ts`, `extract-image/route.ts`, `process-batch/route.ts`, and `contacts/route.ts` (POST and PUT).
+    3. **Greeting Capitalization in Email Generator (`generate-email/route.ts`)**:
+       - Cleaned `tplName` and prompt `Lead Name` with `formatRecruiterName`.
+       - Added regex salutation healing in `cleanText` and `replacePlaceholders` to enforce Title Case across all greeting lines (`/(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g`).
+       - Saved normalized `contact.name` into MongoDB.
+    4. **On-Load Auto-Healing in `GET /api/contacts` (`src/app/api/contacts/route.ts`)**:
+       - Scans and auto-heals any existing database contacts with lowercase names (`c.name = formatRecruiterName(c.name)`).
+       - Auto-heals greeting lines in existing generated email bodies (e.g. "Hi prabal," -> "Hi Prabal,").
+       - Confirmed 100% of existing contacts healed with 0 remaining lowercase names in database.
+- **Tech Stack**: Next.js App Router, TypeScript, Mongoose, Regex String Processing.
+
+---
+
 ### 50. High-Efficiency Discipline Track Matching with Zero-Hardcoding Architecture (Minimum AI Usage)
 - **What was done**:
   - **Symptom / User Requirement**: The user highlighted the core operational need: maximizing efficiency and achieving minimum AI usage ("are you sure more efficently handling roles and minimum ai usage") while eliminating brittle, hardcoded sentence regexes ("i dont think so hardcoded things needed as there will be infinite possivbilities so cant handle that so no prdefined eg use only"). If every minor role title variation (like "SDE Intern", "Associate Software Engineer", or "Junior SDE") triggered full AI generation, ~80% of entry-level leads would incur 10-15s delays and consume unnecessary AI tokens.

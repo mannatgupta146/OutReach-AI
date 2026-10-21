@@ -5,7 +5,7 @@ import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
         const contact = await Contact.create({ 
           email: e, 
           rawContext,
-          name: name?.trim() || '',
+          name: formatRecruiterName(name),
           role: sanitizeTargetRole(role),
           company: inferredComp !== 'your company' ? inferredComp : validComp,
           status: 'extracted',
@@ -235,7 +235,7 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
         const finalComp = inferredComp !== 'your company' ? inferredComp : validComp;
         const contact = await Contact.create({
           email: data.email,
-          name: data.name,
+          name: formatRecruiterName(data.name),
           company: finalComp,
           role: sanitizeTargetRole(data.role),
           rawContext: data.rawContext,

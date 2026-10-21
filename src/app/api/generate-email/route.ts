@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -159,7 +159,7 @@ export async function POST(req: NextRequest) {
     const linksSection = formattedLinks ? `\nProfile Links:\n${formattedLinks}` : '';
     const signatureLinks = formattedLinks ? `\n${formattedLinks}` : '';
 
-    const tplName = contact.name || 'Hiring Team';
+    const tplName = formatRecruiterName(contact.name) || 'Hiring Team';
     const tplRole = contact.role || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
     const tplCompany = inferCompanyFromEmail(contact.email, contact.company);
     const effectiveCompany = tplCompany && tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'your company';
@@ -180,7 +180,7 @@ ${matchedTpl ? `\nTARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE (${matchedTpl.rol
 
 RECRUITER / JOB CONTEXT:
 Target Email(s): ${contact.email}
-Lead Name: ${contact.name || 'Not provided'}
+Lead Name: ${formatRecruiterName(contact.name) || 'Not provided'}
 Company: ${contact.company && !isGenericCompany(contact.company, contact.email) ? contact.company : tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'Not provided'}
 Target Job Role: ${contact.role || tplRole || 'Not provided'}
 Context Block:
@@ -272,7 +272,17 @@ Return ONLY valid JSON in this exact format:
         }
         return true;
       });
-      return deduplicateEmailBody(filtered.join('\n').trim());
+      const filteredText = filtered.join('\n').trim();
+      let finalBody = deduplicateEmailBody(filteredText);
+      // Ensure salutations capitalize recipient name (e.g. "Hi prabal," -> "Hi Prabal,")
+      finalBody = finalBody.replace(
+        /(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g,
+        (match, prefix, salutation, rawWord, punctuation) => {
+          const capitalized = formatRecruiterName(rawWord);
+          return `${prefix}${salutation} ${capitalized}${punctuation}`;
+        }
+      );
+      return finalBody;
     };
 
     const replacePlaceholders = (textStr: string) => {
@@ -327,6 +337,15 @@ Return ONLY valid JSON in this exact format:
           replaceRolePhrase(cleanTplName);
         }
       }
+
+      // Ensure any salutation in template capitalizes recipient name (e.g. "Hi prabal," -> "Hi Prabal,")
+      res = res.replace(
+        /(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g,
+        (match, prefix, salutation, rawWord, punctuation) => {
+          const capitalized = formatRecruiterName(rawWord);
+          return `${prefix}${salutation} ${capitalized}${punctuation}`;
+        }
+      );
 
       return res.replace(/\*\*(.*?)\*\*/g, '$1');
     };
@@ -438,7 +457,8 @@ Return ONLY valid JSON in this exact format:
     }
 
     // Save generated details to contact with dash sanitization & leak cleaning
-    if (aiResult.name) contact.name = aiResult.name;
+    contact.name = formatRecruiterName(aiResult.name || contact.name || tplName);
+    aiResult.name = contact.name;
     if (aiResult.company && aiResult.company !== 'your company' && !isGenericCompany(aiResult.company, contact.email)) {
       contact.company = aiResult.company;
     } else if (contact.company && contact.company !== 'your company' && !isGenericCompany(contact.company, contact.email)) {
