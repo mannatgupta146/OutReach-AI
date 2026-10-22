@@ -33,7 +33,8 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 
 ### D. AI Cold Email Personalization
 - **Failover LLM Architecture**: Multi-model fallback engine orchestrating Groq, OpenRouter, Gemini and Mistral with an extended timeout and 8192 token limit.
-- **Universal Tech Role Canonicalization**: Automatically canonicalizes job disciplines (e.g. `Full Stack Developer` <-> `Fullstack Engineer`, `Frontend Developer` <-> `Frontend`, `Backend Developer` <-> `Backend`, `SDE` <-> `Software Engineer`) and dynamically stems custom technical titles (`Golang`, `Rust`, `Blockchain`). Exact template matches render instantly with zero AI token consumption.
+- **Universal Tech Role Canonicalization & Track Matching**: Automatically canonicalizes job disciplines (e.g. `Full Stack Developer` <-> `Fullstack Engineer`, `Frontend Developer` <-> `Frontend`, `Backend Developer` <-> `Backend`, `SDE` <-> `Software Engineer`) and supports discipline track matching (`isExactRoleMatch`). Early-career variations (SDE Intern, Software Engineer Trainee, Associate Software Engineer) directly inherit verified templates with zero AI credit consumption and 0ms latency.
+- **Universal Title Case & Grammar Engine**: Automatically normalizes recruiter names to Title Case (`formatRecruiterName`) and sanitizes salutations (e.g. "Hi Prabal,"). Enforces strict prohibition against Oxford commas before coordinating conjunctions ("and", "but", "&") both in AI prompts and post-generation regex sanitizers.
 - **Prompt Engineering**: Custom-tailored prompts that analyze surrounding PDF text blocks, extract recruiter name, company and target job role, writing a human-sounding cold outreach message referencing the candidate bio. It avoids em-dashes and Oxford commas, appending a clean signature footer containing profile links.
 - **Bulk Action**: Support for bulk-draft generation to generate all emails in one click.
 
