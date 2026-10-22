@@ -901,4 +901,3 @@ export async function extractFromImage(
   console.error(`[AI Engine: extractFromImage] 🛑 ALL VISION PROVIDERS EXHAUSTED! Last error: ${lastError?.message || 'No valid keys'}`);
   throw lastError || new Error('No valid AI API keys configured (OpenRouter, Groq, Gemini, or Mistral)');
 }
-
