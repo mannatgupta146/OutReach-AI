@@ -157,8 +157,10 @@ export async function POST(req: NextRequest) {
         let start = prev ? prev.index + prev.email.length : 0;
         let end = next ? next.index : text.length;
 
-        const boundedStart = Math.max(start, current.index - 300);
-        const boundedEnd = Math.min(end, current.index + current.email.length + 300);
+        // Bounded window with generous bounds (up to 4000 characters before the email)
+        // so full job descriptions, titles (including "Intern", "Trainee"), and requirements at the top of posts are never cut off.
+        const boundedStart = Math.max(start, current.index - 4000);
+        const boundedEnd = Math.min(end, current.index + current.email.length + 2000);
 
         let rawContext = text.substring(boundedStart, boundedEnd).trim();
         if (!rawContext) rawContext = text.trim();
@@ -190,7 +192,7 @@ export async function POST(req: NextRequest) {
 
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the primary Target Job Role the candidate is applying for from their text context.
-IMPORTANT: Extract the EXACT primary job title posted (e.g. "Software Engineer", "Backend Developer"). The Target Job Role MUST be an engineering candidate role (e.g. "Full Stack & AI Engineer", "Backend Developer"). NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank ("").
+IMPORTANT: Extract the EXACT primary job title posted (e.g. "Full Stack Developer Intern", "Associate Software Engineer Trainee", "Software Engineer", "Backend Developer"). PRESERVE internship, trainee, and entry-level terms: if the posting mentions "Intern", "Internship", "Trainee", or "Associate", you MUST include "Intern" or "Trainee" in the role title (e.g. "Full Stack Developer Intern", "SDE Intern"). NEVER drop or omit "Intern" or "Trainee". The Target Job Role MUST be an engineering candidate role. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank ("").
 If a name is missing, use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
 CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com (e.g. marktomake24@gmail.com) and no company is explicitly mentioned in the text, you MUST leave the company as empty string (""). NEVER output "Gmail", "Google", "Yahoo", or "Outlook" as the company name.
 

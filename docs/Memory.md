@@ -288,6 +288,18 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Implemented role-based resume templates (`resumeTemplates`), automated recommendations banner, AI-driven bio hook summaries (`/api/generate-default-template`), context-aware role normalization engine on Analytics (`normalizeRole`), and reactive search parameter routing (`useSearchParams`) on Contacts.
 - **Rationale**: Elevates cold email reply rates by matching lead roles to targeted resumes and specialized bio hooks, while providing real-time data integrity on Analytics role breakdown charts and seamless split-screen composer navigation.
 
+### AJ. Recruiter Post Window Expansion & Internship Role Preservation
+- **Symptom**: When pasting recruiter posts (e.g. Knobee hiring post for "Full Stack Developer Intern"), the extracted role dropped "Intern" and saved as generic "Full Stack Developer".
+- **Root Cause**:
+  1. In `src/app/api/parse-text/route.ts` and `src/app/api/extract-emails/route.ts`, text context extraction used an overly restrictive window: `boundedStart = Math.max(start, current.index - 300)`. Because the email appeared at the bottom of the post (~char 424) and the title was at the top (~chars 95-122), the 300-character backward window clipped the top 124 characters of the post, completely slicing off "Full Stack Developer Intern". The AI only received the lower half of the post starting from "React.js" and extracted generic "Full Stack Developer" from hashtags.
+  2. AI extraction prompts lacked explicit directives to strictly preserve "Intern" and "Trainee" titles.
+- **Resolution**:
+  1. **Expanded Context Window**: Updated `src/app/api/parse-text/route.ts` and `src/app/api/extract-emails/route.ts` to allow up to 4,000 characters before the email (`Math.max(start, current.index - 4000)`) and 2,000 characters after, ensuring full job descriptions and titles reach the AI model.
+  2. **Role Preservation Directives**: Updated AI prompts across `parse-text`, `process-batch`, `extract-emails`, and `extract-image` to explicitly enforce: `PRESERVE internship, trainee, and entry-level terms: if the posting mentions "Intern", "Internship", "Trainee", or "Associate", you MUST include "Intern" or "Trainee" in the role title (e.g. "Full Stack Developer Intern", "SDE Intern"). NEVER drop or omit "Intern" or "Trainee"`.
+  3. **Database Fix**: Updated the existing Knobee contact in MongoDB to `Full Stack Developer Intern`.
+
+---
+
 ### AB. Strict Target Role HR & Recruiter Sanitization Engine
 - **Decision**: Implemented `isHRRole`, `isNonTechnicalOrHr`, and `sanitizeTargetRole` helpers in `src/lib/roleUtils.ts` and integrated them across all Settings input validation handlers, API endpoints (`/api/settings`, `/api/contacts`, `/api/extract-image`, `/api/process-batch`, `/api/parse-text`, `/api/extract-emails`), and UI table rendering hooks (`contacts/page.tsx`, `analytics/page.tsx`).
 - **Rationale**: Guarantees that HR, Recruiter, Talent Acquisition, or Sourcing titles can never be set, extracted, or displayed as candidate Target Job Roles, preserving the integrity of candidate target role matching and Analytics role distribution charts.
