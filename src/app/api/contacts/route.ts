@@ -229,6 +229,7 @@ export async function PUT(req: NextRequest) {
       contact.company = isPlaceholder ? '' : cleanCompany;
     }
     if (role !== undefined) contact.role = sanitizeTargetRole(role);
+    if (body.rawContext !== undefined) contact.rawContext = body.rawContext;
     if (status !== undefined) {
       contact.status = status;
       if (status === 'generated' && !contact.generatedAt) {

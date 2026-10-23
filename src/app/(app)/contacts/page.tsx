@@ -34,7 +34,10 @@ import {
   Layers,
   Download,
   ArrowRight,
-  ChevronDown
+  ChevronDown,
+  Copy,
+  Building2,
+  User
 } from 'lucide-react';
 import { useBulkAction } from '@/context/BulkActionContext';
 import { useAppStore } from '@/store/appStore';
@@ -270,7 +273,62 @@ function ContactsWorkspaceContent() {
   // Modals States
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [viewingContext, setViewingContext] = useState<string | null>(null);
+  const [viewingContext, setViewingContext] = useState<{ contact: Contact; text: string } | null>(null);
+  const [isEditingContext, setIsEditingContext] = useState(false);
+  const [contextDraft, setContextDraft] = useState('');
+  const [contextCopied, setContextCopied] = useState(false);
+  const [isSavingContext, setIsSavingContext] = useState(false);
+
+  const openContextModal = (contact: Contact) => {
+    const raw = contact.rawContext || '';
+    setViewingContext({ contact, text: raw });
+    setContextDraft(raw);
+    setIsEditingContext(false);
+    setContextCopied(false);
+  };
+
+  const handleCopyContext = () => {
+    const textToCopy = isEditingContext ? contextDraft : (viewingContext?.text || '');
+    if (!textToCopy) return;
+    navigator.clipboard.writeText(textToCopy);
+    setContextCopied(true);
+    setTimeout(() => setContextCopied(false), 2000);
+  };
+
+  const handleSaveContext = async () => {
+    if (!viewingContext?.contact?._id) return;
+    setIsSavingContext(true);
+    try {
+      const res = await fetch('/api/contacts', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: viewingContext.contact._id,
+          rawContext: contextDraft.trim(),
+        }),
+      });
+      if (res.ok) {
+        const newText = contextDraft.trim();
+        setContacts(prev =>
+          prev.map(c => (c._id === viewingContext.contact._id ? { ...c, rawContext: newText } : c))
+        );
+        if (selectedContact?._id === viewingContext.contact._id) {
+          setSelectedContact(prev => (prev ? { ...prev, rawContext: newText } : null));
+        }
+        setViewingContext(prev => (prev ? { ...prev, text: newText } : null));
+        setIsEditingContext(false);
+        showToast({ text: 'Source context saved successfully!', type: 'success' });
+      } else {
+        const err = await res.json();
+        showToast({ text: err.error || 'Failed to save context', type: 'error' });
+      }
+    } catch (e: any) {
+      showToast({ text: e.message || 'Error saving context', type: 'error' });
+    } finally {
+      setIsSavingContext(false);
+    }
+  };
+
   const [currentContact, setCurrentContact] = useState<Partial<Contact>>({});
   const [formData, setFormData] = useState({ name: '', email: '', company: '', role: '' });
   const [modalLoading, setModalLoading] = useState(false);
@@ -1712,8 +1770,8 @@ function ContactsWorkspaceContent() {
                           {/* Actions */}
                           <td className="py-4 px-3 text-right pr-4 space-x-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                             <button
-                              onClick={() => setViewingContext(contact.rawContext || "This lead was added manually. No original job description or context was provided.")}
-                              title="View PDF Context"
+                              onClick={() => openContextModal(contact)}
+                              title="View Job Context"
                               className={`p-1.5 rounded border border-card-border transition-colors cursor-pointer ${contact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
                             >
                               <Eye className="w-3.5 h-3.5" />
@@ -1786,8 +1844,8 @@ function ContactsWorkspaceContent() {
                 {/* Actions Header (Close editor, Edit Lead, View Context) */}
                 <div className="flex items-center gap-1.5 shrink-0 ml-4">
                   <button
-                    onClick={() => setViewingContext(selectedContact.rawContext || "This lead was added manually. No original job description or context was provided.")}
-                    title="View Context Source"
+                    onClick={() => openContextModal(selectedContact)}
+                    title="View Job Context"
                     className={`p-1.5 rounded-lg border border-card-border transition-colors cursor-pointer ${selectedContact.rawContext ? 'hover:bg-white/5 text-muted hover:text-white' : 'text-stone-600 hover:bg-white/5'}`}
                   >
                     <Eye className="w-3.5 h-3.5" />
@@ -1959,36 +2017,199 @@ function ContactsWorkspaceContent() {
 
       {/* ==================== GLOBAL OUTREACH MODALS ==================== */}
 
-      {/* MODAL: VIEW TEXT SOURCE CONTEXT */}
+      {/* MODAL: VIEW / EDIT SOURCE JOB CONTEXT */}
       {mounted && viewingContext && createPortal(
-        <div className="fixed inset-0 z-99999 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-white border border-stone-200/90 shadow-2xl rounded-3xl w-full max-w-xl overflow-hidden animate-scale-in">
-            <div className="px-6 py-5 border-b border-stone-200 bg-stone-50/80 flex items-center justify-between">
-              <h3 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">
-                <Eye className="w-5 h-5 text-primary" /> Extracted PDF Context
-              </h3>
+        <div className="fixed inset-0 z-99999 bg-stone-900/50 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fade-in">
+          <div className="bg-white border border-stone-200 shadow-2xl rounded-3xl w-full max-w-2xl h-130 max-h-[90vh] flex flex-col overflow-hidden animate-scale-in">
+            {/* Header */}
+            <div className="px-6 py-4.5 border-b border-stone-100 bg-stone-50/70 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+                  <FileText className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-stone-900 tracking-tight flex items-center gap-2 truncate">
+                    Job Posting Context
+                  </h3>
+                  <p className="text-xs text-stone-500 font-medium truncate mt-0.5">
+                    Original source text used by AI to craft personalized pitches
+                  </p>
+                </div>
+              </div>
               <button
                 onClick={() => setViewingContext(null)}
-                className="p-1.5 rounded-full hover:bg-stone-200/70 text-stone-500 hover:text-stone-900 transition-colors cursor-pointer"
+                className="p-2 rounded-xl hover:bg-stone-200/60 text-stone-400 hover:text-stone-700 transition-colors cursor-pointer shrink-0 ml-2"
+                title="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-6 space-y-4 bg-white">
-              <p className="text-xs font-medium text-stone-600">
-                Here is the snippet of text extracted surrounding the email address. The AI uses this context to write personalized pitches.
-              </p>
-              <div className="bg-stone-900 border border-stone-800 p-4.5 rounded-2xl text-xs leading-relaxed text-stone-200 font-mono max-h-64 overflow-y-auto shadow-inner select-text">
-                {viewingContext}
+
+            {/* Contact Metadata Bar */}
+            <div className="px-6 py-2.5 bg-stone-100/60 border-b border-stone-100 flex flex-wrap items-center gap-2 text-xs font-medium text-stone-600 shrink-0">
+              {viewingContext.contact?.name && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200/80 shadow-2xs">
+                  <User className="w-3.5 h-3.5 text-stone-400" />
+                  <span className="font-semibold text-stone-800">{viewingContext.contact.name}</span>
+                </div>
+              )}
+              {viewingContext.contact?.company && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200/80 shadow-2xs">
+                  <Building2 className="w-3.5 h-3.5 text-stone-400" />
+                  <span className="font-semibold text-stone-800">{viewingContext.contact.company}</span>
+                </div>
+              )}
+              {viewingContext.contact?.role && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/5 border border-primary/20 text-primary shadow-2xs">
+                  <Briefcase className="w-3.5 h-3.5 text-primary/70" />
+                  <span className="font-semibold">{viewingContext.contact.role}</span>
+                </div>
+              )}
+              {viewingContext.contact?.email && (
+                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200/80 text-stone-500 shadow-2xs font-mono text-[11px]">
+                  <Mail className="w-3 h-3 text-stone-400" />
+                  <span>{viewingContext.contact.email}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Context Actions Toolbar */}
+            <div className="px-6 py-2.5 bg-white border-b border-stone-100 flex items-center justify-between shrink-0">
+              <span className="text-xs font-semibold text-stone-400">
+                {(isEditingContext ? contextDraft : viewingContext.text).length} characters
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyContext}
+                  disabled={!viewingContext.text && !contextDraft}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    contextCopied
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                      : 'bg-white hover:bg-stone-50 text-stone-700 border-stone-200 shadow-2xs'
+                  }`}
+                >
+                  {contextCopied ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Copied!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5 text-stone-500" />
+                      <span>Copy Text</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (isEditingContext) {
+                      setContextDraft(viewingContext.text);
+                      setIsEditingContext(false);
+                    } else {
+                      setIsEditingContext(true);
+                    }
+                  }}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    isEditingContext
+                      ? 'bg-stone-100 text-stone-700 border-stone-300'
+                      : 'bg-white hover:bg-stone-50 text-stone-700 border-stone-200 shadow-2xs'
+                  }`}
+                >
+                  <Edit2 className="w-3.5 h-3.5 text-stone-500" />
+                  <span>{isEditingContext ? 'Cancel Edit' : 'Edit Context'}</span>
+                </button>
               </div>
             </div>
-            <div className="px-6 py-4 border-t border-stone-200 bg-stone-50/80 flex items-center justify-end">
-              <button
-                onClick={() => setViewingContext(null)}
-                className="px-5 py-2.5 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition-all shadow-md cursor-pointer"
-              >
-                Close Window
-              </button>
+
+            {/* Body: Consistent fixed dimensions in both view and edit modes */}
+            <div className="p-5 sm:p-6 flex-1 min-h-0 flex flex-col bg-stone-50/40">
+              {isEditingContext ? (
+                <div className="flex-1 min-h-0 flex flex-col">
+                  <textarea
+                    value={contextDraft}
+                    onChange={(e) => setContextDraft(e.target.value)}
+                    placeholder="Paste or type the job description context here..."
+                    className="flex-1 min-h-0 w-full p-4 text-xs sm:text-sm font-sans leading-relaxed text-stone-900 bg-white border border-stone-300 focus:border-primary focus:ring-3 focus:ring-primary/10 rounded-2xl outline-none resize-none shadow-inner"
+                    autoFocus
+                  />
+                  <p className="text-[11px] text-stone-400 mt-2 font-medium shrink-0">
+                    You can edit or paste the full job posting to give AI better details for email generation.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex-1 min-h-0 bg-white border border-stone-200/90 rounded-2xl p-4.5 sm:p-5 shadow-inner overflow-y-auto">
+                  {viewingContext.text ? (
+                    <div className="text-xs sm:text-sm leading-relaxed text-stone-800 whitespace-pre-wrap wrap-break-word font-sans select-text">
+                      {viewingContext.text}
+                    </div>
+                  ) : (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-stone-400 space-y-2">
+                      <FileText className="w-8 h-8 text-stone-300 stroke-1" />
+                      <p className="text-xs font-medium">No original job context saved for this contact.</p>
+                      <button
+                        type="button"
+                        onClick={() => setIsEditingContext(true)}
+                        className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                      >
+                        Click here to add context
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="px-6 py-3.5 border-t border-stone-200 bg-stone-50/80 flex items-center justify-between shrink-0">
+              <span className="text-[11px] font-medium text-stone-400 hidden sm:inline">
+                {isEditingContext
+                  ? '💡 Tip: Paste the full job description or requirements to guide the AI.'
+                  : '💡 Tip: AI uses this text to personalize your outreach pitch.'}
+              </span>
+              <div className="flex items-center gap-2 ml-auto">
+                {isEditingContext ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setContextDraft(viewingContext.text);
+                        setIsEditingContext(false);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-white border border-stone-200 text-stone-700 text-xs font-bold hover:bg-stone-100 transition-colors cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveContext}
+                      disabled={isSavingContext}
+                      className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition-all shadow-sm cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                    >
+                      {isSavingContext ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Saving...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Save className="w-3.5 h-3.5" />
+                          <span>Save Context</span>
+                        </>
+                      )}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setViewingContext(null)}
+                    className="px-5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold transition-all shadow-sm cursor-pointer"
+                  >
+                    Done
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>,

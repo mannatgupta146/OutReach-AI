@@ -12,6 +12,30 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 55. Interactive Job Posting Context Modal with In-Place Editing, One-Click Copy & Metadata
+- **What was done**:
+  - **Symptom / User Requirement**: The previous context viewer was a plain, dark-themed box labeled "Extracted PDF Context" that only displayed unformatted read-only text. Users could not copy the text easily, view contact details alongside the posting, or edit/update the context when additional job description details became available.
+  - **Root Cause**:
+    1. The modal state in `src/app/(app)/contacts/page.tsx` only stored a string (`string | null`), discarding the parent contact context (lead name, company, role, email).
+    2. `PUT /api/contacts` accepted `name, company, email, role, status` but lacked support for updating `rawContext`.
+    3. The UI lacked one-click clipboard copying and in-place context editing.
+  - **Resolution**:
+    1. **Upgraded Modal State Architecture**:
+       - Changed `viewingContext` state in `src/app/(app)/contacts/page.tsx` to `{ contact: Contact; text: string } | null`.
+       - Created `openContextModal` to initialize draft state and copy tracking.
+    2. **API Persistence Support (`src/app/api/contacts/route.ts`)**:
+       - Added `rawContext` to `PUT /api/contacts` payload destructuring and MongoDB `$set` pipeline.
+    3. **Modernized Modal UI & Candidate Metadata Strip**:
+       - Replaced the dark box with a clean, responsive modal featuring title "Job Posting Context" and a metadata bar showing Recruiter Name, Company, Target Role, and Email.
+       - Added a live character counter and an instant One-Click "Copy Text" button with copied feedback.
+       - Built an in-place "Edit Context" mode with a full-size textarea and "Save Context" button that commits updates directly to MongoDB and local state.
+    4. **Unified Modal Dimensions Across View & Edit Modes**:
+       - Fixed layout shifting where the modal jumped abruptly between a compact height in view mode and a tall height in edit mode.
+       - Anchored the modal container to a stable `h-[520px] max-h-[90vh]` with `flex-1 min-h-0` for both the text viewing card and the editing textarea, eliminating all jumps and height jitter when toggling between normal view and edit mode.
+- **Tech Stack**: Next.js App Router, React Portals, MongoDB, Tailwind CSS, TypeScript.
+
+---
+
 ### 54. Recruiter Post Context Window Expansion & Internship Role Preservation
 - **What was done**:
   - **Symptom / User Requirement**: When pasting recruiter posts (e.g. Knobee hiring post for "Full Stack Developer Intern"), the extracted role dropped "Intern" and saved as generic "Full Stack Developer".
