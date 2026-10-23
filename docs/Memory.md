@@ -124,6 +124,16 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 - **Decision**: Built and exported `formatRecruiterName` in `src/lib/roleUtils.ts` to convert any contact or recruiter name into Title Case. Integrated across all contact creation and extraction routes (`contacts`, `extract-emails`, `extract-image`, `parse-text`, `process-batch`). Enforced greeting salutation capitalization (`/(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g`) across `cleanText` and `replacePlaceholders` in `generate-email/route.ts`. Added automatic on-load database healing in `GET /api/contacts` to convert legacy lowercase names and greeting text.
 - **Rationale**: Job board scrapers and OCR extractions frequently output raw lowercase names (e.g. "prabal", "gayatri", "anushree kane"). Generating outreach emails with "Hi prabal," looks unprofessional and reveals automated tooling. Universal formatting guarantees proper Title Case ("Hi Prabal,") everywhere with zero manual edits required.
 
+### XII. Dashboard Batch Progress Relocation & Dedicated Layout Decoupling
+- **Decision**: Decoupled the batch parsing and extraction progress component from inside the "Add Recruiter Leads" card form div. Positioned the Real-Time Progress Center as a dedicated full-width container directly below the 2-column leads and profile grid (`grid grid-cols-1 lg:grid-cols-2`). In `handleManualSubmit` and `handleFileLeadsUpload`, reset `isProcessingBatch(false)` immediately upon batch loop completion.
+- **Rationale**: Rendering inline progress bars inside the form card crowded the input container, pushed submit buttons downward, and created an awkward overlap with success alert banners at 100% completion. Placing the progress center below the cards keeps the input form clean and provides an unobstructed status bar.
+
+### XIII. Simple & Scalable JobProgressCenter Engine
+- **Decision**: Architected and created `<JobProgressCenter />` ([JobProgressCenter.tsx](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/JobProgressCenter.tsx)). Designed with a clean, uncluttered interface using plain English ("Adding contacts", "Saving contact...", "Writing emails", "Sending emails") instead of complex tech jargon. Removed visual clutter (robotic badges like `LIVE`, `Calibrating...`, and `Calculating...`, extra drawers, and the duplicate bottom floating pill). Rendered exactly ONE clean progress bar below the dashboard cards.
+  - **Single Actions (`total <= 1`)**: Replaced fake jumping numbers with a continuous, smooth indeterminate sliding gradient beam (`animate-indeterminate-bar`) and a simple "Saving..." status, smoothly transitioning to full emerald with "Done" upon completion.
+  - **Multi-Item Batches (`total > 1`)**: Displays exact item-by-item progress (`current of total` and real percentage) with smooth transitions.
+- **Rationale**: Users need clear, instant visibility into operations without visual clutter or confusing terminology. Jumping from 35% to 100% feels erratic; separating single-item indeterminate states from multi-item exact percentages makes the application feel natural and trustworthy.
+
 ---
 
 ## 2. Bug History & Resolutions

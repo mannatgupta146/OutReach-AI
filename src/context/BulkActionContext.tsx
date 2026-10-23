@@ -25,6 +25,7 @@ export interface BulkStatus {
   currentIdx: number;
   total: number;
   message: string;
+  startTime?: number;
 }
 
 interface BulkActionContextType {
@@ -91,6 +92,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       type: 'generate',
       total: extractedList.length,
       currentIdx: 0,
+      startTime: Date.now(),
       message: 'Starting bulk AI generation...'
     });
 
@@ -141,6 +143,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       type: 'batch',
       total: batchData.length,
       currentIdx: 0,
+      startTime: Date.now(),
       message: `Extracting & processing ${batchData.length} recruiter leads...`
     });
 
@@ -187,6 +190,7 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       type: 'send',
       total: draftsToSend.length,
       currentIdx: 0,
+      startTime: Date.now(),
       message: 'Preparing outbound batch...'
     });
 

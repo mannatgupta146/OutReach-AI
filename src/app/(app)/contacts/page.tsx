@@ -41,6 +41,7 @@ import { useAppStore } from '@/store/appStore';
 import AISelector from '@/components/AISelector';
 import CustomSelect from '@/components/CustomSelect';
 import ConfirmModal, { ModalIntent } from '@/components/ConfirmModal';
+import JobProgressCenter from '@/components/JobProgressCenter';
 import { gsap } from 'gsap';
 
 interface Contact {
@@ -1335,20 +1336,25 @@ function ContactsWorkspaceContent() {
         </div>
       </div>
 
-      {/* Progress banner */}
+      {/* Real-Time Scalable Progress Center */}
       {bulkStatus.inProgress && (
-        <div className="bg-primary/10 border border-primary/20 p-4 rounded-2xl flex flex-col gap-2 shrink-0 animate-pulse">
-          <div className="flex justify-between text-xs text-primary font-semibold uppercase tracking-wider">
-            <span>{bulkStatus.message}</span>
-            <span>{Math.round((bulkStatus.currentIdx / bulkStatus.total) * 100)}%</span>
-          </div>
-          <div className="w-full h-1.5 bg-black/40 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-primary transition-all duration-300"
-              style={{ width: `${(bulkStatus.currentIdx / bulkStatus.total) * 100}%` }}
-            />
-          </div>
-        </div>
+        <JobProgressCenter
+          isActive={bulkStatus.inProgress}
+          type={bulkStatus.type || 'batch'}
+          title={
+            bulkStatus.type === 'send'
+              ? 'Sending emails'
+              : bulkStatus.type === 'generate'
+                ? 'Writing emails'
+                : 'Processing contacts'
+          }
+          description={bulkStatus.message || 'Working...'}
+          current={bulkStatus.currentIdx}
+          total={bulkStatus.total}
+          startTime={bulkStatus.startTime}
+          activeItem={bulkStatus.message}
+          onStop={stopBulkAction}
+        />
       )}
 
       {/* Main Split Screen Area */}

@@ -12,6 +12,44 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 53. Reusable Scalable JobProgressCenter Engine with Dynamic ETA & Floating Dock
+- **What was done**:
+  - **Symptom / User Requirement**: The user requested: "make progress bar coming as more scalable and better". Previously, progress tracking was fragmented across inline JSX blocks. When batch processing small lists (e.g. 1 to 5 items), the progress counter prematurely jumped to 100% before the network chunk completed. Furthermore, large batches lacked throughput velocity (items/sec) or dynamic ETA calculations, and when users scrolled down or navigated between pages, visibility of active operations was lost.
+  - **Root Cause**:
+    1. In `dashboard/page.tsx`, `setBatchProgress` set `current = Math.min(i + CHUNK_SIZE, batchData.length)` *before* dispatching `fetch('/api/process-batch')`, resulting in an instant 100% false state for 1-item batches.
+    2. Progress UI was duplicated in multiple files without shared velocity metrics, elapsed timers, or collapsible drawers.
+    3. `BulkActionContext.tsx` lacked start timestamp tracking (`startTime`), preventing ETA computation.
+  - **Resolution**:
+    1. **Built `JobProgressCenter` Component (`src/components/JobProgressCenter.tsx`)**:
+       - Built a clean, minimalist progress component using plain everyday English ("Adding contacts", "Saving contact...", "Writing emails", "Sending emails").
+       - Dual Mode Progress Logic:
+         - **Single Contact Actions (`total <= 1`)**: Replaced abrupt jumping percentages (e.g. 35% -> 100%) with a smooth, continuous indeterminate sliding gradient beam (`animate-indeterminate-bar`). Shows simple text ("Saving...") while active and smoothly fills to 100% with a green checkmark when complete.
+         - **Multi-Item Batches (`total > 1`)**: Displays exact, honest item-by-item progress (`current of total` and real percentage) with smooth fill animations and an active shimmer beam.
+       - Graceful 100% Completion: Added an 800ms hold on 100% completion before closing, allowing users to visibly see the finished state and success message.
+       - Clean Single-Bar Render: Exactly ONE compact, beautiful progress card renders below the dashboard cards with an icon, simple title, live status, percentage, item counter, clean Stop button, and smooth progress track.
+    2. **Fixed Premature 100% Calculation**:
+       - Updated `handleManualSubmit` and `handleFileLeadsUpload` in `dashboard/page.tsx` so `current` increments accurately after each chunk returns and saves to MongoDB.
+    3. **Context & Unified Adoption**:
+       - Added `startTime` tracking to `BulkActionContext.tsx` across `bulkGenerateEmails`, `bulkProcessBatch`, and `bulkSendEmails`.
+       - Replaced legacy progress bars across both `src/app/(app)/dashboard/page.tsx` and `src/app/(app)/contacts/page.tsx` with `<JobProgressCenter />`.
+- **Tech Stack**: Next.js App Router, React Context, Tailwind CSS, TypeScript.
+
+---
+
+### 52. Dashboard Batch Progress Relocation & Dedicated Layout Decoupling
+- **What was done**:
+  - **Symptom / User Requirement**: During recruiter lead extraction or manual pasting, an inline progress bar rendered directly inside the "Add Recruiter Leads" card form div. When processing reached 100% and success alerts displayed, both the alert box and the progress bar remained crammed in the same card div, vertically compressing the form. The user requested: "keep this below not in same div below in dashboard".
+  - **Root Cause**:
+    1. Duplicate inline progress components were embedded inside the upload and paste form markup inside the left card (`src/app/(app)/dashboard/page.tsx`).
+    2. While `await loadContacts()` was running at the end of a batch, `isProcessingBatch` remained true, causing the progress card to linger at 100% directly below the newly rendered success alert box inside the same container.
+  - **Resolution**:
+    1. **Decoupled from Card Div**: Completely removed inline progress bars from inside the Upload and Paste/Manual form containers in the "Add Recruiter Leads" card.
+    2. **Dedicated Position Below Main Cards**: Moved the Real-Time Progress Center to a full-width container positioned directly below the 2-column leads and profile grid (`grid grid-cols-1 lg:grid-cols-2`), right above the "Next Steps" navigation panel.
+    3. **Immediate State Reset**: Updated `handleManualSubmit` and `handleFileLeadsUpload` to reset `isProcessingBatch(false)` as soon as the batch loop completes, ensuring smooth transition without overlapping success messages.
+- **Tech Stack**: Next.js App Router, React State, Tailwind CSS, TypeScript.
+
+---
+
 ### 51. Recruiter Name Capitalization & Greeting Auto-Healing Engine
 - **What was done**:
   - **Symptom / User Requirement**: For contacts extracted with lowercase names (e.g. "prabal", "gayatri", "anushree kane"), the outreach email greeting was generated with lowercase text (e.g. "Hi prabal,"). The user requested proper Title Case capitalization for lead names and greeting salutations: "Hi prabal,see for name first uppercase Rotto prabal Full-Stack Developer Intern prabal@rotto.one 21 Oct 2026".
