@@ -1,4 +1,5 @@
 import { promises as dns } from 'dns';
+import { normalizeTextForEmailExtraction } from './roleUtils';
 
 /**
  * Validates email structure and queries DNS MX records to confirm
@@ -7,7 +8,7 @@ import { promises as dns } from 'dns';
  * Returns true if valid, false if invalid/dead.
  */
 export async function validateEmailExistence(email: string): Promise<boolean> {
-  const cleanEmail = email.trim();
+  const cleanEmail = normalizeTextForEmailExtraction(email).trim();
   if (!cleanEmail) return false;
 
   // 1. Syntactical Regex check

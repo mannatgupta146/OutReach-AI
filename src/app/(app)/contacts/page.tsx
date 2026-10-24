@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { isHRRole, sanitizeTargetRole, getContactEffectiveTime } from '@/lib/roleUtils';
+import { isHRRole, sanitizeTargetRole, getContactEffectiveTime, normalizeTextForEmailExtraction } from '@/lib/roleUtils';
 import { useSearchParams } from 'next/navigation';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
 import {
@@ -635,7 +635,10 @@ function ContactsWorkspaceContent() {
       const res = await fetch('/api/contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          ...formData,
+          email: normalizeTextForEmailExtraction(formData.email).trim()
+        })
       });
       const data = await res.json();
       if (res.ok) {

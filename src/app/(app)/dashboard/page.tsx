@@ -27,6 +27,7 @@ import JobProgressCenter from '@/components/JobProgressCenter';
 import Link from 'next/link';
 import { useAppStore } from '@/store/appStore';
 import { useBulkAction } from '@/context/BulkActionContext';
+import { extractEmailsFromText, normalizeTextForEmailExtraction } from '@/lib/roleUtils';
 
 
 export default function Dashboard() {
@@ -108,21 +109,10 @@ export default function Dashboard() {
     }
   }, [storeProfile]);
 
-  // Dynamically detect emails as the user types/pastes text
+  // Dynamically detect emails as the user types/pastes text (handling Unicode fonts, math symbols, obfuscations)
   useEffect(() => {
     if (entryMode === 'paste') {
-      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-      const matches = pasteText.match(emailRegex) || [];
-      const seen = new Set<string>();
-      const uniqueEmails: string[] = [];
-      for (const m of matches) {
-        const trimmed = m.trim();
-        const lower = trimmed.toLowerCase();
-        if (!seen.has(lower)) {
-          seen.add(lower);
-          uniqueEmails.push(trimmed);
-        }
-      }
+      const uniqueEmails = extractEmailsFromText(pasteText);
       setDetectedEmails(uniqueEmails);
 
       if (pasteText.trim() === '') {
@@ -198,7 +188,7 @@ export default function Dashboard() {
       const payload =
         entryMode === 'paste'
           ? { text: pasteText, combineEmails, primaryAI, prepareBatch: true }
-          : { manualEmail: manualEmail.trim(), jobDescription: manualJobDesc, name: manualName, role: manualRole, company: manualCompany };
+          : { manualEmail: normalizeTextForEmailExtraction(manualEmail).trim(), jobDescription: manualJobDesc, name: manualName, role: manualRole, company: manualCompany };
 
       const res = await fetch('/api/parse-text', {
         method: 'POST',
@@ -773,18 +763,7 @@ export default function Dashboard() {
                     onChange={(e) => {
                       const text = e.target.value;
                       setPasteText(text);
-                      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-                      const found = text.match(emailRegex) || [];
-                      const seen = new Set<string>();
-                      const unique: string[] = [];
-                      for (const m of found) {
-                        const trimmed = m.trim();
-                        const lower = trimmed.toLowerCase();
-                        if (!seen.has(lower)) {
-                          seen.add(lower);
-                          unique.push(trimmed);
-                        }
-                      }
+                      const unique = extractEmailsFromText(text);
                       setDetectedEmails(unique);
                     }}
                     placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."

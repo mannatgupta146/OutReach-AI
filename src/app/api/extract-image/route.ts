@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { extractFromImage } from '@/lib/ai';
-import { sanitizeTargetRole, isGenericCompany, formatRecruiterName } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -63,13 +63,13 @@ Return the extracted details in JSON format exactly matching this structure: { "
       // Clean up emails (remove trailing punctuation like periods from sentences, but keep valid commas if multiple)
       const email = lead.email
         .split(',')
-        .map((e: string) => e.trim().replace(/[.,;:]+$/, ''))
+        .map((e: string) => normalizeTextForEmailExtraction(e).trim().replace(/[.,;:]+$/, ''))
         .filter((e: string) => e.includes('@'))
         .join(', ');
 
       if (!email) continue;
 
-      const rawContext = typeof lead.rawContext === 'object' ? JSON.stringify(lead.rawContext) : String(lead.rawContext || '');
+      const rawContext = normalizeTextForEmailExtraction(typeof lead.rawContext === 'object' ? JSON.stringify(lead.rawContext) : String(lead.rawContext || ''));
       const name = lead.name || '';
       const rawComp = lead.company || '';
       const company = !isGenericCompany(rawComp, email) ? rawComp.trim() : '';

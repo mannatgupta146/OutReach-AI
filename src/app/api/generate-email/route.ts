@@ -165,7 +165,15 @@ export async function POST(req: NextRequest) {
     const effectiveCompany = tplCompany && tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'your company';
 
     const availableTracks = (profile?.resumeTemplates || [])
-      .map((t: any) => `- Track: ${t.roleCategory || t.name}${t.bioHook ? ` (Focus: ${t.bioHook})` : ''}`)
+      .map((t: any) => {
+        const raw = (t.template || t.bioHook || '')
+          .replace(/^Hi\s+[^\n,]+,?\s*/i, '')
+          .replace(/Best regards,[\s\S]*$/i, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        const snippet = raw.length > 160 ? `${raw.slice(0, 160)}...` : raw;
+        return `- Track: ${t.roleCategory || t.name}${snippet ? ` (Focus: ${snippet})` : ''}`;
+      })
       .join('\n');
 
     const prompt = `You are an expert cold email copywriter helping job seekers send outreach emails to recruiters and hiring managers.
@@ -356,7 +364,11 @@ Return ONLY valid JSON in this exact format:
       console.log(`[Generate-Email] ⚡ 100% EXACT ROLE MATCH for lead ${contact.email} (Role: "${contact.role}"). Using pre-approved template "${matchedTpl?.name || matchedTpl?.roleCategory}" directly (0 AI tokens consumed).`);
       let bodyText = replacePlaceholders(templateToUse);
 
-      if (!templateToUse.includes('[Links]') && !bodyText.includes(candidateName)) {
+      if (!/^(Hi|Dear|Hello|Hey)\b/i.test(bodyText.trim())) {
+        bodyText = `Hi ${tplName},\n\n${bodyText.trim()}`;
+      }
+
+      if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(bodyText) && !bodyText.includes(candidateName)) {
         bodyText += `\n\nBest regards,\n${candidateName}${signatureLinks}`;
       }
 
@@ -423,11 +435,21 @@ Return ONLY valid JSON in this exact format:
         profileTargetRole: profile?.targetRole
       });
 
-      const fallbackBody = matchedTpl?.template
-        ? replacePlaceholders(matchedTpl.template)
-        : matchedTpl?.bioHook
-          ? replacePlaceholders(`Hi [Recruiter Name],\n\n${matchedTpl.bioHook}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`)
-          : `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+      const fallbackRaw = matchedTpl?.template || matchedTpl?.bioHook || profile?.defaultTemplate || '';
+      let fallbackBody = '';
+      if (fallbackRaw) {
+        let text = replacePlaceholders(fallbackRaw);
+        if (!/^(Hi|Dear|Hello|Hey)\b/i.test(text.trim())) {
+          text = `Hi ${tplName},\n\n${text.trim()}`;
+        }
+        if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(text) && !text.includes(candidateName)) {
+          text = `${text.trim()}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+        }
+        fallbackBody = text;
+      } else {
+        fallbackBody = `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+      }
+      fallbackBody = deduplicateEmailBody(fallbackBody);
 
       aiResult = {
         name: contact.name || tplName,

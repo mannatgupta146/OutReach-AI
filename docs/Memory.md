@@ -298,6 +298,13 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   2. **Role Preservation Directives**: Updated AI prompts across `parse-text`, `process-batch`, `extract-emails`, and `extract-image` to explicitly enforce: `PRESERVE internship, trainee, and entry-level terms: if the posting mentions "Intern", "Internship", "Trainee", or "Associate", you MUST include "Intern" or "Trainee" in the role title (e.g. "Full Stack Developer Intern", "SDE Intern"). NEVER drop or omit "Intern" or "Trainee"`.
   3. **Database Fix**: Updated the existing Knobee contact in MongoDB to `Full Stack Developer Intern`.
 
+### AK. Mathematical Sans-Serif Bold & Stylized Unicode Email Detection Normalization Engine
+- **Decision**: Implemented `normalizeTextForEmailExtraction` and `extractEmailsFromText` in `src/lib/roleUtils.ts` and integrated across all text extraction endpoints (`/api/parse-text`, `/api/extract-emails`, `/api/extract-image`, `/api/contacts`), email validation (`validateEmailExistence`), and client dashboard detection.
+- **Rationale**:
+  - Recruiters and social media posts frequently use Unicode stylized fonts (such as mathematical sans-serif bold `𝗿𝗲𝘀𝘂𝗺𝗲@𝗴𝗮𝗺𝗺𝗮𝗲𝗱𝗴𝗲.𝗶𝗼`, bold serif `𝐫𝐞𝐬𝐮𝐦𝐞`, script, italic, or fullwidth characters). Standard ASCII email regexes completely fail to match these non-ASCII characters, falsely reporting "No email addresses were found".
+  - Unicode NFKD decomposition (`text.normalize('NFKD')`) flattens stylized fonts into standard ASCII letters cleanly without third-party dependencies.
+  - Bracketed obfuscations (e.g. `[at]`, `[dot]`) and spaced email patterns are safely resolved using known-TLD validation to avoid corrupting standard English phrases (such as "Software Engineer at Google. Apply today").
+
 ---
 
 ### AB. Strict Target Role HR & Recruiter Sanitization Engine
@@ -608,6 +615,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 23. **Universal Plain ASCII Enforcement & Diacritics/Accents Stripping Across All Words**: Enforced strict ASCII English spelling across AI prompt instructions (`STRICT PLAIN ASCII ENGLISH RULE`) prohibiting accented characters and diacritical marks. Built and applied `stripDiacriticsAndAccents` (combining Unicode NFD mark removal and ligature decomposition) across `cleanText`, `formatOptimalSubject`, `cleanGeneratedEmailText`, and on-load contact auto-healing (`GET /api/contacts`) so all words (e.g. "résumé" -> "resume", "café" -> "cafe", "façade" -> "facade", "naïve" -> "naive", "rôle" -> "role") are converted into clean ASCII plain English.
 24. **Real Company Protection (AOL, Zoho, Telecoms) & Preserving User Company Updates**: Removed legitimate corporations (`aol`, `zoho`, `verizon`, `att`, `comcast`) from `GENERIC_EMAIL_DOMAINS` and refined `isGenericCompany` so real employers are never rejected. Updated `PUT /api/contacts` and `generate-email` to preserve user manual company entries and prevent auto-healing from wiping valid company names.
 25. **Job Posting Context Modal & In-Place Editing**: Replaced the legacy PDF context viewer with a modern Job Posting Context modal featuring a candidate metadata strip (recruiter name, company, role, email), live character counter, one-click clipboard copying, and in-place context editing that saves updates directly to MongoDB.
+26. **Smart Template Discipline Matching Expansion and Fallback Deduplication Architecture**: Expanded `normalizeTechRoleCategory` to map modern stacks (mern, mean, react, vue, node, express) to standard engineering disciplines (fullstack, frontend, backend). Early-career roles ("MERN Stack Developer Intern", "React Developer Intern") match verified templates directly in 0ms without consuming AI tokens or hitting Groq rate limits. Maintained strict seniority conflict guards (`cIsSenior !== tIsSenior`) to route leadership roles to AI. Fixed template fallback assembly and upgraded `deduplicateEmailBody` to eliminate duplicate salutations and redundant signature blocks.
 
 ---
 

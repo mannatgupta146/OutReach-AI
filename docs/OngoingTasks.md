@@ -12,6 +12,52 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 57. Smart Template Matching Expansion and Double-Generation Deduplication Engine
+- **What was done**:
+  - **Symptom / User Requirement**: The user reported two issues:
+    1. "companyt name is aol and i can saeve that so fix ig" (resolved earlier).
+    2. "wtf two times generated wtf is this so so bad i also sent that": When generating an email for a contact (e.g. Gravity Engineering Services, role: "MERN Stack Developer Intern"), the email body contained duplicate salutations ("Hi Hiring Team,\n\nHi Hiring Team,") and duplicated signature blocks with resume links.
+  - **Root Cause**:
+    1. **Template Track Miss**: "MERN Stack Developer Intern" did not match the "Fullstack Engineer" template because `normalizeTechRoleCategory` only checked literal "fullstack" or "full stack". This caused the generator to miss the 0ms pre-approved template and call the AI copywriter.
+    2. **AI Rate Limiting (Groq 429)**: The AI prompt included full 800-character cold emails for every saved track in `availableTracks`, inflating tokens and causing Groq's 8,000 TPM limit to reject the request with HTTP 429.
+    3. **Double Wrapping in Fallback**: When AI failed on 429, the generator fell into the template fallback. Because older templates stored the email body in `bioHook`, the fallback code wrapped `bioHook` with `Hi [Recruiter Name],\n\n` and `Please find my resume attached... Best regards,\n${candidateName}${signatureLinks}` even though `bioHook` already had the full greeting and signature. This doubled the entire salutation and signoff.
+  - **Resolution**:
+    1. **Expanded Tech Role Disciplines (`src/lib/roleUtils.ts`)**:
+       - Added modern stacks to `normalizeTechRoleCategory`: `mern`, `mean`, `pern`, `mevn`, `jamstack` to `fullstack`; `react`, `vue`, `angular`, `nextjs`, `ui developer`, `web developer` to `frontend`; `node`, `django`, `fastapi`, `spring boot`, `express` to `backend`.
+       - Maintained strict seniority conflict guards (`cIsSenior !== tIsSenior`) so senior positions continue routing to AI while early-career/internship variations match templates directly in 0ms.
+    2. **Fixed Fallback Assembly & Prompt Bloat (`src/app/api/generate-email/route.ts`)**:
+       - Refactored fallback assembly to check whether the template already starts with a greeting or ends with a signature before appending extra text.
+       - Compressed `availableTracks` prompt inclusions into short 160-character snippets, eliminating token bloat so Groq never hits 429.
+    3. **Universal Salutation and Signature Deduplicator (`deduplicateEmailBody` in `src/lib/roleUtils.ts`)**:
+       - Added regex to strip consecutive salutations at the start of emails.
+       - Added signature block deduplication to collapse multiple `Best regards,` blocks into a single clean signoff.
+    4. **Database Contact Repair**:
+       - Cleaned the database record for `careers@gravityer.com` to remove the duplicate greeting and signature block.
+- **Tech Stack**: Next.js App Router, MongoDB, Regex Deduplication Engine, TypeScript.
+
+---
+- **What was done**:
+  - **Symptom / User Requirement**: When pasting recruiter posts containing bold Unicode fonts (such as mathematical sans-serif bold `𝗿𝗲𝘀𝘂𝗺𝗲@𝗴𝗮𝗺𝗺𝗮𝗲𝗱𝗴𝗲.𝗶𝗼`), the dashboard and text parser failed to detect the email, showing "No email addresses were found in the pasted text".
+  - **Root Cause**:
+    1. Social media platforms and recruiters often format text using stylized Unicode characters (e.g. U+1D5EE-U+1D607 Mathematical Sans-Serif Bold, U+1D400-U+1D433 Bold Serif, or fullwidth characters). Standard ASCII regexes like `/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/` cannot match non-ASCII code points.
+    2. Email validation in `validateEmailExistence` and manual contact entry similarly rejected these stylized strings as invalid syntax before DNS lookups.
+  - **Resolution**:
+    1. **Universal Text Normalization Engine (`normalizeTextForEmailExtraction` in `src/lib/roleUtils.ts`)**:
+       - Applies Unicode NFKD decomposition (`text.normalize('NFKD')`) combined with combining diacritic removal (`/[\u0300-\u036f]/g`). This translates mathematical bold, italic, script, monospace, double-struck, and fullwidth characters into standard ASCII letters (e.g. `𝗿𝗲𝘀𝘂𝗺𝗲@𝗴𝗮𝗺𝗺𝗮𝗲𝗱𝗴𝗲.𝗶𝗼` -> `resume@gammaedge.io`).
+       - Normalizes fullwidth and stylistic symbols (`＠` -> `@` and `．` -> `.`).
+       - Safely de-obfuscates bracketed patterns (`[at]`, `(at)`, `<at>`, `[dot]`, `(dot)`, `<dot>`) using known-TLD validation to prevent corrupting normal English words.
+       - Safely collapses spaced emails (e.g. `contact @ domain . com`) without breaking sentence structures.
+    2. **Unified Email Extraction Helper (`extractEmailsFromText` in `src/lib/roleUtils.ts`)**:
+       - Cleans raw input text and extracts deduplicated email addresses while preserving original casing.
+    3. **End-to-End Pipeline Integration**:
+       - Updated `src/app/api/parse-text/route.ts` to normalize text and extract emails reliably.
+       - Updated `src/app/api/extract-emails/route.ts` (PDF parser) and `src/app/api/extract-image/route.ts` (OCR parser) with Unicode normalization.
+       - Updated `src/lib/validateEmail.ts` and `src/app/api/contacts/route.ts` (POST and PUT) to clean and validate incoming emails.
+       - Updated `src/app/(app)/dashboard/page.tsx` live detection effect and textarea handler to recognize stylized emails dynamically in real time.
+- **Tech Stack**: Next.js App Router, TypeScript, Unicode NFKD Normalization, Regex De-obfuscation Engine.
+
+---
+
 ### 55. Interactive Job Posting Context Modal with In-Place Editing, One-Click Copy & Metadata
 - **What was done**:
   - **Symptom / User Requirement**: The previous context viewer was a plain, dark-themed box labeled "Extracted PDF Context" that only displayed unformatted read-only text. Users could not copy the text easily, view contact details alongside the posting, or edit/update the context when additional job description details became available.

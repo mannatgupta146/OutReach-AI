@@ -5,7 +5,7 @@ import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,7 +16,8 @@ export async function POST(req: NextRequest) {
 
     // ── Route A: single manual email entry ──────────────────────────────────
     if (manualEmail) {
-      const emailsList = manualEmail.split(/[,;]/).map((e: string) => e.trim()).filter(Boolean);
+      const normalizedManual = normalizeTextForEmailExtraction(manualEmail);
+      const emailsList = normalizedManual.split(/[,;\n]/).map((e: string) => e.trim()).filter(Boolean);
       const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
       
       for (const email of emailsList) {
@@ -86,19 +87,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
-    const foundEmails = text.match(emailRegex) || [];
-    
-    // Deduplicate emails case-insensitively while preserving original casing (e.g. Shruti.n@myfrido.com)
-    const uniqueEmailsMap = new Map<string, string>();
-    for (const e of foundEmails) {
-      const trimmed = e.trim();
-      const lower = trimmed.toLowerCase();
-      if (!uniqueEmailsMap.has(lower)) {
-        uniqueEmailsMap.set(lower, trimmed);
-      }
-    }
-    const uniqueEmails = Array.from(uniqueEmailsMap.values());
+    const cleanInputText = normalizeTextForEmailExtraction(text);
+    const uniqueEmails = extractEmailsFromText(cleanInputText);
 
     if (uniqueEmails.length === 0) {
       return NextResponse.json({
@@ -131,7 +121,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const lowerText = text.toLowerCase();
+    const lowerText = cleanInputText.toLowerCase();
     // Map emails to their first index in the text to sort them by appearance
     const emailOccurrences = nonDuplicateEmails
       .map(e => ({ email: e, index: lowerText.indexOf(e.toLowerCase()) }))
@@ -143,7 +133,7 @@ export async function POST(req: NextRequest) {
     if (combineEmails && nonDuplicateEmails.length > 1) {
       extractionDataArray.push({
         email: nonDuplicateEmails.join(', '),
-        rawContext: text.trim(),
+        rawContext: cleanInputText.trim(),
         name: '',
         company: '',
         role: ''
@@ -155,15 +145,15 @@ export async function POST(req: NextRequest) {
         const next = i < emailOccurrences.length - 1 ? emailOccurrences[i + 1] : null;
 
         let start = prev ? prev.index + prev.email.length : 0;
-        let end = next ? next.index : text.length;
+        let end = next ? next.index : cleanInputText.length;
 
         // Bounded window with generous bounds (up to 4000 characters before the email)
         // so full job descriptions, titles (including "Intern", "Trainee"), and requirements at the top of posts are never cut off.
         const boundedStart = Math.max(start, current.index - 4000);
         const boundedEnd = Math.min(end, current.index + current.email.length + 2000);
 
-        let rawContext = text.substring(boundedStart, boundedEnd).trim();
-        if (!rawContext) rawContext = text.trim();
+        let rawContext = cleanInputText.substring(boundedStart, boundedEnd).trim();
+        if (!rawContext) rawContext = cleanInputText.trim();
 
         extractionDataArray.push({
           email: current.email,

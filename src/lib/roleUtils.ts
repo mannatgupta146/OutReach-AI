@@ -7,19 +7,9 @@ export const isHRRole = (role: string | undefined | null): boolean => {
   if (/\b(hr|chro|cpo|hrbp)\b/i.test(lower)) return true;
   if (/\bta\b/i.test(lower) && (lower.includes('partner') || lower.includes('specialist') || lower.includes('lead') || lower.includes('manager') || lower.includes('acquisition') || lower.includes('recruiter') || lower === 'ta')) return true;
 
-  const hrKeywords = [
-    'recruiter', 'recruiting', 'recruitment', 'headhunter', 'sourcer', 'sourcing', 'staffing',
-    'talent acquisition', 'talent partner', 'talent specialist', 'talent lead', 'talent manager',
-    'talent advocate', 'talent executive', 'talent advisor', 'talent consultant', 'head of talent',
-    'human resource', 'human resources',
-    'people operations', 'people ops', 'people partner', 'people officer', 'people & culture',
-    'chief people officer', 'head hr', 'director hr', 'vp hr', 'hr manager', 'hr lead', 'hr generalist', 'hr support',
-    'hiring manager', 'hiring process', 'hiring team', 'hiring coordinator', 'hiring specialist',
-    'consulting services & hr', 'admin (hr support)', 'l&d', 'learning & development',
-    'workforce management'
-  ];
+  const hrPattern = /\b(recruiter|recruiting|recruitment|headhunter|sourcer|sourcing|staffing|talent\s*(acquisition|partner|specialist|lead|manager|advocate|executive|advisor|consultant)|head\s*of\s*talent|human\s*resources?|people\s*(operations|ops|partner|officer|culture)|chief\s*people\s*officer|(head|director|vp|lead|manager|generalist|support)\s*hr|hiring\s*(manager|process|team|coordinator|specialist)|l&d|learning\s*&\s*development|workforce\s*management)\b/i;
 
-  if (hrKeywords.some(kw => lower.includes(kw))) {
+  if (hrPattern.test(lower)) {
     return true;
   }
 
@@ -92,7 +82,7 @@ export const formatRecruiterName = (rawName?: string | null): string => {
 export const cleanSeniorityPrefixes = (roleStr: string | undefined | null): string => {
   if (!roleStr) return '';
   return roleStr
-    .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+)\b/gi, '')
+    .replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|internship|trainee|fresher|entry|level|\d+|apprentice|co-op|coop|graduate)\b/gi, '')
     .replace(/^[\s•\-–—,]+/, '')
     .replace(/[\s•\-–—,]+$/, '')
     .trim();
@@ -136,26 +126,27 @@ export const normalizeRoleString = (r?: string): string => {
 };
 
 /**
- * Canonicalizes software engineering and tech disciplines into universal core category keys.
- * Handles interchangeable titles (Developer <-> Engineer <-> Programmer <-> Dev),
- * spacing variants (Full Stack <-> Fullstack <-> Full-Stack),
- * and common abbreviations (SDE <-> SWE <-> Software Engineer).
+ * Dynamically canonicalizes any job or template role into a normalized core category key:
+ * 1. Strips template suffixes ("template", "pitch", etc.)
+ * 2. Strips parentheticals like "(SDE)", "(Contract)", "(Remote)", "(L3)"
+ * 3. Strips seniority, levels, numbers and trainee qualifiers ("junior", "intern", "associate", etc.)
+ * 4. Normalizes universal interchangeable synonyms (developer/dev/programmer -> engineer, full-stack -> fullstack, sde/swe -> software engineer)
+ * 5. Removes all punctuation and collapses whitespace
  * 
- * When multiple distinct disciplines are joined (e.g. "Mobile & Full Stack", "DevOps + Backend"),
- * it preserves them so the system recognizes it as a hybrid role and triggers the AI engine.
+ * Fully dynamic: DOES NOT use hardcoded framework or technology-stack dictionaries.
  */
-export const normalizeTechRoleCategory = (role?: string): string => {
+export const normalizeRoleCategory = (role?: string): string => {
   if (!role) return '';
   let str = role.toLowerCase().trim();
 
-  // Strip template-specific suffixes (e.g. "Resume Template", "Email & Resume Template", "Template", "Pitch")
+  // Strip template-specific suffixes
   str = str.replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '');
 
   // Strip parentheticals like "(SDE)", "(Contract)", "(Remote)", "(L3)"
   str = str.replace(/\s*\([^)]*\)/g, ' ');
 
   // Strip seniority, levels, numbers, employment noise
-  str = str.replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|trainee|fresher|entry|level|\d+|i|ii|iii|iv|v|contract|remote|full-time|fulltime|part-time|parttime)\b/gi, ' ');
+  str = str.replace(/\b(junior|jr|jr\.|senior|sr|sr\.|lead|principal|staff|associate|intern|internship|trainee|fresher|entry|level|\d+|i|ii|iii|iv|v|contract|remote|full-time|fulltime|part-time|parttime|apprentice|co-op|coop|graduate)\b/gi, ' ');
 
   // Standardize punctuation to spaces
   str = str.replace(/[^a-z0-9\s]/g, ' ');
@@ -163,141 +154,24 @@ export const normalizeTechRoleCategory = (role?: string): string => {
 
   if (!str) return '';
 
-  // Check for hybrid / cross-discipline conjunctions: " & ", " and ", " / ", " + ", " with "
-  // If the raw role explicitly combined multiple disciplines (e.g. "mobile & full stack", "devops and backend"),
-  // preserve it as hybrid so isExactRoleMatch returns false and triggers the AI pitch synthesis.
-  const isHybridConjunction = (
-    (/\b(and|\+|with)\b/.test(str) || role.includes('&') || role.includes('+') || role.includes('/')) &&
-    (
-      (str.includes('full') && (str.includes('mobile') || str.includes('devops') || str.includes('cloud') || str.includes('ai') || str.includes('ml'))) ||
-      (str.includes('front') && (str.includes('back') || str.includes('mobile') || str.includes('devops') || str.includes('cloud'))) ||
-      (str.includes('back') && (str.includes('mobile') || str.includes('devops') || str.includes('cloud') || str.includes('ai'))) ||
-      (str.includes('mobile') && (str.includes('web') || str.includes('backend') || str.includes('full')))
-    )
-  );
-
-  if (isHybridConjunction) {
-    return str.replace(/\s+/g, '');
-  }
-
-  // 1. Fullstack (Full Stack Developer == Fullstack Engineer == Full-Stack Dev == Full Stack)
-  if (
-    str.includes('fullstack') ||
-    (str.includes('full') && str.includes('stack'))
-  ) {
-    return 'fullstack';
-  }
-
-  // 2. Frontend (Frontend Developer == Frontend Engineer == Front-End == UI Dev)
-  if (
-    str.includes('frontend') ||
-    (str.includes('front') && str.includes('end')) ||
-    str.includes('ui developer') ||
-    str.includes('ui engineer') ||
-    str.includes('ui dev')
-  ) {
-    return 'frontend';
-  }
-
-  // 3. Backend (Backend Developer == Backend Engineer == Back-End == Server Engineer)
-  if (
-    str.includes('backend') ||
-    (str.includes('back') && str.includes('end')) ||
-    str.includes('server engineer') ||
-    str.includes('server developer') ||
-    str.includes('server dev')
-  ) {
-    return 'backend';
-  }
-
-  // 4. Software Engineer / SDE / SWE
-  if (
-    str === 'sde' ||
-    str === 'swe' ||
-    str.includes('software engineer') ||
-    str.includes('software developer') ||
-    str.includes('software dev') ||
-    str.includes('software development engineer') ||
-    str.includes('software programmer') ||
-    str === 'software' ||
-    str.includes('member of technical staff') ||
-    str === 'mts'
-  ) {
-    return 'software_engineer';
-  }
-
-  // 5. DevOps / Cloud / SRE / Platform
-  if (
-    str.includes('devops') ||
-    (str.includes('dev') && str.includes('ops')) ||
-    str.includes('site reliability') ||
-    str === 'sre' ||
-    str.includes('cloud engineer') ||
-    str.includes('cloud developer') ||
-    str.includes('platform engineer') ||
-    str.includes('infrastructure engineer')
-  ) {
-    return 'devops';
-  }
-
-  // 6. AI & Data / Machine Learning
-  if (
-    str === 'ai' ||
-    str === 'ml' ||
-    str.includes('machine learning') ||
-    str.includes('deep learning') ||
-    str.includes('data science') ||
-    str.includes('data scientist') ||
-    str.includes('data engineer') ||
-    str.includes('ai engineer') ||
-    str.includes('ml engineer') ||
-    str.includes('ai developer') ||
-    str.includes('ml developer') ||
-    str.includes('artificial intelligence')
-  ) {
-    return 'ai_data';
-  }
-
-  // 7. Mobile
-  if (
-    str.includes('mobile') ||
-    str.includes('ios') ||
-    str.includes('android') ||
-    str.includes('react native') ||
-    str.includes('flutter')
-  ) {
-    return 'mobile';
-  }
-
-  // 8. QA / SDET / Testing
-  if (
-    str.includes('qa') ||
-    str.includes('sdet') ||
-    str.includes('quality assurance') ||
-    str.includes('test engineer') ||
-    str.includes('automation engineer')
-  ) {
-    return 'qa';
-  }
-
-  // Custom tech roles: strip interchangeable suffixes ("developer", "engineer", "dev", "programmer", "software", etc.)
-  // e.g. "Security Developer" -> "security", "Security Engineer" -> "security", "Golang Dev" -> "golang"
-  const genericWords = new Set([
-    'developer', 'developers', 'engineer', 'engineers', 'dev', 'devs',
-    'programmer', 'programmers', 'software', 'architect', 'architects',
-    'consultant', 'consultants', 'specialist', 'specialists', 'coder', 'coders',
-    'analyst', 'analysts', 'designer', 'designers', 'expert', 'practitioner'
-  ]);
-  const tokens = str.split(' ').filter(w => !genericWords.has(w));
-  if (tokens.length > 0) {
-    return tokens.join('');
-  }
+  // Universal synonym mapping without framework hardcoding
+  str = str
+    .replace(/\b(developer|programmer|dev|coder)\b/g, 'engineer')
+    .replace(/\b(full\s*stack|full-stack)\b/g, 'fullstack')
+    .replace(/\b(front\s*end|front-end)\b/g, 'frontend')
+    .replace(/\b(back\s*end|back-end)\b/g, 'backend')
+    .replace(/\b(software\s*development\s*engineer|sde|swe)\b/g, 'software engineer')
+    .replace(/\s+/g, ' ')
+    .trim();
 
   return str.replace(/\s+/g, '');
 };
 
+// Backward-compatibility alias
+export const normalizeTechRoleCategory = normalizeRoleCategory;
+
 /**
- * @deprecated Legacy regex classifier. Roles are now dynamically analyzed and adapted directly by the AI copywriter.
+ * @deprecated Legacy regex classifier. Roles are dynamically analyzed and adapted directly by the AI copywriter.
  */
 export const getRoleTrackAndLevel = (roleStr?: string | null): {
   isInternOrTrainee: boolean;
@@ -309,7 +183,7 @@ export const getRoleTrackAndLevel = (roleStr?: string | null): {
   }
   const lower = roleStr.toLowerCase();
   return {
-    isInternOrTrainee: /\b(intern|internship|trainee|fresher|apprentice|co-op|coop|get)\b/i.test(lower),
+    isInternOrTrainee: /\b(intern|internship|trainee|fresher|apprentice|co-op|coop|graduate)\b/i.test(lower),
     isJuniorOrAssociate: /\b(junior|jr|jr\.|associate|entry)\b/i.test(lower),
     isSeniorOrLead: /\b(senior|sr|sr\.|lead|principal|staff|architect|director|head|vp)\b/i.test(lower),
   };
@@ -502,7 +376,7 @@ export const inferCompanyFromEmail = (email?: string, currentCompany?: string): 
     }
   }
 
-  return 'your company';
+  return currentCompany?.trim() || '';
 };
 
 /**
@@ -512,7 +386,13 @@ export const deduplicateEmailBody = (text?: string): string => {
   if (!text) return '';
   let trimmed = text.trim();
 
-  // 1. Check for repeated greeting blocks (e.g. "Hi Hiring Team, ... \n\nHi Hiring Team, ...")
+  // 1. Remove duplicate or consecutive salutations at the start of the email (e.g. "Hi Hiring Team,\n\nHi Hiring Team,")
+  trimmed = trimmed.replace(
+    /^((?:Hi|Dear|Hello|Hey)\s+[^\n,]+,?\s*[\r\n]+)+(?=(Hi|Dear|Hello|Hey)\s+[^\n,]+,?)/i,
+    ''
+  );
+
+  // 2. Check for repeated greeting blocks anywhere in the body
   const greetingRegex = /(?:^|\n\n)(Hi\s+[^\n,]+,?|Dear\s+[^\n,]+,?|Hello\s+[^\n,]+,?)/gi;
   const matches = [...trimmed.matchAll(greetingRegex)];
   if (matches.length >= 2) {
@@ -528,7 +408,7 @@ export const deduplicateEmailBody = (text?: string): string => {
     }
   }
 
-  // 2. Check if string is duplicated exactly in halves
+  // 3. Check if string is duplicated exactly in halves
   const mid = Math.floor(trimmed.length / 2);
   const part1 = trimmed.slice(0, mid).trim();
   const part2 = trimmed.slice(mid).trim();
@@ -536,14 +416,31 @@ export const deduplicateEmailBody = (text?: string): string => {
     return part1;
   }
 
-  // 3. Check for duplicated signature block: "Best regards, \n Name \n ... Best regards, \n Name"
-  const signoffMatches = [...trimmed.matchAll(/(?:^|\n\n)(Best regards,|Sincerely,|Thanks,|Regards,)/gi)];
+  // 4. Check for duplicated signature block: "Best regards, \n Name \n ... Best regards, \n Name"
+  const signoffRegex = /(?:^|\n\n)(Best regards,|Sincerely,|Thanks,|Warm regards,|Regards,)/gi;
+  const signoffMatches = [...trimmed.matchAll(signoffRegex)];
   if (signoffMatches.length >= 2) {
     const firstSignoffIdx = signoffMatches[0].index!;
     const secondSignoffIdx = signoffMatches[1].index!;
-    const signoff1 = trimmed.slice(firstSignoffIdx, secondSignoffIdx).trim();
-    const signoff2 = trimmed.slice(secondSignoffIdx).trim();
-    if (signoff1 === signoff2) {
+    const firstBlock = trimmed.slice(firstSignoffIdx, secondSignoffIdx).trim();
+    const secondBlock = trimmed.slice(secondSignoffIdx).trim();
+
+    const firstHasLinks = /https?:\/\//i.test(firstBlock);
+    const secondHasLinks = /https?:\/\//i.test(secondBlock);
+
+    if (firstHasLinks) {
+      // First block already had candidate links. Strip any trailing resume line or extra text appended after the links
+      const resumeLineMatch = firstBlock.match(/(\n\n)?(?:Please find my resume|Attached is my resume|My resume is attached)[^\n]*/i);
+      let cleanFirstBlock = firstBlock;
+      if (resumeLineMatch) {
+        cleanFirstBlock = firstBlock.replace(resumeLineMatch[0], '').trim();
+      }
+      trimmed = trimmed.slice(0, firstSignoffIdx).trim() + '\n\n' + cleanFirstBlock;
+    } else if (secondHasLinks) {
+      // Second block has links while first did not, so preserve second block and remove first premature signoff
+      trimmed = trimmed.slice(0, firstSignoffIdx).trim() + '\n\n' + secondBlock;
+    } else {
+      // Neither has links, keep only first block
       trimmed = trimmed.slice(0, secondSignoffIdx).trim();
     }
   }
@@ -596,7 +493,7 @@ export const stripDiacriticsAndAccents = (str?: string | null): string => {
     .replace(/[\u00E6\u00C6]/g, m => m === '\u00C6' ? 'Ae' : 'ae')
     .replace(/[\u0153\u0152]/g, m => m === '\u0152' ? 'Oe' : 'oe')
     .replace(/\u00DF/g, 'ss')
-    .normalize('NFD')
+    .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .normalize('NFC');
 };
@@ -629,14 +526,18 @@ export const formatOptimalSubject = ({
   candidateName?: string | null;
   profileTargetRole?: string | null;
 }): string => {
-  const cleanRole = sanitizeTargetRole(targetRole) || sanitizeTargetRole(profileTargetRole) || 'Software Engineer';
-  const nameStr = (candidateName || 'Mannat Gupta').trim();
+  const cleanRole = sanitizeTargetRole(targetRole) || sanitizeTargetRole(profileTargetRole) || '';
+  const nameStr = candidateName ? candidateName.trim() : '';
   const validCompany = company && company !== 'your company' && !isGenericCompany(company) ? company.trim() : '';
 
   const defaultSub = stripPreConjunctionCommas(
-    validCompany
-      ? `${cleanRole} Role at ${validCompany} - ${nameStr}`
-      : `${cleanRole} - ${nameStr}`
+    cleanRole
+      ? (validCompany
+          ? (nameStr ? `${cleanRole} Role at ${validCompany} - ${nameStr}` : `${cleanRole} Role at ${validCompany}`)
+          : (nameStr ? `${cleanRole} - ${nameStr}` : cleanRole))
+      : (validCompany
+          ? (nameStr ? `Opportunity at ${validCompany} - ${nameStr}` : `Opportunity at ${validCompany}`)
+          : (nameStr ? `Application - ${nameStr}` : 'Application'))
   );
 
   if (!subject || !subject.trim()) {
@@ -679,5 +580,63 @@ export const formatOptimalSubject = ({
   return stripPreConjunctionCommas(sub);
 };
 
+/**
+ * Standard email pattern matching user@domain.tld formats.
+ */
+export const EMAIL_EXTRACTION_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 
+/**
+ * Normalizes text for reliable email and keyword extraction:
+ * 1. Converts German and Latin ligatures (ae, oe, ss) to ASCII equivalents.
+ * 2. Applies Unicode NFKD decomposition to convert stylized mathematical alphanumeric
+ *    fonts (bold, sans-serif bold, italic, script, monospace, double-struck),
+ *    circled letters, and fullwidth ASCII into standard ASCII letters (e.g. 𝗿𝗲𝘀𝘂𝗺𝗲@𝗴𝗮𝗺𝗺𝗮𝗲𝗱𝗴𝗲.𝗶𝗼 -> resume@gammaedge.io).
+ * 3. Strips combining diacritic marks (accents).
+ * 4. Normalizes fullwidth and stylistic symbols (e.g. ＠ -> @ and ． -> .).
+ * 5. De-obfuscates bracketed patterns like [at], (at), [dot], (dot).
+ * 6. Cleans up spaced email fragments like "info @ domain . com".
+ */
+export const normalizeTextForEmailExtraction = (raw?: string | null): string => {
+  if (!raw) return '';
+  let text = raw
+    .replace(/[\u00E6\u00C6]/g, m => m === '\u00C6' ? 'Ae' : 'ae')
+    .replace(/[\u0153\u0152]/g, m => m === '\u0152' ? 'Oe' : 'oe')
+    .replace(/\u00DF/g, 'ss');
 
+  // NFKD compatibility decomposition
+  text = text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
+  // Fullwidth @ (U+FF20), small @ (U+FE6B), fullwidth . (U+FF0E), small . (U+FE52)
+  text = text.replace(/[\uFF20\uFE6B]/g, '@').replace(/[\uFF0E\uFE52]/g, '.');
+
+  // De-obfuscate bracketed [at], (at), <at> and [dot], (dot), <dot> patterns
+  const knownTLDs = '(?:com|in|io|co|ai|org|net|dev|tech|app|edu|gov|biz|info|me|agency|cloud|global|site|online|xyz)';
+  const regexBracketed = new RegExp('\\b([a-zA-Z0-9._%+-]+)\\s*(?:\\[at\\]|\\(at\\)|<at>)\\s*([a-zA-Z0-9-]+)\\s*(?:\\[dot\\]|\\(dot\\)|<dot>|\\.)\\s*(' + knownTLDs + ')\\b', 'gi');
+  text = text.replace(regexBracketed, '$1@$2.$3');
+
+  // Clean up spaced emails like "contact @ domain . com" without breaking natural English sentences
+  const regexSpaced = new RegExp('\\b([a-zA-Z0-9._%+-]+)\\s+@\\s+([a-zA-Z0-9-]+)\\s*\\.\\s*(' + knownTLDs + ')\\b', 'gi');
+  text = text.replace(regexSpaced, '$1@$2.$3');
+
+  return text;
+};
+
+/**
+ * Extracts and deduplicates all valid email addresses from any raw input text,
+ * handling stylized Unicode fonts, obfuscations, and fullwidth characters.
+ * Preserves original casing of the first occurrence while deduplicating case-insensitively.
+ */
+export const extractEmailsFromText = (raw?: string | null): string[] => {
+  if (!raw || !raw.trim()) return [];
+  const normalized = normalizeTextForEmailExtraction(raw);
+  const matches = normalized.match(EMAIL_EXTRACTION_REGEX) || [];
+  const uniqueMap = new Map<string, string>();
+  for (const m of matches) {
+    const trimmed = m.trim();
+    const lower = trimmed.toLowerCase();
+    if (!uniqueMap.has(lower)) {
+      uniqueMap.set(lower, trimmed);
+    }
+  }
+  return Array.from(uniqueMap.values());
+};

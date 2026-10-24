@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, normalizeTextForEmailExtraction } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -168,26 +168,26 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { email, name, company, role } = body;
 
-    if (!email) {
+    const cleanEmail = normalizeTextForEmailExtraction(email).trim();
+    if (!cleanEmail) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
     }
 
     // 1. DNS MX and syntax check
-    const isValid = await validateEmailExistence(email);
+    const isValid = await validateEmailExistence(cleanEmail);
     if (!isValid) {
       return NextResponse.json({ error: 'The email address domain does not exist or cannot receive emails (missing MX records).' }, { status: 400 });
     }
 
     // Check if email already exists (case-insensitive check)
-    const trimmedEmail = email.trim();
-    const escapedEmail = trimmedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedEmail = cleanEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const existing = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });
     if (existing) {
       return NextResponse.json({ error: 'Contact with this email already exists' }, { status: 400 });
     }
 
     const contact = await Contact.create({
-      email: trimmedEmail,
+      email: cleanEmail,
       name: formatRecruiterName(name),
       company,
       role: sanitizeTargetRole(role),
@@ -221,7 +221,7 @@ export async function PUT(req: NextRequest) {
     }
 
     if (name !== undefined) contact.name = formatRecruiterName(name);
-    if (email !== undefined) contact.email = email;
+    if (email !== undefined) contact.email = normalizeTextForEmailExtraction(email).trim();
     if (company !== undefined) {
       const cleanCompany = (company || '').trim();
       const lower = cleanCompany.toLowerCase();
