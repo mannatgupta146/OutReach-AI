@@ -30,10 +30,7 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 - **Primary / Accent (`--primary`)**: `#1D4ED8` - Deeper, punchier royal blue accent. Used strictly for core functional actions (e.g., "Add Contact", "Send Batch", "Send Email", "Save").
 - **Brand / Landing Orange (`--landing-orange`)**: `#f97316` - The primary brand accent used for logos, landing page highlights, and the active sidebar navigation indicator.
 - **AI Generation / Drafts**: Purple (`bg-purple-50 text-purple-600`) - Used specifically for AI-related generation metrics and the "Generate All Drafts" action to distinguish it from manual actions.
-- **Groq Accent**: `#EA580C` - Perfect Sunset Orange used to indicate Groq AI is active.
-- **OpenRouter Accent**: `#CA8A04` - Yellow used to indicate OpenRouter AI is active.
-- **Mistral Accent**: `#3B82F6` - Sky Blue used to indicate Mistral AI is active.
-- **Gemini Accent**: `#10B981` - Emerald Green used to indicate Gemini AI is active.
+- **AI Provider Selector**: The Gemini, Mistral, Groq, and OpenRouter options use the same neutral white/stone dropdown treatment. Provider identity is communicated by the provider icon rather than a provider-specific color theme.
 - **Success (`--success`)**: `#15803d` - Green text with `#f0fdf4` background for success badges.
 - **Warning (`--warning`)**: `#b45309` - Amber/Orange for warnings and duplicates.
 - **Error (`--error`)**: `#b91c1c` - Red text with `#fef2f2` background for failures or destructive actions.
@@ -43,9 +40,11 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 ## 3. Typography & Spacing
 
 - **Font Family**: System UI stack (`system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto...`). This ensures maximum legibility and OS-native performance without loading external web fonts.
-- **Scaled Text**: Base text sizes are slightly scaled up for enhanced readability:
-  - `text-xs`: 13px (up from 12px)
-  - `text-sm`: 15px (up from 14px)
+- **Scaled Text**: The document root uses a responsive base size for enhanced readability:
+  - Default: `14.5px`
+  - Viewports at least 1280px: `14.75px`
+  - Viewports at least 1600px: `15px`
+  - Theme utility variables: `text-xs` is `0.8125rem`, `text-sm` is `0.885rem`, and `text-base` is `0.96rem`.
 - **Headers**: High contrast, extra-bold tracking tight (`font-extrabold tracking-tight text-stone-900`).
 - **Subtitles**: Muted, slightly smaller (`text-sm text-stone-500 mt-1.5`).
 
@@ -70,7 +69,7 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 ### Cards & Panels (`.glass-panel`)
 - Standardized container for metrics, editor panels, and table wrappers.
 - White background with a subtle border (`#EAE6DB`) and a dual-layered drop shadow (`0 1px 2px rgba(28, 25, 23, 0.04)`).
-- **Hover State**: Elevates slightly with a darker border (`#D9D5C9`) and a larger, softer shadow to encourage interaction.
+- **Hover State**: Elevates slightly with a neutral gray border (`#D1D5DB`) and a larger, softer shadow to encourage interaction.
 
 ### Inputs (`.glass-input`)
 - Clean white background with stone borders.
@@ -78,7 +77,7 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 
 ### Custom Segmented Toggles & Toolbars
 - Found in the Contacts top header (Delay, Batch, Engine).
-- **AI Toggles**: Nested in an inner-shadowed container (`bg-secondary/80`). The active item illuminates distinctly (Gemini becomes Green, Mistral becomes Blue, Groq becomes Orange, OpenRouter becomes Yellow).
+- **AI Selector**: A compact neutral dropdown lists Gemini, Mistral, Groq, and OpenRouter. The selected provider is marked with a check icon, and provider icons provide visual identity without changing the surface color.
 - **Individual Setting Pills**: Delay and Batch settings are split into their own distinct, fully interactive `bg-stone-100` pills (providing darker contrast against the white header). When hovered, the *entire pill* (icon, label, and selector) reacts seamlessly, transitioning the background to `bg-stone-200`. Native dropdowns are locked to `color-scheme: dark` to ensure a clean, opaque contrast against the light UI.
 
 ### Dynamic Screen-Responsive Toolbars
@@ -101,8 +100,8 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 ## 5. Animations & Transitions
 
 Smooth micro-interactions are crucial for a premium feel.
-- **Fade In**: Base views utilize an `.animate-fade-in` utility.
-- **Scale / Slide In**: Side panels and modals slide in from the right with a smooth bezier curve (`.animate-scale-in`). When panels mount instantly from cached `localStorage` state on page reload, animation durations dynamically skip (`duration: 0`) to prevent jarring slide-ins upon refresh.
+- **Fade In**: Base views utilize an `.animate-fade-in` utility with a 250ms transition.
+- **Scale / Slide In**: Side panels and modals slide in from the right with a 500ms smooth bezier curve (`.animate-scale-in`). When panels mount instantly from cached `localStorage` state on page reload, animation durations dynamically skip (`duration: 0`) to prevent jarring slide-ins upon refresh.
 - **Subtle Pulse**: Used for loading states or AI generation indicators (`.animate-pulse-subtle` - 3s ease-in-out).
 - **Universal Transitions**: Hover effects on buttons, cards, and borders use `transition-all 0.25s cubic-bezier(0.16, 1, 0.3, 1)`.
 - **Dynamic Auto-Scroll**: Heavy data views (Pie Charts, Deep Table Restorations) execute 300ms delayed `scrollIntoView({ behavior: 'smooth', block: 'center' })` triggers. This algorithmically sweeps the user's viewport directly down to actively opened table rows or analytics panels upon click/reload, removing manual scrolling friction.
@@ -122,6 +121,6 @@ Smooth micro-interactions are crucial for a premium feel.
 ## 6. Layout Principles
 
 1. **Sidebar Navigation**: Fixed left side. Background matches the main application exactly (`bg-background`) to create a perfectly seamless, airy flow without looking like a disconnected color strip. The active tab mimics a physical white card.
-2. **Top Workspace Headers**: Flexbox row layouts with `flex-1 min-w-0` applied to the title containers to prevent squishing when toolbars (Bulk Actions, AI Toggles) grow wide on smaller screens.
+2. **Top Workspace Headers**: Flexbox row layouts with `flex-1 min-w-0` applied to the title containers to prevent squishing when toolbars (Bulk Actions, AI provider selector) grow wide on smaller screens.
 3. **Data Tables**: Striped rows, sticky headers with `whitespace-nowrap` to prevent icon breaking, and fixed columns for actions.
 4. **Modals**: Native custom React modals with backdrop blur (`backdrop-filter: blur(4px)`) over generic browser `alert()` prompts. Destructive actions (like Delete) use soft-red outlines instead of harsh solid red fills to maintain the warm aesthetic.
