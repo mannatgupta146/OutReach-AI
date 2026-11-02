@@ -20,7 +20,7 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ### D. Sequential Rate-Throttled Batch Sending & Double-Send API Safeguards
 - **Decision**: Bulk sending of emails is designed as a sequential loop on the client side with a configurable throttle delay (default **5 seconds**) between requests, rather than bulk-dispatching all requests in parallel (`Promise.all`).
-- **Safety Guards**: Implemented a backend guard in `/api/send-email/route.ts` that immediately blocks outgoing mail if the lead's status is already `sending`. Added a manual browser confirmation dialog to prevent accidental double-clicks from resending already-sent emails.
+- **Safety Guards**: Implemented an in-process `inFlightDispatches` set mutex and atomic `Contact.findOneAndUpdate` status locking in `/api/send-email/route.ts` that immediately blocks outgoing mail if the lead's status is already `sending` or `sent` (unless forced). Added a synchronous ref shield and disabled contact switching during active dispatches in `contacts/page.tsx`, along with multi-click prevention in `ConfirmModal.tsx`.
 - **AI Engines**: Switched exclusively to Mistral AI endpoint completions (`mistral-medium-latest`) to bypass Gemini API limits. Banned AI from outputting raw HTML tags directly in raw text completions.
 - **Dynamic Links System**: Profile links are stored in an array of `{label, url}` blocks rather than fixed fields, supporting quick toggles for preset chips and custom additions. Presets have locked labels to prevent renaming errors.
 - **HTML Delivery Conversion**: Mails are delivered as dual text/HTML messages. URLs in the body text are automatically linkified (`<a>` tags) during transporter compilation.

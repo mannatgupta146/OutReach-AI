@@ -235,6 +235,9 @@ function ContactsWorkspaceContent() {
   // Single Contact Editor States
   const [generatingSingle, setGeneratingSingle] = useState(false);
   const [sendingSingle, setSendingSingle] = useState(false);
+  const [sendingContactId, setSendingContactId] = useState<string | null>(null);
+  const isSendingSingleRef = useRef(false);
+  const sendingContactIdRef = useRef<string | null>(null);
   const [savingSingle, setSavingSingle] = useState(false);
   const [emailFields, setEmailFields] = useState({ subject: '', body: '' });
   interface ToastMessage {
@@ -482,7 +485,17 @@ function ContactsWorkspaceContent() {
 
   // Handle contact selection for editor
   const handleSelectContact = (contact: Contact) => {
-    if (bulkStatus.inProgress) return;
+    if (bulkStatus.inProgress || isSendingSingleRef.current || sendingSingle) {
+      if (isSendingSingleRef.current || sendingSingle) {
+        showToast({
+          title: 'Dispatch in Progress',
+          text: 'Please wait for the current email to finish sending before switching leads.',
+          type: 'warning',
+          duration: 2500
+        });
+      }
+      return;
+    }
     setSelectedContact(contact);
     localStorage.setItem('jobreach_contacts_selected', contact._id);
     setEmailFields({
@@ -896,23 +909,41 @@ function ContactsWorkspaceContent() {
 
   // Send single selected email
   const sendSelectedEmail = async () => {
-    if (!selectedContact) return;
+    if (!selectedContact || isSendingSingleRef.current || sendingSingle || bulkStatus.inProgress) return;
 
-    const executeSend = async () => {
+    const targetContact = selectedContact;
+    const targetId = targetContact._id;
+    const isAlreadySent = targetContact.status === 'sent';
+
+    const executeSend = async (isForced = false) => {
+      if (isSendingSingleRef.current) return;
+      isSendingSingleRef.current = true;
+      sendingContactIdRef.current = targetId;
       setSendingSingle(true);
+      setSendingContactId(targetId);
       dismissToast();
 
       try {
         const res = await fetch('/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contactId: selectedContact._id })
+          body: JSON.stringify({
+            contactId: targetId,
+            force: isForced,
+            subject: emailFields.subject,
+            body: emailFields.body
+          })
         });
 
         const data = await res.json();
         if (res.ok) {
-          const currentSentId = selectedContact._id;
-          showToast({ title: 'Email Sent 🚀', statusBadge: 'Status: Sent', text: 'Email dispatched successfully with your resume attached!', type: 'success' });
+          const currentSentId = targetId;
+          showToast({
+            title: 'Email Sent 🚀',
+            statusBadge: 'Status: Sent',
+            text: `Email dispatched successfully to ${targetContact.email} with your resume attached!`,
+            type: 'success'
+          });
 
           const updatedRes = await fetch('/api/contacts');
           if (updatedRes.ok) {
@@ -977,20 +1008,23 @@ function ContactsWorkspaceContent() {
       } catch (err: any) {
         showToast({ title: 'Send Error', text: err.message || 'Error sending email', type: 'error' });
       } finally {
+        isSendingSingleRef.current = false;
+        sendingContactIdRef.current = null;
         setSendingSingle(false);
+        setSendingContactId(null);
       }
     };
 
-    if (selectedContact.status === 'sent') {
+    if (isAlreadySent) {
       showConfirm(
         'destructive',
         'Email Already Sent',
-        `${selectedContact.email} has already received this email.\n\nDo you want to send it again?`,
+        `${targetContact.email} has already received this email.\n\nDo you want to send it again?`,
         'Send Again',
-        executeSend
+        () => executeSend(true)
       );
     } else {
-      executeSend();
+      executeSend(false);
     }
   };
 
@@ -1691,13 +1725,18 @@ function ContactsWorkspaceContent() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-stone-200 text-sm">
-                      {filteredContacts.map((contact) => (
+                      {filteredContacts.map((contact) => {
+                        const isThisContactSending = sendingSingle && sendingContactId === contact._id;
+                        const isOtherContactSending = sendingSingle && sendingContactId !== contact._id;
+                        return (
                         <tr
                           id={`contact-row-${contact._id}`}
                           key={contact._id}
                           onClick={() => handleSelectContact(contact)}
                           className={`transition-colors cursor-pointer hover:bg-white/5
-                          ${selectedContact?._id === contact._id ? 'bg-primary/10 border-l-2 border-primary' : ''}`}
+                          ${selectedContact?._id === contact._id ? 'bg-primary/10 border-l-2 border-primary' : ''}
+                          ${isThisContactSending ? 'bg-amber-500/10 animate-pulse' : ''}
+                          ${isOtherContactSending ? 'opacity-50 cursor-not-allowed' : ''}`}
                         >
                           {/* Company */}
                           <td className="py-4 px-3 pl-6 font-semibold text-stone-900 max-w-36">
@@ -1759,7 +1798,12 @@ function ContactsWorkspaceContent() {
                           {/* Status Badge */}
                           <td className="py-4 px-3" title={contact.sentAt ? `Sent on ${formatSentAt(contact.sentAt)}` : contact.generatedAt ? `Generated on ${formatSentAt(contact.generatedAt)}` : contact.extractedAt ? `Extracted on ${formatSentAt(contact.extractedAt)}` : undefined}>
                             <div className="flex flex-col items-start gap-1.5">
-                              {contact.status === 'sent' ? (
+                              {isThisContactSending ? (
+                                <span className="flex w-fit items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-300 rounded-full whitespace-nowrap shadow-sm">
+                                  <Loader2 className="w-3 h-3 animate-spin text-amber-600" />
+                                  <span>Sending...</span>
+                                </span>
+                              ) : contact.status === 'sent' ? (
                                 <span className="flex w-fit items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-stone-700 bg-emerald-50/50 border border-emerald-500/30 rounded-full whitespace-nowrap shadow-sm">
                                   {contact.sentAt || contact.updatedAt ? formatSentAt((contact.sentAt || contact.updatedAt) as string).split(' at ')[0] : 'Sent'}
                                   <Check className="w-3 h-3 text-emerald-600 stroke-3" />
@@ -1795,7 +1839,8 @@ function ContactsWorkspaceContent() {
                             </button>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1986,16 +2031,16 @@ function ContactsWorkspaceContent() {
                   <div className="flex gap-1.5">
                     <button
                       onClick={saveSelectedDraft}
-                      disabled={savingSingle || bulkStatus.inProgress}
-                      className="px-3 py-1.5 border border-card-border hover:bg-white/5 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                      disabled={savingSingle || sendingSingle || bulkStatus.inProgress}
+                      className="px-3 py-1.5 border border-card-border hover:bg-white/5 text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {savingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
                       Save
                     </button>
                     <button
                       onClick={generateEmailForSelected}
-                      disabled={generatingSingle || bulkStatus.inProgress}
-                      className="px-3 py-1.5 bg-[#f5f2e5] hover:bg-[#eae7d9] border border-card-border text-stone-900 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                      disabled={generatingSingle || sendingSingle || bulkStatus.inProgress}
+                      className="px-3 py-1.5 bg-[#f5f2e5] hover:bg-[#eae7d9] border border-card-border text-stone-900 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {generatingSingle ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCw className="w-3 h-3" />}
                       Regenerate
@@ -2004,11 +2049,20 @@ function ContactsWorkspaceContent() {
 
                   <button
                     onClick={sendSelectedEmail}
-                    disabled={sendingSingle || bulkStatus.inProgress}
-                    className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 hover:scale-[1.02]"
+                    disabled={sendingSingle || isSendingSingleRef.current || bulkStatus.inProgress || selectedContact.status === 'sending'}
+                    className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02]"
                   >
-                    {sendingSingle ? <Loader2 className="w-3 h-3 animate-spin text-white" /> : <Send className="w-3 h-3 text-white" />}
-                    Send Email
+                    {sendingSingle ? (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin text-white" />
+                        <span>Sending...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3 h-3 text-white" />
+                        <span>{selectedContact.status === 'sent' ? 'Send Again' : 'Send Email'}</span>
+                      </>
+                    )}
                   </button>
                 </div>
               )}

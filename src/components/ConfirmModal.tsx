@@ -28,10 +28,17 @@ export default function ConfirmModal({
   onCancel,
 }: ConfirmModalProps) {
   const [mounted, setMounted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      setIsSubmitting(false);
+    }
+  }, [isOpen]);
 
   if (!isOpen || !mounted) return null;
 
@@ -88,11 +95,14 @@ export default function ConfirmModal({
             </button>
           )}
           <button
+            disabled={isSubmitting}
             onClick={() => {
+              if (isSubmitting) return;
+              setIsSubmitting(true);
               onConfirm();
               onCancel();
             }}
-            className={`px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-xs transition-all hover:scale-[1.02] ${getButtonTheme()}`}
+            className={`px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-xs transition-all hover:scale-[1.02] ${getButtonTheme()} ${isSubmitting ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             {isAlert ? 'Okay' : confirmText}
           </button>

@@ -10,39 +10,82 @@ import { calculateRoleMatchScore } from '@/lib/roleUtils';
 let oauthFailedRecentlyAt = Date.now(); // Default to active cooldown if server restarts so valid SMTP_PASS is prioritized
 const OAUTH_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours cooldown
 
+// In-process lock to prevent duplicate concurrent dispatches for the same contact
+const inFlightDispatches = new Set<string>();
+
 export function resetOAuthCooldown() {
   oauthFailedRecentlyAt = 0;
 }
 
 export async function POST(req: NextRequest) {
   let currentContact: any = null;
+  let lockedContactId: string | null = null;
 
   try {
     await connectDB();
     const body = await req.json();
-    const { contactId } = body;
+    const { contactId, force, subject, body: customBody } = body;
 
     if (!contactId) {
       return NextResponse.json({ error: 'Contact ID is required' }, { status: 400 });
     }
 
-    currentContact = await Contact.findById(contactId);
-    if (!currentContact) {
+    if (inFlightDispatches.has(contactId)) {
+      return NextResponse.json({
+        error: 'An email dispatch for this contact is already in progress. Please wait a moment.'
+      }, { status: 409 });
+    }
+
+    inFlightDispatches.add(contactId);
+    lockedContactId = contactId;
+
+    const existingContact = await Contact.findById(contactId);
+    if (!existingContact) {
       return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
     }
 
-    if (!currentContact.subject || !currentContact.body) {
+    const effectiveSubject = subject || existingContact.subject;
+    const effectiveBody = customBody || existingContact.body;
+
+    if (!effectiveSubject || !effectiveBody) {
       return NextResponse.json({ error: 'Email content (subject/body) has not been generated or is empty' }, { status: 400 });
     }
 
-    if (currentContact.status === 'sending') {
-      return NextResponse.json({ error: 'This email is currently being sent.' }, { status: 400 });
+    if (existingContact.status === 'sending') {
+      return NextResponse.json({ error: 'This email is currently being sent.' }, { status: 409 });
     }
 
-    // Set status to sending and increment attempts
-    currentContact.status = 'sending';
-    currentContact.sendAttempts = (currentContact.sendAttempts || 0) + 1;
-    await currentContact.save();
+    if (existingContact.status === 'sent' && !force) {
+      return NextResponse.json({
+        error: 'This email has already been sent.',
+        alreadySent: true
+      }, { status: 409 });
+    }
+
+    // Atomically transition document status to 'sending' and increment sendAttempts
+    const updatedContact = await Contact.findOneAndUpdate(
+      {
+        _id: contactId,
+        status: force ? { $ne: 'sending' } : { $nin: ['sending', 'sent'] }
+      },
+      {
+        $set: {
+          status: 'sending',
+          ...(subject ? { subject } : {}),
+          ...(customBody ? { body: customBody } : {})
+        },
+        $inc: { sendAttempts: 1 }
+      },
+      { new: true }
+    );
+
+    if (!updatedContact) {
+      return NextResponse.json({
+        error: 'Could not acquire sending lock. This email is already sending or was already sent.'
+      }, { status: 409 });
+    }
+
+    currentContact = updatedContact;
 
     // Fetch candidate profile to attach resume
     const profile = await Profile.findOne({}).lean();
@@ -269,5 +312,9 @@ export async function POST(req: NextRequest) {
     updateOutboundStatusMarkdown().catch((err) => console.error('Tracker error on failure:', err));
 
     return NextResponse.json({ error: error.message || 'Failed to send email' }, { status: 500 });
+  } finally {
+    if (lockedContactId) {
+      inFlightDispatches.delete(lockedContactId);
+    }
   }
 }

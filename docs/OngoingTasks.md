@@ -12,6 +12,32 @@ This document is a fully independent tracker for active and recently completed i
 
 ## 🔵 RECENTLY COMPLETED
 
+### 59. Concurrent Email Dispatch Locking, Double-Click Shield and Contact Selection Safeguard
+- **What was done**:
+  - **Symptom / User Requirement**: The user experienced a duplicate send glitch where an email thread showed three consecutive messages sent in the same minute ("sent 3 times one time proper and 2 times only pdf of resume so fix like i think i pressed sent button again while it is sending and one time change to another mail and sent that").
+  - **Root Cause**:
+    1. **Lack of In-Process Dispatch Mutex**: When a user rapidly clicked or double-clicked "Send Email" or the confirmation modal, concurrent requests hit `/api/send-email`. Because database queries took several milliseconds, multiple requests passed the non-atomic status check and dispatched duplicate emails.
+    2. **Unprotected Sent Status on Backend**: `/api/send-email` only verified `status === 'sending'`. It did not reject subsequent dispatches when `status === 'sent'` unless explicitly confirmed.
+    3. **Contact Desynchronization During Active Send**: In `contacts/page.tsx`, switching contacts while an email was actively dispatching captured the wrong contact ID upon completion. Rapid clicking while switching contacts caused duplicate triggers to the previously selected contact.
+    4. **Gmail Duplicate Quoting Illusion**: When duplicate emails with identical subject and body are delivered to the same address within seconds, Gmail automatically nests identical text inside the `...` (trimmed content) button, displaying only the attachment container and making it appear as if only the resume PDF was sent.
+  - **Resolution**:
+    1. **In-Process Mutex and Atomic MongoDB Lock (`src/app/api/send-email/route.ts`)**:
+       - Implemented module-level `inFlightDispatches = new Set<string>()` to reject any concurrent dispatch request for the same contact with HTTP 409 Conflict.
+       - Replaced read-then-write checks with an atomic `Contact.findOneAndUpdate` lock that transitions status from `{ $nin: ['sending', 'sent'] }` to `'sending'`.
+       - Rejects already-sent contacts unless `force: true` is explicitly provided.
+       - Guarantees the lock is deleted from `inFlightDispatches` in a `finally` block on completion or failure.
+    2. **Synchronous Multi-Click Shield & Lock Refs (`src/app/(app)/contacts/page.tsx`)**:
+       - Added synchronous `isSendingSingleRef` and `sendingContactIdRef` along with state `sendingContactId`.
+       - Locked `targetId` immutably at invocation time instead of evaluating `selectedContact._id` after asynchronous network delays.
+       - Guarded `handleSelectContact` to block switching contacts while an active dispatch is in progress, alerting the user with an informational toast.
+       - Disabled table row selection and highlighted the sending contact with an animated pulse badge in the contacts table.
+       - The Send button displays a spinner with "Sending..." and disables interactions until dispatch completes.
+    3. **Multi-Click Guard in Confirm Modal (`src/components/ConfirmModal.tsx`)**:
+       - Added `isSubmitting` state to ensure the modal confirm button can never be clicked multiple times before closing.
+- **Tech Stack**: Next.js App Router, MongoDB Atomic Operations, TypeScript, Concurrency Control.
+
+---
+
 ### 58. OutboundStatus.md Target Role Column and Dynamic Role Distribution Metrics
 - **What was done**:
   - **Symptom / User Requirement**: In `OutboundStatus.md`, every contact section ("Sent Emails", "Generated Drafts Ready to Send", "Extracted Leads", "Failed Deliveries") listed contacts only with their name, email, company and date. The target role was completely missing, making it impossible to see at a glance what position each contact was contacted for or which roles dominated the pipeline.
