@@ -34,6 +34,8 @@ This document is a fully independent tracker for active and recently completed i
        - The Send button displays a spinner with "Sending..." and disables interactions until dispatch completes.
     3. **Multi-Click Guard in Confirm Modal (`src/components/ConfirmModal.tsx`)**:
        - Added `isSubmitting` state to ensure the modal confirm button can never be clicked multiple times before closing.
+    4. **Bulk Dispatch Retry Loop Removal (`src/context/BulkActionContext.tsx`)**:
+       - Removed the automatic `while (attempt < maxRetries)` retry loop in bulk sending. In cold email delivery, automatic retries on generic HTTP timeouts trigger duplicate dispatches. Each contact is now dispatched exactly once. Failed dispatches are recorded cleanly in the database for deliberate candidate retry.
 - **Tech Stack**: Next.js App Router, MongoDB Atomic Operations, TypeScript, Concurrency Control.
 
 ---

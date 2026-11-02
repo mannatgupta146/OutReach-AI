@@ -205,38 +205,19 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
         message: `Sending email to ${item.email} (${i + 1}/${draftsToSend.length})...`
       }));
 
-      let attempt = 0;
-      const maxRetries = 3;
-      let success = false;
+      try {
+        const res = await fetch('/api/send-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contactId: item._id })
+        });
 
-      while (attempt < maxRetries && !success && !abortProcess.current) {
-        try {
-          const res = await fetch('/api/send-email', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ contactId: item._id })
-          });
-          
-          if (res.ok) {
-            success = true;
-          } else {
-            if (res.status >= 500) {
-              throw new Error(`Server error: ${res.status}`);
-            } else {
-              console.error(`Client error for ${item.email}: ${res.status}`);
-              break;
-            }
-          }
-        } catch (err) {
-          attempt++;
-          if (attempt >= maxRetries) {
-            console.error(`Failed to send email to ${item.email} after ${maxRetries} attempts`, err);
-          } else {
-            const backoffDelay = Math.pow(2, attempt - 1) * 1000;
-            console.warn(`Send attempt ${attempt} failed for ${item.email}. Retrying in ${backoffDelay}ms...`);
-            await new Promise(resolve => setTimeout(resolve, backoffDelay));
-          }
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          console.warn(`[Bulk Send] Dispatch failed for ${item.email}:`, errData.error || res.status);
         }
+      } catch (err: any) {
+        console.error(`[Bulk Send] Network error for ${item.email}:`, err.message || err);
       }
 
       if (i < draftsToSend.length - 1 && !abortProcess.current) {
