@@ -13,6 +13,8 @@ export interface Contact {
   status: 'extracted' | 'generating' | 'generated' | 'sending' | 'sent' | 'failed';
   subject?: string;
   body?: string;
+  idempotencyKey?: string;
+  lastSentIdempotencyKey?: string;
   sentAt?: string;
   generatedAt?: string;
   extractedAt?: string;
@@ -206,10 +208,11 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
       }));
 
       try {
+        const itemKey = item.idempotencyKey || `idem_${item._id}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`;
         const res = await fetch('/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contactId: item._id })
+          body: JSON.stringify({ contactId: item._id, idempotencyKey: itemKey })
         });
 
         if (!res.ok) {

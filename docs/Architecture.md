@@ -26,8 +26,8 @@ flowchart TD
         API_Extract
         API_Image
         API_Text
-        API_Generate[API: /api/generate-email]
-        API_Send[API: /api/send-email]
+        API_Generate[API: /api/generate-email (Generates Idempotency Key)]
+        API_Send[API: /api/send-email (Idempotency Replay Guard & Mutex)]
         API_TestSMTP[API: /api/settings/test-smtp]
         API_Contacts[API: /api/contacts]
     end
@@ -101,17 +101,29 @@ flowchart TD
    - **Zero Pre-Conjunction Commas (`stripPreConjunctionCommas`)**: Strips commas before "and", "but", and "&" programmatically (e.g. "Kubernetes, and AI/LLM" -> "Kubernetes and AI/LLM").
    - **Standard ASCII Hyphens & Plain English**: Normalizes em/en-dashes to standard ASCII hyphens (`-`) and strips accents/diacritics universally.
 6. If AI APIs fail or timeout, the system falls back to a deterministic fallback template to guarantee a working draft.
-7. The API route updates the contact in MongoDB, flags status as `generated`, and syncs state to the global store.
+7. The API route updates the contact in MongoDB, assigns an indexed unique idempotency key (`idem_<contactId>_<timestamp>_<random>`), flags status as `generated` and syncs state to the global store.
 
-### C. 1-Click Gmail OAuth Direct Dispatching Sequence
-1. The user triggers email dispatching for a `generated` contact.
-2. The server fetches the contact details (subject and body) and the candidate profile (`resumeBase64`, `resumeName` and `gmailRefreshToken`).
-3. **Transport Protocol**: Nodemailer connects via discrete single-dispatch sockets (`pool: false`) with explicit lifecycle termination (`activeTransporter.close()`). The transport enforces IPv4 (`family: 4`) to eliminate 3-second IPv6 DNS socket timeouts, incorporates automatic dual-port fallback (RFC 6409 Port 587 STARTTLS / Port 465 SSL) and automatically fails over to SMTP App Passwords if Google OAuth token authentication fails or is revoked.
-4. The server converts `resumeBase64` into a standard binary `Buffer` and attaches it to the email payload.
-5. Nodemailer sends the email over the verified socket. On success, contact status is updated to `sent` with a timestamp (`sentAt`). On failure, it is marked as `failed` with recorded error diagnostics.
-6. **Non-Blocking Background Tracker**: The server fires `updateOutboundStatusMarkdown()` asynchronously in the background (`.catch()`), allowing the HTTP response to return immediately without waiting for disk I/O.
-7. **Exponential Backoff:** If a server-level HTTP 500/504 error is encountered during the bulk send client loop, the engine automatically catches the error and retries the fetch up to 3 times with exponentially increasing delays (1s, 2s, 4s).
-8. **Retry Recovery:** If an email fully fails after 3 attempts (e.g. credential mismatch or strict rate limit), users can seamlessly trigger a recovery using the "Retry Failed" UI button that isolates `failed` contacts that already have a `body` and pushes them through the dispatch loop again.
+### C. 1-Click Gmail OAuth Direct Dispatching Sequence & Multi-Layer Idempotency
+1. **Client Action Lock & Instant Feedback**:
+   - The user triggers email dispatching for a `generated` contact.
+   - Synchronous ref locks (`isSendingSingleRef`, `sendingContactIdRef`) lock the target contact ID immutably at click time.
+   - The UI immediately fires an informational dispatch toast ("Dispatching Email... Connecting to mail server...") and updates the Send button to an animated loading spinner. Contact selection switching is disabled to prevent accidental cross-contact state contamination.
+2. **In-Process Mutex Guard (`/api/send-email`)**:
+   - The route checks module-level `inFlightDispatches = new Set<string>()`. If a dispatch is already in progress for this contact ID, concurrent requests are immediately rejected with HTTP 409 Conflict.
+3. **Idempotency Replay Verification**:
+   - The server verifies the incoming `idempotencyKey` against `contact.lastSentIdempotencyKey`. If an email was already delivered under this key, the request returns HTTP 200 immediately with `{ idempotent: true, messageId: contact.messageId }` without connecting to SMTP, preventing duplicate sends on network retries.
+4. **Atomic Database Status Transition**:
+   - An atomic `Contact.findOneAndUpdate` lock checks that status is `{ $nin: ['sending', 'sent'] }` and transitions it to `'sending'`. Contacts already marked `sent` are rejected unless `force: true` is explicitly provided.
+5. **Transport Protocol & Delivery**:
+   - Nodemailer connects via discrete single-dispatch sockets (`pool: false`) with explicit lifecycle termination (`activeTransporter.close()`). The transport enforces IPv4 (`family: 4`) to eliminate 3-second IPv6 DNS socket timeouts, incorporates automatic dual-port fallback (RFC 6409 Port 587 STARTTLS / Port 465 SSL) and automatically fails over to SMTP App Passwords if Google OAuth token authentication fails or is revoked.
+   - The server converts `resumeBase64` into a standard binary `Buffer` and attaches it to the email payload.
+   - Nodemailer sends the email over the verified socket. On success, contact status is updated to `sent` with a timestamp (`sentAt`), `lastSentIdempotencyKey` and the upstream `messageId`. On failure, status reverts to `failed` with recorded error diagnostics.
+6. **Lock Release & Non-Blocking Background Tracker**:
+   - The contact lock is guaranteed to be deleted from `inFlightDispatches` in a `finally` block.
+   - The server fires `updateOutboundStatusMarkdown()` asynchronously in the background (`.catch()`), allowing the HTTP response to return immediately without waiting for disk I/O.
+7. **Single-Attempt Bulk Dispatch & Recovery**:
+   - In `BulkActionContext`, bulk sending loops through contacts sequentially without automatic retry loops on HTTP timeouts. Each contact is attempted exactly once with its dedicated `idempotencyKey`.
+   - If an email fails after server errors, users can seamlessly trigger recovery using the "Retry Failed" UI button that isolates `failed` contacts that already have a `body` and pushes them through the dispatch loop again.
 
 ### D. Global State Cache & Auto-Save Flow
 1. First page load -> `loadProfile()` / `loadContacts()` fetch from DB and cache in Zustand.
@@ -167,6 +179,9 @@ The application utilizes Next.js Route Groups to separate the public-facing land
 - `body` (String, Optional): Personalized email body (sanitized to strip Oxford commas, diacritics, and capitalize greeting salutations).
 - `sentAt` (Date, Optional): Outbound delivery timestamp.
 - `error` (String, Optional): SMTP error details in case of failure.
+- `idempotencyKey` (String, Optional, Indexed): Cryptographically randomized idempotency key assigned at draft creation to prevent duplicate dispatches.
+- `lastSentIdempotencyKey` (String, Optional): Records the idempotency key of the successful email delivery.
+- `messageId` (String, Optional, Indexed): Upstream SMTP message ID returned upon successful dispatch.
 
 ### Profile Document
 - `name` (String): Candidate name.

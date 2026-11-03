@@ -512,6 +512,7 @@ Return ONLY valid JSON in this exact format:
 
     contact.status = 'generated';
     contact.generatedAt = new Date();
+    contact.idempotencyKey = `idem_${contact._id}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 9)}`;
     await contact.save();
 
     // Update markdown status tracker

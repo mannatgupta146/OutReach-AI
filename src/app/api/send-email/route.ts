@@ -24,10 +24,28 @@ export async function POST(req: NextRequest) {
   try {
     await connectDB();
     const body = await req.json();
-    const { contactId, force, subject, body: customBody } = body;
+    const { contactId, force, subject, body: customBody, idempotencyKey: providedKey } = body;
 
     if (!contactId) {
       return NextResponse.json({ error: 'Contact ID is required' }, { status: 400 });
+    }
+
+    const existingContact = await Contact.findById(contactId);
+    if (!existingContact) {
+      return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
+    }
+
+    const effectiveKey = providedKey || existingContact.idempotencyKey || `idem_${existingContact._id}_${Date.now().toString(36)}`;
+
+    // True idempotency check: if already dispatched under this key, return cached success without resending
+    if (existingContact.lastSentIdempotencyKey === effectiveKey && existingContact.status === 'sent') {
+      console.log(`[Email Dispatch] Idempotent request for key "${effectiveKey}". Email already sent. Returning cached success.`);
+      return NextResponse.json({
+        message: 'Email already dispatched successfully under this idempotency key',
+        idempotent: true,
+        messageId: existingContact.messageId || 'cached-idempotent-dispatch',
+        contact: existingContact,
+      });
     }
 
     if (inFlightDispatches.has(contactId)) {
@@ -38,11 +56,6 @@ export async function POST(req: NextRequest) {
 
     inFlightDispatches.add(contactId);
     lockedContactId = contactId;
-
-    const existingContact = await Contact.findById(contactId);
-    if (!existingContact) {
-      return NextResponse.json({ error: 'Contact not found' }, { status: 404 });
-    }
 
     const effectiveSubject = subject || existingContact.subject;
     const effectiveBody = customBody || existingContact.body;
@@ -71,6 +84,7 @@ export async function POST(req: NextRequest) {
       {
         $set: {
           status: 'sending',
+          idempotencyKey: effectiveKey,
           ...(subject ? { subject } : {}),
           ...(customBody ? { body: customBody } : {})
         },
@@ -282,6 +296,8 @@ export async function POST(req: NextRequest) {
     // Update contact status
     currentContact.status = 'sent';
     currentContact.sentAt = new Date();
+    currentContact.lastSentIdempotencyKey = effectiveKey;
+    currentContact.messageId = info.messageId;
     currentContact.error = undefined;
     await currentContact.save();
 

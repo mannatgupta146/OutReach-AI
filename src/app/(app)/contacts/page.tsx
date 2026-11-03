@@ -57,6 +57,8 @@ interface Contact {
   status: 'extracted' | 'generating' | 'generated' | 'sending' | 'sent' | 'failed';
   subject?: string;
   body?: string;
+  idempotencyKey?: string;
+  lastSentIdempotencyKey?: string;
   sentAt?: string;
   generatedAt?: string;
   extractedAt?: string;
@@ -238,6 +240,9 @@ function ContactsWorkspaceContent() {
   const [sendingContactId, setSendingContactId] = useState<string | null>(null);
   const isSendingSingleRef = useRef(false);
   const sendingContactIdRef = useRef<string | null>(null);
+  const isGeneratingSingleRef = useRef(false);
+  const isSavingDraftRef = useRef(false);
+  const isBulkStartingRef = useRef(false);
   const [savingSingle, setSavingSingle] = useState(false);
   const [emailFields, setEmailFields] = useState({ subject: '', body: '' });
   interface ToastMessage {
@@ -784,7 +789,8 @@ function ContactsWorkspaceContent() {
 
   // Single AI Generation
   const generateEmailForSelected = async () => {
-    if (!selectedContact) return;
+    if (!selectedContact || isGeneratingSingleRef.current || generatingSingle || sendingSingle || bulkStatus.inProgress) return;
+    isGeneratingSingleRef.current = true;
     const wasAlreadyGenerated = selectedContact.status === 'generated';
     setGeneratingSingle(true);
     dismissToast();
@@ -861,13 +867,15 @@ function ContactsWorkspaceContent() {
     } catch (err: any) {
       showToast({ title: 'Generation Error', text: err.message || 'Error during generation', type: 'error' });
     } finally {
+      isGeneratingSingleRef.current = false;
       setGeneratingSingle(false);
     }
   };
 
   // Save manual modifications to selected email draft
   const saveSelectedDraft = async () => {
-    if (!selectedContact) return;
+    if (!selectedContact || isSavingDraftRef.current || savingSingle || sendingSingle || bulkStatus.inProgress) return;
+    isSavingDraftRef.current = true;
     setSavingSingle(true);
     dismissToast();
 
@@ -903,6 +911,7 @@ function ContactsWorkspaceContent() {
     } catch (err: any) {
       showToast({ title: 'Save Error', text: err.message || 'Error saving changes', type: 'error' });
     } finally {
+      isSavingDraftRef.current = false;
       setSavingSingle(false);
     }
   };
@@ -921,7 +930,19 @@ function ContactsWorkspaceContent() {
       sendingContactIdRef.current = targetId;
       setSendingSingle(true);
       setSendingContactId(targetId);
-      dismissToast();
+
+      const idempotencyKey = isForced
+        ? `idem_${targetId}_forced_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`
+        : (targetContact.idempotencyKey || `idem_${targetId}_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 7)}`);
+
+      // Immediate visual confirmation toast so user knows instantly that dispatch is actively running
+      showToast({
+        title: 'Dispatching Email... ⏳',
+        statusBadge: 'Sending',
+        text: `Connecting to mail server and dispatching resume to ${targetContact.email}...`,
+        type: 'warning',
+        duration: 9000
+      });
 
       try {
         const res = await fetch('/api/send-email', {
@@ -929,6 +950,7 @@ function ContactsWorkspaceContent() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contactId: targetId,
+            idempotencyKey,
             force: isForced,
             subject: emailFields.subject,
             body: emailFields.body
@@ -938,12 +960,21 @@ function ContactsWorkspaceContent() {
         const data = await res.json();
         if (res.ok) {
           const currentSentId = targetId;
-          showToast({
-            title: 'Email Sent 🚀',
-            statusBadge: 'Status: Sent',
-            text: `Email dispatched successfully to ${targetContact.email} with your resume attached!`,
-            type: 'success'
-          });
+          if (data.idempotent) {
+            showToast({
+              title: 'Already Sent 🚀',
+              statusBadge: 'Status: Sent',
+              text: `Verified delivery for ${targetContact.email} (idempotent duplicate request ignored).`,
+              type: 'success'
+            });
+          } else {
+            showToast({
+              title: 'Email Sent 🚀',
+              statusBadge: 'Status: Sent',
+              text: `Email dispatched successfully to ${targetContact.email} with your resume attached!`,
+              type: 'success'
+            });
+          }
 
           const updatedRes = await fetch('/api/contacts');
           if (updatedRes.ok) {
@@ -1030,6 +1061,7 @@ function ContactsWorkspaceContent() {
 
   // Bulk operation generate drafts
   const handleBulkGenerate = async () => {
+    if (isBulkStartingRef.current || bulkStatus.inProgress || sendingSingle) return;
     const extractedList = contacts.filter(c => ['extracted', 'failed', 'generating'].includes(c.status));
     if (extractedList.length === 0) {
       showAlert('No Leads Ready', 'No extracted or failed leads found to generate drafts for.');
@@ -1042,37 +1074,44 @@ function ContactsWorkspaceContent() {
       `Are you sure you want to generate personalized AI drafts for all ${extractedList.length} leads?`,
       'Generate Drafts',
       async () => {
-        await bulkGenerateEmails(extractedList, async (processedCount: number) => {
-          useAppStore.getState().invalidateContacts();
-          await useAppStore.getState().loadContacts();
-          const freshContacts = (useAppStore.getState().contacts as Contact[]) || [];
-          syncContacts(freshContacts);
+        if (isBulkStartingRef.current) return;
+        isBulkStartingRef.current = true;
+        try {
+          await bulkGenerateEmails(extractedList, async (processedCount: number) => {
+            useAppStore.getState().invalidateContacts();
+            await useAppStore.getState().loadContacts();
+            const freshContacts = (useAppStore.getState().contacts as Contact[]) || [];
+            syncContacts(freshContacts);
 
-          // Automatically switch tab to 'generated' so user immediately sees all generated drafts!
-          setStatusFilter('generated');
-          localStorage.setItem('jobreach_contacts_status', 'generated');
+            // Automatically switch tab to 'generated' so user immediately sees all generated drafts!
+            setStatusFilter('generated');
+            localStorage.setItem('jobreach_contacts_status', 'generated');
 
-          const sortedGeneratedLeads = [...freshContacts]
-            .filter(c => c.status === 'generated')
-            .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
-          if (sortedGeneratedLeads.length > 0) {
-            handleSelectContact(sortedGeneratedLeads[0]);
-          } else {
-            closeComposer();
-          }
+            const sortedGeneratedLeads = [...freshContacts]
+              .filter(c => c.status === 'generated')
+              .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a));
+            if (sortedGeneratedLeads.length > 0) {
+              handleSelectContact(sortedGeneratedLeads[0]);
+            } else {
+              closeComposer();
+            }
 
-          if (processedCount < extractedList.length) {
-            showAlert('Generation Stopped', `Stopped. Generated AI drafts for ${processedCount} out of ${extractedList.length} leads. Switched to Generated tab to review.`, 'alert');
-          } else {
-            showAlert('Generation Complete', `Bulk AI email generation completed successfully for all ${processedCount} leads! Switched to Generated tab so you can review and send.`, 'success');
-          }
-        });
+            if (processedCount < extractedList.length) {
+              showAlert('Generation Stopped', `Stopped. Generated AI drafts for ${processedCount} out of ${extractedList.length} leads. Switched to Generated tab to review.`, 'alert');
+            } else {
+              showAlert('Generation Complete', `Bulk AI email generation completed successfully for all ${processedCount} leads! Switched to Generated tab so you can review and send.`, 'success');
+            }
+          });
+        } finally {
+          isBulkStartingRef.current = false;
+        }
       }
     );
   };
 
   // Bulk operation send batch
   const handleBulkSend = async () => {
+    if (isBulkStartingRef.current || bulkStatus.inProgress || sendingSingle) return;
     const drafts = contacts.filter(c => c.status === 'generated');
     if (drafts.length === 0) {
       showAlert('No Drafts Ready', 'No generated drafts ready to send.');
@@ -1092,35 +1131,42 @@ function ContactsWorkspaceContent() {
       `Are you sure you want to SEND a batch of ${draftsToSend.length} personalized emails?\n\nThey will be sent with your resume attached, with a ${sendDelay}-second delay between each.`,
       'Send Emails',
       async () => {
-        await bulkSendEmails(draftsToSend, sendDelay, async (processedCount: number) => {
-          useAppStore.getState().invalidateContacts();
-          await useAppStore.getState().loadContacts();
-          const freshContacts = (useAppStore.getState().contacts as Contact[]) || [];
-          syncContacts(freshContacts);
+        if (isBulkStartingRef.current) return;
+        isBulkStartingRef.current = true;
+        try {
+          await bulkSendEmails(draftsToSend, sendDelay, async (processedCount: number) => {
+            useAppStore.getState().invalidateContacts();
+            await useAppStore.getState().loadContacts();
+            const freshContacts = (useAppStore.getState().contacts as Contact[]) || [];
+            syncContacts(freshContacts);
 
-          // If all generated leads have been sent, switch to 'sent'
-          const remainingDrafts = freshContacts.filter(c => c.status === 'generated');
-          if (remainingDrafts.length === 0) {
-            setStatusFilter('sent');
-            localStorage.setItem('jobreach_contacts_status', 'sent');
-            const sentLeads = freshContacts.filter(c => c.status === 'sent');
-            if (sentLeads.length > 0) {
-              handleSelectContact(sentLeads[0]);
+            // If all generated leads have been sent, switch to 'sent'
+            const remainingDrafts = freshContacts.filter(c => c.status === 'generated');
+            if (remainingDrafts.length === 0) {
+              setStatusFilter('sent');
+              localStorage.setItem('jobreach_contacts_status', 'sent');
+              const sentLeads = freshContacts.filter(c => c.status === 'sent');
+              if (sentLeads.length > 0) {
+                handleSelectContact(sentLeads[0]);
+              }
             }
-          }
 
-          if (processedCount < draftsToSend.length) {
-            showAlert('Batch Stopped', `Stopped sending batch. ${processedCount} out of ${draftsToSend.length} emails dispatched.`, 'alert');
-          } else {
-            showAlert('Batch Sent', `Batch of ${processedCount} emails dispatched successfully!`, 'success');
-          }
-        });
+            if (processedCount < draftsToSend.length) {
+              showAlert('Batch Stopped', `Stopped sending batch. ${processedCount} out of ${draftsToSend.length} emails dispatched.`, 'alert');
+            } else {
+              showAlert('Batch Sent', `Batch of ${processedCount} emails dispatched successfully!`, 'success');
+            }
+          });
+        } finally {
+          isBulkStartingRef.current = false;
+        }
       }
     );
   };
 
   // Bulk operation retry failed sends
   const handleBulkRetry = async () => {
+    if (isBulkStartingRef.current || bulkStatus.inProgress || sendingSingle) return;
     // Only retry sending for contacts that have a body/subject (meaning AI generation succeeded but SMTP failed)
     const draftsToRetry = contacts.filter(c => c.status === 'failed' && c.body && c.subject);
     if (draftsToRetry.length === 0) {
@@ -1141,15 +1187,21 @@ function ContactsWorkspaceContent() {
       `Are you sure you want to RETRY sending a batch of ${draftsToSend.length} failed emails?\n\nThey will be sent with your resume attached, with a ${sendDelay}-second delay between each.`,
       'Retry Emails',
       async () => {
-        await bulkSendEmails(draftsToSend, sendDelay, async (processedCount: number) => {
-          useAppStore.getState().invalidateContacts();
-          await useAppStore.getState().loadContacts();
-          if (processedCount < draftsToSend.length) {
-            showAlert('Retry Stopped', `Stopped retrying batch. ${processedCount} out of ${draftsToSend.length} emails dispatched.`, 'alert');
-          } else {
-            showAlert('Retry Complete', `Batch of ${processedCount} failed emails dispatched successfully!`, 'success');
-          }
-        });
+        if (isBulkStartingRef.current) return;
+        isBulkStartingRef.current = true;
+        try {
+          await bulkSendEmails(draftsToSend, sendDelay, async (processedCount: number) => {
+            useAppStore.getState().invalidateContacts();
+            await useAppStore.getState().loadContacts();
+            if (processedCount < draftsToSend.length) {
+              showAlert('Retry Stopped', `Stopped retrying batch. ${processedCount} out of ${draftsToSend.length} emails dispatched.`, 'alert');
+            } else {
+              showAlert('Retry Complete', `Batch of ${processedCount} failed emails dispatched successfully!`, 'success');
+            }
+          });
+        } finally {
+          isBulkStartingRef.current = false;
+        }
       }
     );
   };
@@ -1398,7 +1450,7 @@ function ContactsWorkspaceContent() {
             <>
               <button
                 onClick={handleBulkGenerate}
-                disabled={contacts.length === 0}
+                disabled={contacts.length === 0 || bulkStatus.inProgress || sendingSingle}
                 className="px-4 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-700 text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
               >
                 <Sparkles className="w-3.5 h-3.5 text-purple-600" />
@@ -1406,7 +1458,7 @@ function ContactsWorkspaceContent() {
               </button>
               <button
                 onClick={handleBulkSend}
-                disabled={contacts.filter(c => c.status === 'generated').length === 0}
+                disabled={contacts.filter(c => c.status === 'generated').length === 0 || bulkStatus.inProgress || sendingSingle}
                 className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.02]"
               >
                 <Play className="w-3.5 h-3.5 text-white" />
@@ -1415,7 +1467,8 @@ function ContactsWorkspaceContent() {
               {contacts.some(c => c.status === 'failed' && c.body && c.subject) && (
                 <button
                   onClick={handleBulkRetry}
-                  className="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer hover:scale-[1.01]"
+                  disabled={bulkStatus.inProgress || sendingSingle}
+                  className="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-700 text-xs font-bold transition-all shadow-xs flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed hover:scale-[1.01]"
                 >
                   <RotateCw className="w-3.5 h-3.5 text-amber-600" />
                   Retry Failed

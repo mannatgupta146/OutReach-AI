@@ -9,6 +9,9 @@ export interface IContact extends Document {
   status: 'extracted' | 'generating' | 'generated' | 'sending' | 'sent' | 'failed';
   subject?: string;
   body?: string;
+  idempotencyKey?: string;
+  lastSentIdempotencyKey?: string;
+  messageId?: string;
   sendAttempts: number;
   sentAt?: Date;
   generatedAt?: Date;
@@ -32,6 +35,9 @@ const ContactSchema: Schema = new Schema(
     },
     subject: { type: String, required: false },
     body: { type: String, required: false },
+    idempotencyKey: { type: String, required: false, index: true },
+    lastSentIdempotencyKey: { type: String, required: false, index: true },
+    messageId: { type: String, required: false },
     sendAttempts: { type: Number, default: 0 },
     sentAt: { type: Date, required: false },
     generatedAt: { type: Date, required: false },
