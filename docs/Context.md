@@ -34,10 +34,13 @@ AI-generated pitches focus on brevity. Recruiter emails should be under **150 wo
 ### C. 1-Click Direct Google OAuth Security & Multi-Port Resilience
 For users connecting via Gmail, OutReach AI uses **1-Click Google OAuth 2.0 Direct Transport**: Candidates authorize their Gmail account with a single click ("Connect Gmail"). The application securely exchanges and manages encrypted refresh tokens behind the scenes, eliminating technical setup. Outbound dispatches leverage dual-port socket resilience (Port 587 STARTTLS / Port 465 SSL) and automated App Password fallback to ensure maximum delivery uptime.
 
+### D. Multi-Layer Idempotency & Double-Click Guards
+Recruiter relationships can be damaged if accidental double-clicks or browser retries send duplicate pitches to the same person. OutReach AI prevents duplicates through synchronous UI ref locks, an in-process memory mutex, atomic database state transitions and cryptographic draft-specific idempotency keys. Re-submissions return a cached confirmation immediately without touching the mail server.
+
 ---
 
 ## 4. Privacy & Data Ownership
 Unlike cloud-hosted SaaS tools, OutReach AI is designed to run locally:
-- **Local Database**: Candidate profiles, resumes, and contacts are stored in the user's own MongoDB database, ensuring total control over personal data.
+- **Local Database**: Candidate profiles, resumes and contacts are stored in the user's own MongoDB database, ensuring total control over personal data.
 - **Direct API Keys**: The user connects directly to Gemini/Mistral/Groq/OpenRouter using their own API keys, preventing third parties from harvesting or training models on their resumes.
 - **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.

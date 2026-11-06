@@ -179,6 +179,8 @@ The application utilizes Next.js Route Groups to separate the public-facing land
 - `body` (String, Optional): Personalized email body (sanitized to strip Oxford commas, diacritics, and capitalize greeting salutations).
 - `sentAt` (Date, Optional): Outbound delivery timestamp.
 - `error` (String, Optional): SMTP error details in case of failure.
+- `extractedAt` (Date, Optional): Milestone timestamp when contact is ingested across parsing pipelines to maintain chronological lead ranking.
+- `generatedAt` (Date, Optional): Milestone timestamp when AI or template email draft is generated to maintain chronological draft ranking.
 - `idempotencyKey` (String, Optional, Indexed): Cryptographically randomized idempotency key assigned at draft creation to prevent duplicate dispatches.
 - `lastSentIdempotencyKey` (String, Optional): Records the idempotency key of the successful email delivery.
 - `messageId` (String, Optional, Indexed): Upstream SMTP message ID returned upon successful dispatch.
@@ -197,3 +199,26 @@ The application utilizes Next.js Route Groups to separate the public-facing land
 - `links` (Array of `{label, url}`): Optional profile links (GitHub, LinkedIn, Portfolio, custom).
 - `aiRegenerateCount` (Number): Tracks AI generation rate limits.
 - `lastAiRegenerateAt` (Date): Timestamp for the AI rate limit cooling period (5 minutes).
+
+---
+
+## 5. API Endpoints Reference
+
+The backend provides serverless Next.js API route handlers to coordinate data ingestion, AI synthesis, outbound SMTP delivery and candidate configuration.
+
+| Method | Endpoint | Primary Purpose | Key Input / Payload | Primary Output / Status |
+|---|---|---|---|---|
+| `GET` | `/api/contacts` | Fetches leads sorted chronologically by activity milestone | Optional query: `status`, `search` | JSON array of `Contact` objects (HTTP 200) |
+| `POST` | `/api/contacts` | Creates a new contact record manually | `{ email, name, company, role, rawContext }` | Created `Contact` record (HTTP 201) |
+| `PUT` | `/api/contacts` | Updates contact details, draft body or status | `{ id, subject, body, status, role, company, name }` | Updated `Contact` record (HTTP 200) |
+| `DELETE` | `/api/contacts` | Deletes a contact or batch of contacts | `{ id: string }` or `{ ids: string[] }` | Confirmation message (HTTP 200) |
+| `POST` | `/api/extract-emails` | Ingests PDF file and parses recruiter emails and text | `FormData` with `file: File` | Array of parsed contacts (HTTP 200) |
+| `POST` | `/api/extract-image` | Visual OCR and entity extraction from screenshot | `FormData` with `file: File` | Extracted contact details (HTTP 200) |
+| `POST` | `/api/parse-text` | Extracts recruiter contacts from pasted text blocks | `{ text: string, combine?: boolean }` | Array of created contacts (HTTP 200) |
+| `POST` | `/api/process-batch` | Analyzes raw text blocks and extracts structured leads | `{ contacts: Array<{ email, rawContext }> }` | Enriched contact records (HTTP 200) |
+| `POST` | `/api/generate-email` | Personalizes cold email draft and assigns idempotency key | `{ contactId: string, modelOverride?: string }` | Updated contact with generated draft (HTTP 200) |
+| `POST` | `/api/send-email` | Dispatches outbound email with in-flight mutex and replay check | `{ contactId: string, idempotencyKey?: string, force?: boolean }` | Delivery status with `messageId` (HTTP 200) |
+| `GET` | `/api/settings` | Retrieves candidate profile, templates and links | None | Candidate `Profile` document (HTTP 200) |
+| `PUT` | `/api/settings` | Updates profile bio, resume base64, links and templates | Updated Profile attributes | Updated `Profile` document (HTTP 200) |
+| `POST` | `/api/settings/test-smtp` | Tests and verifies Google OAuth or App Password connection | None | Diagnostics test results (HTTP 200 / 500) |
+| `POST` | `/api/generate-default-template` | Synthesizes an initial cold email template from bio | `{ bio: string, targetRole: string }` | AI-generated template string (HTTP 200) |

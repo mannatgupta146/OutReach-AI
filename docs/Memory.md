@@ -581,6 +581,41 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   5. Updated `GET /api/contacts` query sort to include `extractedAt: -1` and added auto-healing for legacy contacts missing `extractedAt`.
   6. Enforced `c.status === 'sent' && c.sentAt` strictly across all Analytics metrics, graphs, role distributions and PDF exports, purging obsolete open/bounce/reply calculations and updating subtitles.
 
+### BM. OutboundStatus.md Target Role Column and Dynamic Role Distribution Metrics
+- **Symptom**: In `OutboundStatus.md`, every contact section ("Sent Emails", "Generated Drafts Ready to Send", "Extracted Leads", "Failed Deliveries") listed contacts only with their name, email, company and date. The target role was completely missing, making it impossible to see at a glance what position each contact was contacted for or which roles dominated the pipeline.
+- **Root Cause**: The status table markdown generator in `src/lib/tracker.ts` only pulled `name`, `email`, `company` and `sentAt`/`createdAt` into columns, omitting `contact.role`.
+- **Resolution**:
+  1. Added the `Target Role` column across all four status tables in `OutboundStatus.md`.
+  2. Defaults gracefully to `-` when no role is specified.
+  3. Added an executive `Target Role Breakdown` summary metric right under Pipeline Health in `OutboundStatus.md`, listing top roles by volume for rapid pipeline analysis.
+  4. Added `await connectDB()` inside `updateOutboundStatusMarkdown()` to guarantee database connection across background operations and scripts.
+
+### BN. Concurrent Email Dispatch Locking, Double-Click Shield and Contact Selection Safeguard
+- **Symptom**: Rapid clicks on Send or confirmation modal buttons caused duplicate emails delivered to recruiters in the same minute ("sent 3 times one time proper and 2 times only pdf of resume").
+- **Root Cause**:
+  1. Lack of In-Process Dispatch Mutex: Rapid clicks sent concurrent requests to `/api/send-email`. Multiple requests passed non-atomic read-then-write checks simultaneously.
+  2. Lack of Atomic MongoDB Lock: Route only checked `status === 'sending'`, allowing race conditions on `status === 'sent'`.
+  3. UI Contact Desynchronization: Switching contacts while dispatch was in flight captured `selectedContact._id` post-request rather than locking `targetId` at click time.
+  4. Gmail Duplicate Quoting Illusion: Gmail automatically trims identical body text into the `...` button for emails delivered within seconds, making duplicate messages appear as if only the resume PDF was attached.
+  5. Automatic Bulk Retries: `BulkActionContext` had a `while (attempt < maxRetries)` retry loop that auto-retried on 10s SMTP timeouts, causing duplicate sends.
+- **Resolution**:
+  1. Implemented in-process `inFlightDispatches = new Set<string>()` mutex in `/api/send-email/route.ts` to reject concurrent dispatches with HTTP 409 Conflict.
+  2. Implemented atomic `Contact.findOneAndUpdate` lock transitioning status from `{ $nin: ['sending', 'sent'] }` to `'sending'`.
+  3. Added synchronous ref shields (`isSendingSingleRef`, `sendingContactIdRef`) and locked `targetId` immutably at click time in `contacts/page.tsx`.
+  4. Disabled table row selection and highlighted sending contact with an animated pulse badge.
+  5. Added `isSubmitting` guard in `ConfirmModal.tsx`.
+  6. Removed automatic retry loop in `BulkActionContext.tsx` so each contact is dispatched exactly once.
+
+### BO. End-to-End Idempotency Key Architecture, Multi-Action Button Audit and Instant Visual Feedback
+- **Symptom**: User feedback highlighted that disabled buttons alone still allow network retries to slip through, and users click twice wondering "did the first one work?"
+- **Root Cause**: Without an idempotency key tied to the email draft, retrying a request or network reconnection attempts would dispatch a fresh email message.
+- **Resolution**:
+  1. Added indexed `idempotencyKey`, `lastSentIdempotencyKey` and `messageId` to `ContactSchema` in `src/models/Contact.ts`.
+  2. Generated unique cryptographically randomized idempotency key (`idem_<contactId>_<timestamp>_<rand>`) upon draft creation in `/api/generate-email` and `PUT /api/contacts`.
+  3. Added idempotency replay handling in `/api/send-email`: returns HTTP 200 immediately with `{ idempotent: true, messageId: contact.messageId }` without connecting to SMTP if already sent under that key.
+  4. Audited all one-click buttons with synchronous refs (`isGeneratingSingleRef`, `isSavingDraftRef`, `isBulkStartingRef`).
+  5. Added immediate progress toast ("Dispatching Email... Connecting to mail server...") on click to remove user hesitation.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -616,6 +651,9 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 24. **Real Company Protection (AOL, Zoho, Telecoms) & Preserving User Company Updates**: Removed legitimate corporations (`aol`, `zoho`, `verizon`, `att`, `comcast`) from `GENERIC_EMAIL_DOMAINS` and refined `isGenericCompany` so real employers are never rejected. Updated `PUT /api/contacts` and `generate-email` to preserve user manual company entries and prevent auto-healing from wiping valid company names.
 25. **Job Posting Context Modal & In-Place Editing**: Replaced the legacy PDF context viewer with a modern Job Posting Context modal featuring a candidate metadata strip (recruiter name, company, role, email), live character counter, one-click clipboard copying, and in-place context editing that saves updates directly to MongoDB.
 26. **Smart Template Discipline Matching Expansion and Fallback Deduplication Architecture**: Expanded `normalizeTechRoleCategory` to map modern stacks (mern, mean, react, vue, node, express) to standard engineering disciplines (fullstack, frontend, backend). Early-career roles ("MERN Stack Developer Intern", "React Developer Intern") match verified templates directly in 0ms without consuming AI tokens or hitting Groq rate limits. Maintained strict seniority conflict guards (`cIsSenior !== tIsSenior`) to route leadership roles to AI. Fixed template fallback assembly and upgraded `deduplicateEmailBody` to eliminate duplicate salutations and redundant signature blocks.
+27. **Outbound Tracker Target Role Integration and Dynamic Pipeline Metrics**: Added dedicated `Target Role` column across all four status tables in `OutboundStatus.md` and integrated dynamic `Target Role Breakdown` metrics under Pipeline Health to display distribution by volume.
+28. **Concurrent Email Dispatch Mutex and Atomic DB Status Transition**: Guarded outbound delivery with module-level `inFlightDispatches` set mutex rejecting concurrent triggers with HTTP 409 Conflict, paired with atomic `Contact.findOneAndUpdate` status locking and synchronous ref shields in the UI.
+29. **End-to-End Idempotency Key Architecture and One-Click Guard Shields**: Added indexed `idempotencyKey` generation upon draft creation, server-level idempotent replay interception returning HTTP 200 without connecting to SMTP, complete button shielding across all click-once actions and instant tactile dispatch feedback.
 
 ---
 

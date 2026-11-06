@@ -1,6 +1,6 @@
 # OutReach AI - Cold Email Recruiter Agent
 
-OutReach AI is an intelligent, full-stack Next.js application designed to automate and scale recruiter outreach for job seekers. Upload a PDF of recruiter lists/leads, let the AI agent (OpenAI or Gemini) personalize cold emails using your career profile, and send them out sequentially with your resume attached.
+OutReach AI is an intelligent, full-stack Next.js application designed to automate and scale recruiter outreach for job seekers. Upload a PDF of recruiter lists/leads, let the AI agent (Gemini, Mistral, Groq or OpenRouter) personalize cold emails using your career profile and send them out sequentially with your resume attached.
 
 ---
 
@@ -41,14 +41,15 @@ Open **`http://localhost:3000`** in your browser.
 
 ## 📖 Project Documentation
 
-OutReach AI includes an interactive, route-synced **Documentation Hub** (`/documentation`) directly in the application layout. The workspace features dynamic page-level titles based on the active tab, a smooth-scrolling on-page Table of Contents, and an integrated SMTP diagnostic tester.
+OutReach AI includes an interactive, route-synced **Documentation Hub** (`/documentation`) directly in the application layout. The workspace features dynamic page-level titles based on the active tab, a smooth-scrolling on-page Table of Contents and an integrated SMTP diagnostic tester.
 
 Additionally, detailed engineering files are maintained inside the [`docs/`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs) folder:
 
-1. **[`PRD.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/PRD.md) (Product Requirements Document)**: Outlines the product vision, core problem solved, user personas, and future development roadmaps.
-2. **[`TechStack.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/TechStack.md) (Technology Stack Specs)**: Detailed descriptions of the frontend styling (Tailwind CSS, Lucide Icons), backend (Next.js serverless routing), database models (Mongoose), and parsing engines used.
-3. **[`Architecture.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Architecture.md) (System Architecture & Data Flows)**: Features a Mermaid flow diagram detailing the upload, extraction, AI draft generation, and Nodemailer email dispatch sequences.
-4. **[`Context.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Context.md) (Business & Outbound Best Practices)**: Contains guidelines on cold email lengths, personalization styles, data security/privacy configurations, and Gmail anti-spam sending strategies.
-5. **[`OngoingTasks.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/OngoingTasks.md) (Task Logs & Implementations)**: Self-contained log of active and completed development tasks, root-cause analyses, and architectural solutions.
-6. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md) (Developer Logs & Decisions)**: Records permanent architectural decisions, tech constraints, and bug resolution histories.
-7. **[`rules.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/rules.md) (Engineering & AI Modification Rules)**: Strict non-negotiable coding standards, typography constraints, scalability rules, and bug-prevention guidelines.
+1. **[`PRD.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/PRD.md) (Product Requirements Document)**: Outlines the product vision, core problem solved, user personas and future development roadmaps.
+2. **[`TechStack.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/TechStack.md) (Technology Stack Specs)**: Detailed descriptions of the frontend styling (Tailwind CSS, Lucide Icons), backend (Next.js serverless routing), database models (Mongoose) and parsing engines used.
+3. **[`Architecture.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Architecture.md) (System Architecture & Data Flows)**: Features a Mermaid flow diagram detailing the upload, extraction, AI draft generation and Nodemailer email dispatch sequences.
+4. **[`Context.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Context.md) (Business & Outbound Best Practices)**: Contains guidelines on cold email lengths, personalization styles, data security/privacy configurations and Gmail anti-spam sending strategies.
+5. **[`OngoingTasks.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/OngoingTasks.md) (Task Logs & Implementations)**: Active task tracker for current implementations with previous completed tasks archived.
+6. **[`Memory.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/Memory.md) (Developer Logs & Decisions)**: Records permanent architectural decisions, tech constraints and bug resolution histories.
+7. **[`GoogleOAuthProductionSetup.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/GoogleOAuthProductionSetup.md) (Production Migration Guide)**: Step-by-step checklist for transitioning from local App Password fallback to permanent production Google OAuth 2.0.
+8. **[`rules.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/rules.md) (Engineering & AI Modification Rules)**: Strict non-negotiable coding standards, typography constraints, scalability rules and bug-prevention guidelines.

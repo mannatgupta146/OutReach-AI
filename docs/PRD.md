@@ -44,8 +44,9 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Manual Adjustments**: Ability to edit the Subject line and Body content of the generated email and save it.
 - **Advanced Filters**: A robust modal containing multi-select target roles (extracted automatically from the DB), extraction date ranges and send-attempt counters to efficiently segment and organize leads over 500+ records.
 - **Sequential Outbound Sender**: Sends emails to recruiters with the resume attached.
-- **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (e.g. 5 seconds) between dispatches to respect Google API rate limits.
-- **Fault-Tolerant Retry Engine**: Injects exponential backoff (1s, 2s, 4s) into the sending client loop to recover from temporary HTTP 500/504 errors, alongside a smart UI action button to selectively re-queue permanently failed sends without deleting their generated drafts.
+- **Batch Sending Throttle**: Loops through drafts and sends them sequentially, inserting user-defined delay (default 5 seconds) between dispatches to respect email service provider limits.
+- **Multi-Layer Idempotency & Concurrency Mutex**: Client-side synchronous ref shields prevent double-clicking or switching contacts mid-dispatch. The backend enforces an in-process Set mutex and atomic database state transitions, while verifying draft-specific idempotency keys to prevent duplicate sends across network retries.
+- **Deliberate Candidate Recovery**: Bulk sending dispatches each contact exactly once without fragile automated retry loops. Failed sends are recorded with diagnostics for deliberate 1-click retry.
 
 ### F. Analytics & Reporting
 - **Campaign KPIs**: Unified view of Total Leads, Emails Sent, Delivery Failures and sending velocity metrics over different timeframes (Today, Weekly, Monthly).
@@ -65,7 +66,7 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Performance**: PDF parse & extraction should execute in < 3 seconds for a 1-5 page document.
 - **Caching & Efficiency**: Global state caching guarantees zero lag/fetches during page transitions.
 - **Security**: Resume is saved as a base64 string directly in MongoDB to ensure data integrity and avoid temporary disk permission blocks. Credentials are stored securely in `.env.local` (masked in the UI).
-- **Aesthetics**: Premium light-mode styling with smooth beige/cream glassmorphism panels, high-contrast violet accent actions, and micro-interactions.
+- **Aesthetics**: Premium light-mode styling with smooth beige/cream glassmorphism panels, high-contrast primary blue accent actions and micro-interactions.
 
 ---
 
