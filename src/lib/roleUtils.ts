@@ -156,7 +156,7 @@ export const normalizeRoleCategory = (role?: string): string => {
 
   // Universal synonym mapping without framework hardcoding
   str = str
-    .replace(/\b(developer|programmer|dev|coder)\b/g, 'engineer')
+    .replace(/\b(engineering|developer|programmer|dev|coder)\b/g, 'engineer')
     .replace(/\b(full\s*stack|full-stack)\b/g, 'fullstack')
     .replace(/\b(front\s*end|front-end)\b/g, 'frontend')
     .replace(/\b(back\s*end|back-end)\b/g, 'backend')
@@ -207,7 +207,7 @@ export const isLiteralRoleMatch = (contactRole?: string, targetRoleOrName?: stri
       .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
       .replace(/\s*\([^)]*\)/g, ' ') // Strip parenthetical annotations like "(SDE)", "(Contract)"
       .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\b(developer|programmer|dev)\b/g, 'engineer') // developer == engineer
+      .replace(/\b(engineering|developer|programmer|dev)\b/g, 'engineer') // developer == engineer
       .replace(/\b(full\s*stack|full-stack)\b/g, 'fullstack')
       .replace(/\s+/g, ' ')
       .trim();

@@ -166,7 +166,7 @@ export async function generateText(
   };
 
   const runGemini = async () => {
-    console.log(`[AI Engine: generateText] ⏳ Querying Gemini (${geminiModel}, Timeout: 8s)...`);
+    console.log(`[AI Engine: generateText] ⏳ Querying Gemini (${geminiModel}, Timeout: 15s)...`);
     let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -174,7 +174,7 @@ export async function generateText(
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: { maxOutputTokens: 2048 }
       }),
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(15000)
     });
 
     if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 404)) {
@@ -187,7 +187,7 @@ export async function generateText(
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: { maxOutputTokens: 2048 }
         }),
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(15000)
       });
     }
 
@@ -323,7 +323,7 @@ export async function generateStructuredData(
   let lastError: Error | null = null;
 
   const runGemini = async () => {
-    console.log(`[AI Engine: generateStructuredData] ⏳ Querying Gemini (${geminiModel}, Timeout: 8s)...`);
+    console.log(`[AI Engine: generateStructuredData] ⏳ Querying Gemini (${geminiModel}, Timeout: 15s)...`);
     let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -335,7 +335,7 @@ export async function generateStructuredData(
           maxOutputTokens: 4096
         } : { maxOutputTokens: 4096 }
       }),
-      signal: AbortSignal.timeout(8000)
+      signal: AbortSignal.timeout(15000)
     });
 
     if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 404)) {
@@ -352,7 +352,7 @@ export async function generateStructuredData(
             maxOutputTokens: 4096
           } : { maxOutputTokens: 4096 }
         }),
-        signal: AbortSignal.timeout(8000)
+        signal: AbortSignal.timeout(15000)
       });
     }
 
@@ -375,7 +375,7 @@ export async function generateStructuredData(
   };
 
   const runMistral = async () => {
-    console.log(`[AI Engine: generateStructuredData] ⏳ Querying Mistral (${mistralModel}, Timeout: 7s)...`);
+    console.log(`[AI Engine: generateStructuredData] ⏳ Querying Mistral (${mistralModel}, Timeout: 12s)...`);
     let response = await fetch('https://api.mistral.ai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -387,7 +387,7 @@ export async function generateStructuredData(
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' }
       }),
-      signal: AbortSignal.timeout(7000)
+      signal: AbortSignal.timeout(12000)
     });
 
     if (!response.ok && response.status === 429) {
@@ -483,7 +483,7 @@ export async function generateStructuredData(
   };
 
   const runOpenRouter = async () => {
-    console.log(`[AI Engine: generateStructuredData] ⏳ Querying OpenRouter (${openrouterModel}, Timeout: 7s)...`);
+    console.log(`[AI Engine: generateStructuredData] ⏳ Querying OpenRouter (${openrouterModel}, Timeout: 14s)...`);
     let response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -498,7 +498,7 @@ export async function generateStructuredData(
         response_format: { type: 'json_object' },
         max_tokens: 400
       }),
-      signal: AbortSignal.timeout(7000)
+      signal: AbortSignal.timeout(14000)
     });
 
     if (!response.ok && (response.status === 402 || response.status === 404)) {
@@ -518,7 +518,7 @@ export async function generateStructuredData(
           response_format: { type: 'json_object' },
           max_tokens: 400
         }),
-        signal: AbortSignal.timeout(6000)
+        signal: AbortSignal.timeout(10000)
       });
     }
 

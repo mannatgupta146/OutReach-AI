@@ -616,6 +616,23 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   4. Audited all one-click buttons with synchronous refs (`isGeneratingSingleRef`, `isSavingDraftRef`, `isBulkStartingRef`).
   5. Added immediate progress toast ("Dispatching Email... Connecting to mail server...") on click to remove user hesitation.
 
+### BP. Engineering Role Canonicalization, Extended Failover Timeouts and Three.js Rendering Acceleration
+- **Symptom**:
+  1. Leads with roles like "Software Engineering Intern" failed to match "Software Engineer" templates, burning AI tokens and hitting Groq's 8,000 TPM limit.
+  2. Backup providers (Gemini and OpenRouter) timed out after 7s/8s before completing structured JSON generation when Groq was rate limited.
+  3. Rapid bulk generation requests exhausted token limits due to lack of pacing.
+  4. Landing page Three.js particle systems suffered from severe CPU bottleneck and render lag.
+- **Root Cause**:
+  1. `normalizeRoleCategory` and `isLiteralRoleMatch` only replaced `developer|programmer|dev` with `engineer`, omitting `engineering`.
+  2. Cloud GPU inference on international networks takes 9 to 12s, which was clipped by 7s/8s abort timeouts.
+  3. Bulk generation loops fired consecutive requests immediately upon completion.
+  4. `ParticleHero` recalculated and uploaded 15,000 particle vertices in JavaScript on the CPU every frame even for static planes, ran 25,000 square root calculations per frame for sand cover and continued rendering canvases while scrolled out of view.
+- **Resolution**:
+  1. Added `engineering` to `normalizeRoleCategory` and `isLiteralRoleMatch` in `src/lib/roleUtils.ts`.
+  2. Increased Gemini timeout to 15s and OpenRouter to 14s in `src/lib/ai.ts` without altering model names.
+  3. Added a 1.2s delay between consecutive bulk AI draft generations in `src/context/BulkActionContext.tsx`.
+  4. Overhauled `src/components/landing/ParticleHero.tsx`: static GPU buffer rendering for `plane-only` mode, offscreen canvas pausing via `IntersectionObserver` (`frameloop={isVisible ? "always" : "never"}`), removed `<Environment preset="city" />` and reduced particle counts to 8,000 and 10,000 with squared-distance checks (`distSq < cursorRadiusSq`).
+
 ---
 
 ## 4. Current Status: What's Done
@@ -654,6 +671,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 27. **Outbound Tracker Target Role Integration and Dynamic Pipeline Metrics**: Added dedicated `Target Role` column across all four status tables in `OutboundStatus.md` and integrated dynamic `Target Role Breakdown` metrics under Pipeline Health to display distribution by volume.
 28. **Concurrent Email Dispatch Mutex and Atomic DB Status Transition**: Guarded outbound delivery with module-level `inFlightDispatches` set mutex rejecting concurrent triggers with HTTP 409 Conflict, paired with atomic `Contact.findOneAndUpdate` status locking and synchronous ref shields in the UI.
 29. **End-to-End Idempotency Key Architecture and One-Click Guard Shields**: Added indexed `idempotencyKey` generation upon draft creation, server-level idempotent replay interception returning HTTP 200 without connecting to SMTP, complete button shielding across all click-once actions and instant tactile dispatch feedback.
+30. **Engineering Role Canonicalization, Extended Failover Timeouts and Three.js Acceleration**: Standardized engineering variant matching for zero-token dispatch, extended secondary AI timeouts (Gemini 15s, OpenRouter 14s), added 1.2s bulk generation pacing and reduced Three.js CPU/GPU load via static GPU buffers and viewport culling.
 
 ---
 

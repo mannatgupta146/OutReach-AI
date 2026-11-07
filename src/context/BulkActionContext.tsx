@@ -118,6 +118,11 @@ export const BulkActionProvider = ({ children }: { children: React.ReactNode }) 
         console.error(`Failed to generate email for ${item.email}`, err);
       }
       processed++;
+
+      // Pacing delay between consecutive AI generations to stay safely below provider TPM limits (e.g. Groq 8,000 TPM)
+      if (i < extractedList.length - 1 && !abortProcess.current) {
+        await new Promise(r => setTimeout(r, 1200));
+      }
     }
 
     setBulkStatus({
