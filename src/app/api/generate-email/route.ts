@@ -200,11 +200,13 @@ YOUR TASKS:
    - If Company is 'Not provided', dynamically infer it ONLY from corporate/business email domains (e.g. for "info@createdinam.com", the company is "Createdinam").
    - CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. NEVER write "at Gmail", "at Google", or "at Yahoo".
    - IF NO COMPANY IS PROVIDED (e.g. freelance work, contract gigs, stealth projects, or leads using public @gmail.com addresses): NEVER use the phrase "your company" or "at your company". Instead, write naturally referring to "your team", "your project", or refer directly to the role/opportunity (e.g. "I noticed you are looking for a [Role]", "I would welcome the opportunity to contribute to your team as a [Role]", "I am reaching out regarding the [Role] opening").
-   - If multiple distinct emails are present in Target Email(s), address them generically as "Hiring Team" or "Hiring Manager".
-   - If names are missing for a single recipient, also use "Hiring Team".
+   - Lead Name vs Email Greeting:
+     - In the JSON output "name" field, if the recruiter's personal name is missing, use "Hiring Team".
+     - CRITICAL SALUTATION CONSTRAINT: NEVER start the email body with "Hi Hiring Team," or "Dear Hiring Team,". If a recruiter's personal name is available (e.g. "Prabal", "Aqsa"), greet them by first name ("Hi [Name],"). If NO personal recruiter name is known (or if Lead Name is "Hiring Team" or "Not provided"), open the email body naturally with "Hi there," or "Hello,". Cold emails must NEVER say "Hi Hiring Team," as it sounds robotic and automated.
 2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role with these strict rules:
 
 WRITING RULES (follow exactly):
+- STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM"): When a recruiter's personal name is known, address them warmly (e.g. "Hi Prabal," or "Hi Jean-Luc,"). When NO personal recruiter name is provided or if the recipient is unknown, you MUST greet them with "Hi there," or "Hello,". NEVER write "Hi Hiring Team," "Dear Hiring Team," "Hello Hiring Team," or "Hi Hiring Manager," anywhere in the email body.
 - STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, DO NOT add a company suffix; format as "${tplRole} - ${candidateName}" or "Application for ${tplRole} - ${candidateName}". CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. If Target Job Role is "${tplRole}", you MUST use "${tplRole}" in the subject.
 - INTELLIGENT SENIORITY & LEVEL ADAPTATION: Dynamically detect the seniority level and role track (e.g. Trainee, Intern, Junior, Associate, Mid-level, Senior, Lead, Architect, Director) directly from the Target Job Role ("${tplRole}") and Context. Tailor the tone and positioning accordingly: for Trainee or Intern roles, emphasize rapid learning speed, foundational technical rigor, and eagerness to contribute; for Junior/Associate roles, highlight hands-on development capability and agility; for Senior/Lead roles, emphasize technical ownership, scalable architecture, and leadership.
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
@@ -218,7 +220,7 @@ WRITING RULES (follow exactly):
 - Pitch the candidate specifically for the Target Job Role (e.g. "I am writing to express my interest in the [Target Role] opening"). When a specific verified company name is present, mention it naturally. If no company name is provided (such as freelance work, contract gigs, or stealth initiatives), reference "your team", "your project", or simply "the [Target Role] role" without awkwardly forcing the phrase "your company".
 - Briefly connect the candidate's background to the opportunity's potential needs.
 - State that the resume is attached.
-- Keep it extremely brief and skimmable. STRICT STRUCTURE: The email MUST follow this exact format: 1) A greeting (e.g., "Hi [Name],"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use proper double line breaks between all these sections. Do NOT write a long essay.
+- Keep it extremely brief and skimmable. STRICT STRUCTURE: The email MUST follow this exact format: 1) A greeting ("Hi [Name]," if personal name known, or "Hi there," if no name), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use proper double line breaks between all these sections. Do NOT write a long essay.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
 - STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body with no modifications. Ensure it is plain text (no HTML tags like <div>, <br>, etc.):
 
@@ -284,10 +286,13 @@ Return ONLY valid JSON in this exact format:
       });
       const filteredText = filtered.join('\n').trim();
       let finalBody = deduplicateEmailBody(filteredText);
-      // Ensure salutations capitalize recipient name (e.g. "Hi prabal," -> "Hi Prabal,")
+      // Ensure salutations capitalize recipient name (e.g. "Hi prabal," -> "Hi Prabal,") while preserving "Hi there,"
       finalBody = finalBody.replace(
         /(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g,
         (match, prefix, salutation, rawWord, punctuation) => {
+          if (rawWord.toLowerCase() === 'there') {
+            return `${prefix}${salutation} there${punctuation}`;
+          }
           const capitalized = formatRecruiterName(rawWord);
           return `${prefix}${salutation} ${capitalized}${punctuation}`;
         }
@@ -295,18 +300,34 @@ Return ONLY valid JSON in this exact format:
       return finalBody;
     };
 
+    const hasPersonalRecruiterName = contact.name && !/^(hiring\s*team|hiring\s*manager|unknown|not provided|n\/a|none)$/i.test(contact.name.trim());
+    const displayRecruiterName = hasPersonalRecruiterName ? formatRecruiterName(contact.name) : '';
+
     const replacePlaceholders = (textStr: string) => {
       if (!textStr) return '';
       let res = textStr
-        .replace(/\*\*\[Recruiter Name\]\*\*/gi, tplName)
         .replace(/\*\*\[Target Role\]\*\*/gi, tplRole)
         .replace(/\*\*\[Job Title\]\*\*/gi, tplRole)
         .replace(/\*\*\[Your Name\]\*\*/gi, candidateName)
-        .replace(/\[Recruiter Name\]/gi, tplName)
         .replace(/\[Target Role\]/gi, tplRole)
         .replace(/\[Job Title\]/gi, tplRole)
         .replace(/\[Your Name\]/gi, candidateName)
         .replace(/\[Name\]/gi, candidateName);
+
+      if (hasPersonalRecruiterName) {
+        res = res
+          .replace(/\*\*\[Recruiter Name\]\*\*/gi, displayRecruiterName)
+          .replace(/\[Recruiter Name\]/gi, displayRecruiterName);
+      } else {
+        // When no personal recruiter name is available, avoid robotic "Hi Hiring Team,"
+        res = res
+          .replace(/(?:Hi|Hey)\s+\*\*\[Recruiter Name\]\*\*/gi, 'Hi there')
+          .replace(/(?:Hi|Hey)\s+\[Recruiter Name\]/gi, 'Hi there')
+          .replace(/(?:Hello|Dear)\s+\*\*\[Recruiter Name\]\*\*/gi, 'Hello')
+          .replace(/(?:Hello|Dear)\s+\[Recruiter Name\]/gi, 'Hello')
+          .replace(/\*\*\[Recruiter Name\]\*\*/gi, 'there')
+          .replace(/\[Recruiter Name\]/gi, 'there');
+      }
 
       if (effectiveCompany) {
         res = res
@@ -451,17 +472,18 @@ Return ONLY valid JSON in this exact format:
 
       const fallbackRaw = matchedTpl?.template || matchedTpl?.bioHook || profile?.defaultTemplate || '';
       let fallbackBody = '';
+      const fallbackGreeting = hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,';
       if (fallbackRaw) {
         let text = replacePlaceholders(fallbackRaw);
         if (!/^(Hi|Dear|Hello|Hey)\b/i.test(text.trim())) {
-          text = `Hi ${tplName},\n\n${text.trim()}`;
+          text = `${fallbackGreeting}\n\n${text.trim()}`;
         }
         if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(text) && !text.includes(candidateName)) {
           text = `${text.trim()}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
         }
         fallbackBody = text;
       } else {
-        fallbackBody = `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+        fallbackBody = `${fallbackGreeting}\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
       }
       fallbackBody = deduplicateEmailBody(fallbackBody);
 

@@ -703,6 +703,19 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. Updated AI generation prompts in `src/app/api/generate-email/route.ts` to strictly prohibit "your company" or "at your company" when no company name is provided, instructing the LLM to refer naturally to "your team", "your project", or reference the target job opening directly.
   4. Updated template placeholder substitution so "at [Company]" adapts to "with your team" and "[Company]" adapts to "your team" when no company is available, creating natural human copy across enterprise and freelance outreach.
 
+### BV. Prompt-Driven Natural Salutations: Elimination of "Hi Hiring Team"
+- **Symptom**:
+  1. Leads lacking an identified recruiter name default to "Hiring Team" in the database record.
+  2. Previously, generated email drafts and template replacements opened with "Hi Hiring Team," or "Dear Hiring Team,", which felt robotic, canned, and impersonal in cold outreach.
+- **Root Cause**:
+  1. Prompt instructions told the LLM to address unnamed recipients as "Hiring Team", causing the model to literally echo "Hi Hiring Team,".
+  2. Template placeholder replacement substituted `[Recruiter Name]` with "Hiring Team", converting `Hi [Recruiter Name],` into `Hi Hiring Team,`.
+- **Resolution**:
+  1. Updated system prompts in `src/app/api/generate-email/route.ts` with `STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM")`: instruct the LLM to greet recruiters warmly by first name when known, but open naturally with "Hi there," or "Hello," when no personal name is provided.
+  2. Separated metadata JSON name output ("Hiring Team") from the email greeting ("Hi there,").
+  3. Updated `replacePlaceholders` so that when no personal recruiter name is available, `Hi [Recruiter Name],` resolves to `Hi there,` and `Dear [Recruiter Name],` resolves to `Hello,`.
+  4. Preserved lowercase "there" in salutation capitalization post-processing so "Hi there," remains formatted properly.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -747,6 +760,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 33. **Prompt-Driven Semicolon Elimination & Conversational Punctuation**: Enforced `STRICT NO-SEMICOLON RULE` across system prompts in `generate-email` and `generate-default-template` to eliminate robotic academic punctuation in cold outreach, guiding the LLM to write clean, separate sentences with standard periods instead of using hardcoded regex replacement functions.
 34. **Persistent AI Coding Rule Architecture & Hardcoded Replacement Prohibition**: Established permanent workspace guidelines in `AGENTS.md`, `GEMINI.md`, and `.agents/rules/no-hardcoded-replacements.md` establishing the cardinal rule that all copy, tone, style, and punctuation adjustments must be solved purely through prompt engineering, strictly forbidding hardcoded string replacements and regex clobbering across backend code and database mutators.
 35. **Universal Direct Opportunity Alignment & Elimination of "Your Company"**: Standardized versatile "Direct Opportunity" fallback labeling across Contacts table, composer headers, Analytics, and status tracking for leads without corporate names (freelance, contract, stealth). Updated prompt engineering in `generate-email` to strictly ban "your company" and instead naturally address "your team", "your project", or the role directly.
+36. **Prompt-Driven Natural Salutations & "Hi Hiring Team" Elimination**: Codified prompt rules and template placeholder resolution ensuring email bodies open naturally with "Hi there," or "Hello," when no personal recruiter name is known, while maintaining "Hiring Team" strictly as the internal metadata label.
 
 ---
 

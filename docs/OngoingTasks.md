@@ -33,6 +33,24 @@ This document is the active task tracker for current and ongoing implementations
 
 ---
 
+### 67. Prompt-Driven Natural Salutations: Elimination of Robotic "Hi Hiring Team"
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. When a lead lacked an identified recruiter name, the system defaulted the metadata name to "Hiring Team".
+    2. When drafting emails, the AI or template replacer previously opened with "Hi Hiring Team," or "Dear Hiring Team,", creating a robotic, canned, and impersonal impression.
+    3. The recipient designation in database records and tables must remain "Hiring Team", but email greetings must open naturally with "Hi there," or "Hello," without hardcoded regex output overrides.
+  - **Resolution**:
+    1. **Prompt Engineering Instructions (`src/app/api/generate-email/route.ts`)**:
+       - Added explicit instructions distinguishing metadata name from email greetings.
+       - Added `STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM")`: When a recruiter's personal name is known, greet them by name ("Hi Prabal,"); when no personal name is available or if name is "Hiring Team", greet naturally with "Hi there," or "Hello,".
+    2. **Template Placeholder Adaptation (`replacePlaceholders`)**:
+       - When resolving `[Recruiter Name]` placeholders for leads without a personal recruiter name, adapted `Hi [Recruiter Name],` to `Hi there,` and `Dear [Recruiter Name],` to `Hello,`, preventing "Hi Hiring Team," from ever being generated.
+    3. **Fallback Generation Alignment**:
+       - Aligned deterministic fallback templates to open with `Hi there,` when no individual recruiter name is present.
+- **Tech Stack**: Next.js App Router, Prompt Engineering, TypeScript.
+
+---
+
 ### 66. Universal Opportunity Alignment: Direct Opportunity Labeling & Elimination of Presumptuous "Your Company"
 - **What was done**:
   - **Symptom / User Requirement**:
