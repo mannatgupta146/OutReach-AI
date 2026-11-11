@@ -100,8 +100,8 @@ INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
 3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
-4. Write exactly TWO short paragraphs. End paragraph 2 with "Could we set up a 15-minute call next week?".
-5. Use standard hyphens (-) only. STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
+4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment. Do NOT specify meeting durations (e.g. no "15-minute call" or "quick chat") and do NOT demand an immediate interview call.
+5. Use standard hyphens (-) only. STRICT NO-SEMICOLON RULE: NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses with semicolons, write separate sentences with periods (.) instead. STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
 6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
 7. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
@@ -113,7 +113,7 @@ Hi [Recruiter Name],
 
 I am a candidate specializing in ${category} with a strong background in software engineering, modern frameworks and building scalable web applications.
 
-At [Company], I can help optimize backend systems, scale infrastructure and deliver high-impact features. Could we set up a 15-minute call next week?
+At [Company], I can help optimize backend systems, scale infrastructure and deliver high-impact features. Would you be open to exploring next steps or completing an initial technical assessment?
 
 Best regards,
 ${signatureName}
@@ -128,7 +128,7 @@ ${signatureLinks || '[Links]'}`;
 
       if (!raw || !raw.trim()) {
         const fallbackSubject = `${category} Role Opportunity - ${signatureName}`;
-        const fallbackTemplate = `Hi [Recruiter Name],\n\nHope you're well. I'm reaching out to express my strong interest in ${category} engineering opportunities at [Company].\n\nWith solid technical experience and expertise tailored for ${category} roles, I am confident in bringing immediate value to your engineering team. Could we set up a 15-minute call next week?\n\nBest regards,\n${signatureName}\n${signatureLinks || '[Links]'}`;
+        const fallbackTemplate = `Hi [Recruiter Name],\n\nHope you're well. I'm reaching out to express my strong interest in ${category} engineering opportunities at [Company].\n\nWith solid technical experience and expertise tailored for ${category} roles, I am confident in bringing immediate value to your engineering team. Would you be open to exploring next steps or completing an initial technical assessment?\n\nBest regards,\n${signatureName}\n${signatureLinks || '[Links]'}`;
         return NextResponse.json({ subject: cleanGeneratedEmailText(fallbackSubject), template: cleanGeneratedEmailText(fallbackTemplate), bioHook: cleanGeneratedEmailText(fallbackTemplate) });
       }
 
@@ -174,8 +174,8 @@ INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
 3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
-4. Write exactly TWO short paragraphs. End paragraph 2 with "Could we set up a 15-minute call next week?".
-5. Use standard hyphens (-) only. Do not use Oxford commas.
+4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment. Do NOT specify meeting durations (e.g. no "15-minute call" or "quick chat") and do NOT demand an immediate interview call.
+5. Use standard hyphens (-) only. STRICT NO-SEMICOLON RULE: NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses with semicolons, write separate sentences with periods (.) instead. Do not use Oxford commas.
 6. Your response MUST start directly with "Subject: ${targetRoleName} Opportunity - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
 Example Output Format:
@@ -186,7 +186,7 @@ Hi [Recruiter Name],
 
 I am a candidate specializing in ${targetRoleName} with experience building scalable applications and reliable software solutions.
 
-At [Company], I can help deliver impactful features and drive engineering efficiency. Could we set up a 15-minute call next week?
+At [Company], I can help deliver impactful features and drive engineering efficiency. Would you be open to exploring next steps or completing an initial technical assessment?
 
 Best regards,
 ${signatureName}

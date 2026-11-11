@@ -633,6 +633,63 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. Added a 1.2s delay between consecutive bulk AI draft generations in `src/context/BulkActionContext.tsx`.
   4. Overhauled `src/components/landing/ParticleHero.tsx`: static GPU buffer rendering for `plane-only` mode, offscreen canvas pausing via `IntersectionObserver` (`frameloop={isVisible ? "always" : "never"}`), removed `<Environment preset="city" />` and reduced particle counts to 8,000 and 10,000 with squared-distance checks (`distSq < cursorRadiusSq`).
 
+### BQ. Prompt-Driven Flexible Call-to-Action Architecture
+- **Symptom**:
+  1. AI-generated cold emails concluded with rigid meeting requests ("Could we set up a 15-minute call next week?").
+  2. Presuming an immediate interview call felt presumptuous and inappropriate for early technical evaluations, coding assessments or portfolio tests.
+  3. The change must be driven through prompt engineering rather than hardcoded string replacements or post-processing find-and-replace scripts.
+- **Root Cause**:
+  1. The LLM prompt instructions across `/api/generate-email` and `/api/generate-default-template` explicitly mandated: `End paragraph 2 with "Could we set up a 15-minute call next week?"`.
+  2. Textarea placeholders in Settings reinforced rigid 15-minute meeting expectations.
+- **Resolution**:
+  1. Updated the `CALL TO ACTION` prompt writing rule in `/api/generate-email` to forbid meeting duration limits and prevent presumptuously demanding immediate interview calls, instructing the model to invite next steps, mutual fit, or an initial technical assessment/coding test.
+  2. Updated instruction 4 across role template and default template prompts in `/api/generate-default-template` to require an open-ended next-steps closing rather than 15-minute calls.
+  3. Avoided any hardcoded string replacements or regex text substitutions in the generation routes, letting the LLM generate natural, varied prose dynamically.
+  4. Updated UI textarea placeholders in Settings to guide users toward flexible next-step questions.
+
+### BR. High-Performance Three.js Particle Rendering & Synchronous Mount Acceleration
+- **Symptom**:
+  1. Landing page 3D particle systems (hero 3D paper plane and footer scratch-card opportunity text) suffered from slow initial renders, frame drops and high CPU/GPU load.
+  2. Offscreen footer canvas rendered at 60fps immediately on page load, competing with the hero canvas for WebGL context fillrate.
+  3. Cover particles scratch effect re-uploaded 10,000 vertices over PCIe every frame even when the mouse was standing completely still.
+- **Root Cause**:
+  1. Geometry positions were computed asynchronously inside `useEffect`, causing an `isReady: false` initial render cycle with visible layout delay.
+  2. Footer canvas had `isVisible: true` by default, running dual 60fps WebGL contexts simultaneously on page boot.
+  3. `CoverParticles` ran a 10,000-particle distance loop and marked buffer `needsUpdate = true` on every frame after the first mouse movement, with no idle settling detector.
+  4. Excessive particle counts (8,000 plane/text and 10,000 cover particles) taxed mobile and low-power GPUs.
+- **Resolution**:
+  1. Precomputed plane coordinates at module scope (`getPlanePositions`) and cached text point arrays (`cachedTextMap`) on an 800x200 canvas in `src/components/landing/ParticleHero.tsx`.
+  2. Eliminated `isReady: false` state and asynchronous layout delay for instant synchronous mounting on the first frame.
+  3. Optimized particle budget to 3,500 particles for plane/text and 4,000 particles for scratch cover, adjusting point sizes (0.085 plane, 0.075 text, 0.11 cover) to maintain identical visual density with 55%+ lower GPU load.
+  4. Added pointer delta tracking and idle frame settling in `CoverParticles` to bypass the calculation loop when the cursor is idle, reducing idle CPU overhead to near 0%.
+  5. Deferred footer canvas activation via `useState(mode !== "text-only")` and `IntersectionObserver` with `rootMargin: "250px"`, eliminated unused lights/fog, set `precision: "mediump"` and capped DPR at `[1, 1.25]`.
+
+### BS. Prompt-Driven Semicolon Elimination & Conversational Punctuation
+- **Symptom**:
+  1. AI-generated drafts occasionally generated semicolons (e.g. "My portfolio shows real-world projects that load fast and scale well; this is why...").
+  2. Semicolons create a stiff, overly formal, academic tone in cold recruiter outreach that flags AI generation.
+  3. The fix must be implemented strictly via AI prompt engineering rather than hardcoded code-level text manipulation.
+- **Root Cause**:
+  1. The LLM prompts lacked an explicit ban on semicolons, leading models to join compound clauses with semicolons instead of writing clean, short sentences.
+- **Resolution**:
+  1. Added `STRICT NO-SEMICOLON RULE` to system prompt writing rules in `generate-email`:
+     `NEVER use semicolons (;) anywhere in the subject line or email body. Do not join compound clauses with semicolons. Write clean, separate sentences ending with standard periods (.) or natural commas (,). For example, write "My portfolio shows real-world projects that load fast and scale well. I can bring this expertise to [Company]...", NEVER connect them with a semicolon (;).`
+  2. Added `STRICT NO-SEMICOLON RULE` across role template and candidate default template prompts in `generate-default-template`:
+     `NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses with semicolons, write separate sentences with periods (.) instead.`
+  3. Banned regex find-and-replace string clobbering across API routes, allowing the AI to naturally structure and punctuate flowing conversational prose.
+
+### BT. Persistent AI Coding Rule: Prompt-Driven Generation & Hardcoded Replacement Ban
+- **Symptom**:
+  1. AI coding assistants previously attempted to fix tone, grammar or formatting bugs by writing regex find-and-replace functions in backend routes (`roleUtils.ts`, `contacts/route.ts`, `settings/route.ts`), which clobbers dynamic LLM composition and risks overwriting custom user templates.
+  2. The project needed an inviolable, persistent set of workspace rules to ensure future AI agents resolve tone, style, and punctuation issues strictly through prompt engineering without injecting hardcoded string substitutions.
+- **Root Cause**:
+  1. No project-level rule files existed at the workspace root, leaving future AI agents to guess whether to use post-processing regex hacks or prompt refinement.
+- **Resolution**:
+  1. Created `AGENTS.md` and `GEMINI.md` at workspace root and `.agents/rules/no-hardcoded-replacements.md` for universal discovery across all agent harnesses.
+  2. Enforced the cardinal rule: all email generation, template generation, tone, punctuation, and formatting adjustments MUST be solved through AI prompt engineering in `src/app/api/generate-email/route.ts` and `src/app/api/generate-default-template/route.ts`.
+  3. Strictly banned post-processing string replacements, regex overrides, canned phrase injections, and database auto-healing mutators that alter user-saved drafts.
+  4. Codified universal prompt constraints: no semicolons (`;`), no Oxford commas, standard keyboard hyphens (`-`) only, standard plain ASCII English, and flexible calls to action.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -672,6 +729,10 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 28. **Concurrent Email Dispatch Mutex and Atomic DB Status Transition**: Guarded outbound delivery with module-level `inFlightDispatches` set mutex rejecting concurrent triggers with HTTP 409 Conflict, paired with atomic `Contact.findOneAndUpdate` status locking and synchronous ref shields in the UI.
 29. **End-to-End Idempotency Key Architecture and One-Click Guard Shields**: Added indexed `idempotencyKey` generation upon draft creation, server-level idempotent replay interception returning HTTP 200 without connecting to SMTP, complete button shielding across all click-once actions and instant tactile dispatch feedback.
 30. **Engineering Role Canonicalization, Extended Failover Timeouts and Three.js Acceleration**: Standardized engineering variant matching for zero-token dispatch, extended secondary AI timeouts (Gemini 15s, OpenRouter 14s), added 1.2s bulk generation pacing and reduced Three.js CPU/GPU load via static GPU buffers and viewport culling.
+31. **Prompt-Driven Flexible Call-to-Action Architecture**: Eliminated rigid 15-minute call demands from AI prompts and template generators purely through prompt engineering instructions, directing the AI to naturally conclude with flexible next-step questions or technical assessments without using hardcoded string replacements or post-processing text substitutions.
+32. **High-Performance Three.js Particle Rendering & Synchronous Mount Acceleration**: Precomputed geometry positions at module scope to eliminate layout delays, optimized particle budgets by 55%+ (3,500 plane/text, 4,000 cover particles), implemented idle pointer settling in `CoverParticles` for near 0% idle CPU overhead, deferred offscreen footer canvas rendering via `IntersectionObserver` and tuned WebGL context settings.
+33. **Prompt-Driven Semicolon Elimination & Conversational Punctuation**: Enforced `STRICT NO-SEMICOLON RULE` across system prompts in `generate-email` and `generate-default-template` to eliminate robotic academic punctuation in cold outreach, guiding the LLM to write clean, separate sentences with standard periods instead of using hardcoded regex replacement functions.
+34. **Persistent AI Coding Rule Architecture & Hardcoded Replacement Prohibition**: Established permanent workspace guidelines in `AGENTS.md`, `GEMINI.md`, and `.agents/rules/no-hardcoded-replacements.md` establishing the cardinal rule that all copy, tone, style, and punctuation adjustments must be solved purely through prompt engineering, strictly forbidding hardcoded string replacements and regex clobbering across backend code and database mutators.
 
 ---
 

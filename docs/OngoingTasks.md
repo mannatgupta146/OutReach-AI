@@ -12,28 +12,60 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
-### 61. Engineering Role Canonicalization, AI Failover Timeouts, Bulk Generation Pacing and Three.js Rendering Acceleration
+### 62. Prompt-Driven Flexible Call-to-Action Architecture
 - **What was done**:
   - **Symptom / User Requirement**:
-    1. Leads with roles like "Software Engineering Intern" failed exact matching against "Software Engineer" templates, burning AI tokens and triggering Groq TPM rate limits.
-    2. During Groq rate limits, secondary failover providers (Gemini and OpenRouter) timed out after 7s/8s before completing structured JSON generation.
-    3. Rapid bulk AI generation fired consecutive requests without delays, exhausting provider token quotas.
-    4. Two Three.js particle canvases on the landing page (3D plane and footer sand scratch card) caused severe rendering lag and high CPU/GPU load.
+    1. AI cold email drafts, templates and default prompts concluded with rigid meeting requests ("Could we set up a 15-minute call next week?").
+    2. Directly demanding phone calls caused awkward friction in tech recruiting where companies begin with online coding assessments, automated tests or portfolio reviews rather than immediate phone interviews.
+    3. The solution must be handled purely through intelligent prompt engineering, rather than hardcoded programmatic string find-and-replace in the email and template generators.
   - **Resolution**:
-    1. **Engineering Canonicalization (`src/lib/roleUtils.ts`)**:
-       - Added `engineering` to `normalizeRoleCategory` and `isLiteralRoleMatch`.
-       - Roles like "Software Engineering Intern" now normalize to "software engineer" and match pre-approved templates in 0ms with 0 tokens.
-    2. **Resilient AI Failover Timeouts (`src/lib/ai.ts`)**:
-       - Increased Gemini structured data timeout from 8s to 15s and OpenRouter timeout from 7s to 14s (Mistral to 12s) without altering model names.
-       - Ensures backup providers complete structured JSON formatting when primary engines cool down.
-    3. **Bulk Generation Pacing Delay (`src/context/BulkActionContext.tsx`)**:
-       - Injected a 1.2-second pause between consecutive AI generation requests to maintain token velocity safely below provider rate limits.
-    4. **Three.js Performance & Offscreen Culling (`src/components/landing/ParticleHero.tsx`)**:
-       - Bypassed per-frame CPU vertex re-upload loops for `plane-only` mode, rendering directly on the GPU.
-       - Added `IntersectionObserver` viewport culling (`frameloop={isVisible ? "always" : "never"}`), reducing offscreen canvas resource usage to 0%.
-       - Removed `<Environment preset="city" />` to eliminate heavy remote HDR downloads and WebGL cubemap overhead.
-       - Scaled particle counts from 40,000 down to 8,000 (plane/text) and 10,000 (sand cover) and replaced `Math.sqrt` with squared distance checks (`distSq < cursorRadiusSq`).
-- **Tech Stack**: Next.js App Router, Three.js, React Three Fiber, Regex Canonicalization, Concurrency Control, TypeScript.
+    1. **AI Email Generator Prompt Refinement (`src/app/api/generate-email/route.ts`)**:
+       - Updated the `CALL TO ACTION` prompt writing rule to explicitly prohibit meeting durations (no "15-minute call", "30-minute chat", "quick call", or "meetup") and forbid demanding immediate phone calls.
+       - Instructed the LLM to conclude the second body paragraph with a polite, flexible call to action asking about next steps, mutual fit, or an initial technical assessment/coding test.
+       - Removed all post-processing regex replacements so the output is generated naturally by the LLM without hardcoded overrides.
+    2. **Default Template Generator Prompts (`src/app/api/generate-default-template/route.ts`)**:
+       - Updated instruction 4 across role template and candidate default template prompts to mandate open next-step exploration or technical assessments instead of 15-minute call demands.
+       - Updated prompt examples and fallback templates to demonstrate natural, varied closings without canned string scripts.
+       - Kept `cleanGeneratedEmailText` strictly focused on dash normalization, diacritics stripping and rule deduplication without hardcoded sentence clobbering.
+    3. **Settings Workspace Placeholders (`src/app/(app)/settings/page.tsx`)**:
+       - Updated template textarea placeholders to display natural, non-presumptuous next-step exploration questions.
+- **Tech Stack**: Next.js App Router, Prompt Engineering, LLM Alignment, TypeScript.
+
+---
+
+### 65. Persistent AI Coding Rule: Prompt-Driven Generation & Hardcoded Replacement Prohibition
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Future AI coding assistants must never re-introduce hardcoded string replacements, regex overrides, or canned phrase injections into the codebase when addressing tone, grammar, punctuation, or style requirements.
+    2. A permanent workspace rule must be defined across all standard agent discovery locations (`AGENTS.md`, `GEMINI.md`, and `.agents/rules/no-hardcoded-replacements.md`) to enforce this constraint across all sessions and models.
+  - **Resolution**:
+    1. **Workspace Rule Configuration (`AGENTS.md` and `GEMINI.md`)**:
+       - Defined the cardinal rule: strict prompt-driven generation with zero hardcoded string replacements.
+       - Mandated that all text generation, grammar, tone, formatting, and punctuation requirements must be implemented strictly via system prompts, negative constraints, and few-shot examples in `src/app/api/generate-email/route.ts` and `src/app/api/generate-default-template/route.ts`.
+       - Prohibited post-processing regex replacements, string swaps, canned phrase insertions, and database auto-healing mutators that overwrite saved user drafts.
+    2. **Hierarchical Rule Mirroring (`.agents/rules/no-hardcoded-replacements.md`)**:
+       - Replicated the guidelines in the `.agents/rules/` directory to ensure universal enforcement across various coding agent environments.
+    3. **Enforced Prompt Constraints**:
+       - Re-iterated universal constraints: no semicolons (`;`), no Oxford commas, standard keyboard hyphens (`-`) only, standard plain ASCII English (no diacritics/accents), and flexible call-to-action requirements (no rigid 15-minute call demands).
+- **Tech Stack**: Markdown, Antigravity Customizations, Agent Governance, System Architecture.
+
+---
+
+### 64. Prompt-Driven Semicolon Elimination & Conversational Punctuation
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. AI-generated drafts occasionally generated semicolons (e.g. "My portfolio shows real-world projects that load fast and scale well; this is why..."), creating a stiff, robotic, academic tone in cold recruiter outreach.
+    2. The fix must be implemented strictly via AI prompt engineering rather than hardcoded code-level text manipulation.
+  - **Resolution**:
+    1. **AI Email Generator Prompt (`src/app/api/generate-email/route.ts`)**:
+       - Added `STRICT NO-SEMICOLON RULE` to writing rules:
+         `NEVER use semicolons (;) anywhere in the subject line or email body. Do not join compound clauses with semicolons. Write clean, separate sentences ending with standard periods (.) or natural commas (,). For example, write "My portfolio shows real-world projects that load fast and scale well. I can bring this expertise to [Company]...", NEVER connect them with a semicolon (;).`
+    2. **Default Template Generator Prompts (`src/app/api/generate-default-template/route.ts`)**:
+       - Added `STRICT NO-SEMICOLON RULE` across role template and candidate default template prompts:
+         `NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses with semicolons, write separate sentences with periods (.) instead.`
+    3. **Zero Hardcoded Overrides**:
+       - Banned regex find-and-replace string clobbering across API routes, allowing the AI to naturally structure and punctuate flowing conversational prose.
+- **Tech Stack**: Next.js App Router, Prompt Engineering, LLM Alignment, TypeScript.
 
 ---
 

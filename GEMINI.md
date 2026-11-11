@@ -1,0 +1,58 @@
+# AI Coding Assistant Guidelines & Project Rules - OutReach AI
+
+These rules are permanent workspace guidelines for all AI agents, LLM coding assistants, and automated code generation tools working in the OutReach AI repository.
+
+---
+
+## 1. Cardinal Rule: Strict Prompt-Driven Generation (Zero Hardcoded String Replacements)
+
+When adding features, improving email quality, adjusting tone, fixing punctuation, or modifying outreach formatting:
+
+- **NEVER use hardcoded string replacements or post-processing regex find-and-replace**:
+  - Do NOT write post-processing functions (e.g. `str.replace(/.../, "...")`, `stripSemicolons`, `sanitizeCallToAction`, or regex overrides) to intercept generated LLM outputs and replace them with canned phrases in backend API routes (`src/app/api/generate-email/route.ts`, `src/app/api/generate-default-template/route.ts`, `src/app/api/contacts/route.ts`, `src/app/api/settings/route.ts`, or `src/lib/roleUtils.ts`).
+  - Do NOT add on-load, on-save, or background auto-healing mutators that forcibly rewrite saved contact drafts or custom user templates with hardcoded sentences.
+
+- **ALWAYS solve text generation, grammar, tone, and punctuation requirements through AI prompt engineering**:
+  - Direct the LLM to output the desired text naturally by updating system prompts, developer rules, negative constraints, and few-shot examples in `src/app/api/generate-email/route.ts` and `src/app/api/generate-default-template/route.ts`.
+  - Let the AI dynamically compose varied, natural, context-aware human prose rather than grafting robotic boilerplate onto its output.
+
+---
+
+## 2. Cold Email Generation Rules (Prompt Constraints)
+
+All generation prompts must strictly enforce these constraints via system instructions:
+
+1. **No Semicolons (`;`)**:
+   - Cold emails must use crisp, conversational punctuation.
+   - The LLM must be instructed to never use semicolons (`;`) in subjects or email bodies, using standard periods (`.`) and natural commas (`,`) instead.
+
+2. **Flexible Call-to-Action (CTA)**:
+   - Recruiter outreach must NEVER demand rigid time commitments (no "15-minute call", "30-minute chat", "quick call", or "meetup").
+   - Outreach often leads to technical assessments, coding tests, or asynchronous reviews before any phone call. The CTA must invite next steps, mutual fit exploration, or an initial technical evaluation ("I would welcome the opportunity to discuss how my background fits your team or complete an initial technical assessment. Would you be open to exploring next steps?").
+
+3. **Plain ASCII English & Standard Keyboard Hyphens**:
+   - Use standard plain ASCII English characters only (e.g. "resume", not "résumé"; "cafe", not "café").
+   - Use standard keyboard hyphens (`-`). Never use em dashes (`—`) or en dashes (`–`).
+
+4. **No Oxford Comma**:
+   - Do not place a comma before coordinating conjunctions ("and", "but") in lists or compound clauses.
+
+5. **Concise Length & Natural Tone**:
+   - Cold emails must remain under 150 words: Hook -> Pitch (technical proof) -> Flexible CTA -> Clean signature.
+   - Tone must be authentic, confident, and direct without sounding arrogant or overly academic.
+
+---
+
+## 3. Respect User Data & Custom Templates
+
+- User-edited email drafts and custom templates stored in MongoDB are sacred. Never overwrite or mutate user text during GET/POST API requests.
+- Role-specific templates defined by the user in Settings must be matched cleanly; dynamic roles route to AI with full resume and context.
+
+---
+
+## 4. Development & Workflow Conventions
+
+- **Documentation**: Always update `docs/Context.md`, `docs/OngoingTasks.md`, and `docs/Memory.md` when completing architectural changes or solving bugs.
+- **Git Commits**: Do NOT execute automated git commits; leave commit actions to the user.
+- **File Links**: Always link to files using standard Markdown links with the `file:///` scheme.
+- **Punctuation in Responses**: Adhere to the no-Oxford-comma guideline in explanations.

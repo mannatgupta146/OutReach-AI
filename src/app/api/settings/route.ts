@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import connectDB from '@/lib/db';
 import Profile from '@/models/Profile';
-import { deduplicateEmailBody, stripPreConjunctionCommas } from '@/lib/roleUtils';
+import { deduplicateEmailBody, stripPreConjunctionCommas, isHRRole } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,8 +46,6 @@ export async function GET() {
 }
 
 // POST: Save candidate settings/profile and upload resume
-import { isHRRole } from '@/lib/roleUtils';
-
 export async function POST(req: NextRequest) {
   try {
     await connectDB();

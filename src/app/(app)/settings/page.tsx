@@ -993,7 +993,7 @@ function SettingsContent() {
                       }}
                       onBlur={() => handleSilentSave()}
                       className="w-full h-full glass-input px-4 py-3.5 rounded-xl text-sm font-sans leading-relaxed text-stone-700 resize-none font-normal custom-scrollbar"
-                      placeholder={`Hi [Recruiter Name],\n\nI am writing to express my strong interest in engineering opportunities at [Company]. With expertise in building scalable cloud systems and modern web applications, I am confident in bringing immediate value to your team.\n\nCould we set up a 15-minute call next week to discuss potential roles?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}`}
+                      placeholder={`Hi [Recruiter Name],\n\nI am writing to express my strong interest in engineering opportunities at [Company]. With expertise in building scalable cloud systems and modern web applications, I am confident in bringing immediate value to your team.\n\nWould you be open to exploring next steps or discussing potential opportunities?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}`}
                     />
                   </div>
                   <p className="text-[11px] text-stone-400 mt-2 ml-1">
@@ -1192,7 +1192,7 @@ function SettingsContent() {
                           setNewTplTemplate(e.target.value);
                           setNewTplBioHook(e.target.value);
                         }}
-                        placeholder={`Hi [Recruiter Name],\n\nI am a B.E. CSE graduate and Full Stack & AI Engineer specializing in crafting high-performance ${newTplCategory || 'Backend'} systems and modern web applications.\n\nAt [Company], I can help optimize API response times, scale cloud infrastructure, and deliver high-impact features. Could we set up a 15-minute call next week to discuss how I can contribute?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}\n${(links || []).filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n') || 'GitHub: https://github.com/mannatgupta146\nLinkedIn: https://www.linkedin.com/in/mannatgupta146/'}`}
+                        placeholder={`Hi [Recruiter Name],\n\nI am a B.E. CSE graduate and Full Stack & AI Engineer specializing in crafting high-performance ${newTplCategory || 'Backend'} systems and modern web applications.\n\nAt [Company], I can help optimize API response times, scale cloud infrastructure and deliver high-impact features. Would you be open to exploring next steps or completing an initial technical assessment?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}\n${(links || []).filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n') || 'GitHub: https://github.com/mannatgupta146\nLinkedIn: https://www.linkedin.com/in/mannatgupta146/'}`}
                         className="w-full h-full glass-input px-4 py-3.5 rounded-xl text-sm font-sans leading-relaxed text-stone-800 resize-none font-normal custom-scrollbar border border-stone-300 focus-within:border-amber-500 bg-white/90"
                       />
                     </div>
