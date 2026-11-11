@@ -330,9 +330,9 @@ export const isGenericCompany = (company?: string, email?: string): boolean => {
     .trim();
 
   const placeholderList = [
-    'your company', 'company', 'not provided', 'unknown', 'n/a', 'none',
+    'your company', 'company', 'not provided', 'unknown', 'unknown company', 'n/a', 'none',
     'null', 'undefined', 'hiring team', 'recruiter', 'hr', 'talent acquisition',
-    'no company'
+    'no company', 'direct opportunity'
   ];
   if (placeholderList.includes(lower)) return true;
 
@@ -528,7 +528,7 @@ export const formatOptimalSubject = ({
 }): string => {
   const cleanRole = sanitizeTargetRole(targetRole) || sanitizeTargetRole(profileTargetRole) || '';
   const nameStr = candidateName ? candidateName.trim() : '';
-  const validCompany = company && company !== 'your company' && !isGenericCompany(company) ? company.trim() : '';
+  const validCompany = company && company !== 'your company' && company !== 'Direct Opportunity' && !isGenericCompany(company) ? company.trim() : '';
 
   const defaultSub = stripPreConjunctionCommas(
     cleanRole

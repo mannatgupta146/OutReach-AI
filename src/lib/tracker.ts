@@ -41,7 +41,7 @@ This file is automatically updated in real-time by the OutReach AI agent server.
         content += `*No emails have been sent yet.*\n`;
       } else {
         for (const c of sentContacts) {
-          content += `- [x] **${c.company || 'Unknown Company'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - Sent at: ${c.sentAt ? new Date(c.sentAt).toLocaleString() : 'N/A'}\n`;
+          content += `- [x] **${c.company || 'Direct Opportunity'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - Sent at: ${c.sentAt ? new Date(c.sentAt).toLocaleString() : 'N/A'}\n`;
         }
       }
 
@@ -51,7 +51,7 @@ This file is automatically updated in real-time by the OutReach AI agent server.
         content += `*No failed delivery attempts recorded.*\n`;
       } else {
         for (const c of failedContacts) {
-          content += `- [ ] ❌ **${c.company || 'Unknown Company'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - **Error**: \`${c.error || 'Google delivery failure'}\`\n`;
+          content += `- [ ] ❌ **${c.company || 'Direct Opportunity'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - **Error**: \`${c.error || 'Google delivery failure'}\`\n`;
         }
       }
 
@@ -63,7 +63,7 @@ This file is automatically updated in real-time by the OutReach AI agent server.
         content += `*No personalized drafts ready to send. Click "Generate" in the composer console.*\n`;
       } else {
         for (const c of generatedContacts) {
-          content += `- [ ] 📝 **${c.company || 'Unknown Company'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - *Draft Ready*\n`;
+          content += `- [ ] 📝 **${c.company || 'Direct Opportunity'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - *Draft Ready*\n`;
         }
       }
 
@@ -75,7 +75,7 @@ This file is automatically updated in real-time by the OutReach AI agent server.
         content += `*All leads have been drafted or processed.*\n`;
       } else {
         for (const c of extractedContacts) {
-          content += `- [ ] 🔍 **${c.company || 'Unknown Company'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - Raw extracted lead (Awaiting AI draft generation)\n`;
+          content += `- [ ] 🔍 **${c.company || 'Direct Opportunity'}** (${c.name || 'Hiring Manager'}) - Role: *${c.role || 'Not Inferred'}* - Email: \`${c.email}\` - Raw extracted lead (Awaiting AI draft generation)\n`;
         }
       }
     }

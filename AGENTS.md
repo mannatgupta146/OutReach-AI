@@ -41,6 +41,10 @@ All generation prompts must strictly enforce these constraints via system instru
    - Cold emails must remain under 150 words: Hook -> Pitch (technical proof) -> Flexible CTA -> Clean signature.
    - Tone must be authentic, confident, and direct without sounding arrogant or overly academic.
 
+6. **No "Your Company" / Natural Opportunity Phrasing**:
+   - If a lead does not specify a corporate company name (e.g. freelance work, contract gigs, direct founder hiring, or public @gmail.com addresses), NEVER write "your company" or "at your company".
+   - System prompts must instruct the LLM to write naturally using "your team", "your project", or directly referring to the role (e.g. "I noticed you are looking for a [Role]" or "I would love to contribute to your team as a [Role]"). In tables and status trackers, use "Direct Opportunity".
+
 ---
 
 ## 3. Respect User Data & Custom Templates

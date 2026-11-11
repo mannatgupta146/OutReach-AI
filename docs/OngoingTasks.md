@@ -33,6 +33,25 @@ This document is the active task tracker for current and ongoing implementations
 
 ---
 
+### 66. Universal Opportunity Alignment: Direct Opportunity Labeling & Elimination of Presumptuous "Your Company"
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Outreach leads extracted from freelance listings, independent projects, contract roles, or individual recruiters using personal email providers (@gmail.com) frequently lack an enterprise company name.
+    2. Displaying "-" or "Unknown Company" in tables and status trackers looked unpolished and inaccurate for valid freelance or direct opportunities.
+    3. Generating emails that blindly wrote "at your company" or "to your company" sounded unnatural and presumptuous when contacting freelance clients or independent project founders.
+  - **Resolution**:
+    1. **Universal Fallback Labeling (`Direct Opportunity`)**:
+       - Standardized all UI displays and status trackers to use "Direct Opportunity" instead of "Unknown Company" or "-" across [`src/app/(app)/contacts/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/contacts/page.tsx), [`src/app/(app)/analytics/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/analytics/page.tsx), [`src/lib/tracker.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/tracker.ts), and [`OutboundStatus.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/OutboundStatus.md).
+       - Added "direct opportunity" and "unknown company" to placeholder lists in [`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts) so placeholder names are never falsely treated as corporate titles in subject lines.
+    2. **Prompt-Driven Email Phrasing & Ban on "Your Company"**:
+       - Updated AI copywriting instructions in [`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts) instructing the LLM to never use "your company" or "at your company" when no corporate company name is provided.
+       - Directed the LLM to refer naturally to "your team", "your project", or simply reference the target job opening directly ("I noticed you are looking for a [Role]" or "I would love to contribute to your team as a [Role]").
+    3. **Natural Template Placeholder Replacement**:
+       - Refined placeholder substitution so that when no company is present, "at [Company]" cleanly translates to "with your team" and "[Company]" translates to "your team", ensuring smooth human phrasing across freelance gigs and enterprise postings alike.
+- **Tech Stack**: Next.js App Router, Prompt Engineering, TypeScript, React.
+
+---
+
 ### 65. Persistent AI Coding Rule: Prompt-Driven Generation & Hardcoded Replacement Prohibition
 - **What was done**:
   - **Symptom / User Requirement**:

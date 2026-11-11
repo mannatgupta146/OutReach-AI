@@ -690,6 +690,19 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. Strictly banned post-processing string replacements, regex overrides, canned phrase injections, and database auto-healing mutators that alter user-saved drafts.
   4. Codified universal prompt constraints: no semicolons (`;`), no Oxford commas, standard keyboard hyphens (`-`) only, standard plain ASCII English, and flexible calls to action.
 
+### BU. Universal Opportunity Alignment: Direct Opportunity Labeling & Elimination of "Your Company"
+- **Symptom**:
+  1. Leads lacking a corporate employer name (such as freelance gigs, contract roles, stealth projects, or recruiters using consumer webmail like `@gmail.com`) displayed as "-" or "Unknown Company" in tables and status trackers.
+  2. Generated email drafts awkwardly inserted "at your company" or "to your company", which sounded presumptuous and incorrect when contacting freelance clients or independent project founders.
+- **Root Cause**:
+  1. The UI and status tracker lacked a versatile fallback label for non-corporate opportunities.
+  2. The email generator defaulted `effectiveCompany` to `"your company"` and the prompt lacked instructions against assuming an enterprise structure.
+- **Resolution**:
+  1. Standardized the universal fallback label to "Direct Opportunity" across the Contacts table, Job Context modal, email composer header, Analytics dashboard, and `OutboundStatus.md`.
+  2. Added "direct opportunity" and "unknown company" to `placeholderList` in `src/lib/roleUtils.ts` so placeholder labels are never injected into subject lines.
+  3. Updated AI generation prompts in `src/app/api/generate-email/route.ts` to strictly prohibit "your company" or "at your company" when no company name is provided, instructing the LLM to refer naturally to "your team", "your project", or reference the target job opening directly.
+  4. Updated template placeholder substitution so "at [Company]" adapts to "with your team" and "[Company]" adapts to "your team" when no company is available, creating natural human copy across enterprise and freelance outreach.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -733,6 +746,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 32. **High-Performance Three.js Particle Rendering & Synchronous Mount Acceleration**: Precomputed geometry positions at module scope to eliminate layout delays, optimized particle budgets by 55%+ (3,500 plane/text, 4,000 cover particles), implemented idle pointer settling in `CoverParticles` for near 0% idle CPU overhead, deferred offscreen footer canvas rendering via `IntersectionObserver` and tuned WebGL context settings.
 33. **Prompt-Driven Semicolon Elimination & Conversational Punctuation**: Enforced `STRICT NO-SEMICOLON RULE` across system prompts in `generate-email` and `generate-default-template` to eliminate robotic academic punctuation in cold outreach, guiding the LLM to write clean, separate sentences with standard periods instead of using hardcoded regex replacement functions.
 34. **Persistent AI Coding Rule Architecture & Hardcoded Replacement Prohibition**: Established permanent workspace guidelines in `AGENTS.md`, `GEMINI.md`, and `.agents/rules/no-hardcoded-replacements.md` establishing the cardinal rule that all copy, tone, style, and punctuation adjustments must be solved purely through prompt engineering, strictly forbidding hardcoded string replacements and regex clobbering across backend code and database mutators.
+35. **Universal Direct Opportunity Alignment & Elimination of "Your Company"**: Standardized versatile "Direct Opportunity" fallback labeling across Contacts table, composer headers, Analytics, and status tracking for leads without corporate names (freelance, contract, stealth). Updated prompt engineering in `generate-email` to strictly ban "your company" and instead naturally address "your team", "your project", or the role directly.
 
 ---
 

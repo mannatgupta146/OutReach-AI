@@ -549,7 +549,7 @@ export default function AnalyticsDashboard() {
         return `
           <tr class="tbl-row">
             <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:12px;color:#78716c;vertical-align:top;">${d}</td>
-            <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;font-weight:700;color:#1c1917;vertical-align:top;">${c.company || '-'}</td>
+            <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;font-weight:700;color:#1c1917;vertical-align:top;">${c.company || 'Direct Opportunity'}</td>
             <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#1c1917;vertical-align:top;">${c.name || '-'}</td>
             <td style="padding:14px;border-bottom:1px solid #EAE6DB;font-size:13px;color:#44403c;vertical-align:top;">
               <div style="line-height:1.4; display:flex; align-items:center; gap:4px;">
@@ -954,7 +954,7 @@ export default function AnalyticsDashboard() {
 
                         {/* 1. Company & Email */}
                         <div className="flex flex-col sm:col-span-4 min-w-0">
-                          <span className="text-sm font-bold text-primary truncate">{contact.company || 'No Company'}</span>
+                          <span className="text-sm font-bold text-primary truncate">{contact.company || 'Direct Opportunity'}</span>
                           <div className="flex flex-col mt-0.5 gap-0.5">
                             {contact.email.split(',').map((email: string, i: number) => (
                               <span key={i} className="text-xs font-mono text-stone-500 truncate">
@@ -1197,7 +1197,7 @@ export default function AnalyticsDashboard() {
 
                         {/* 1. Company & Email */}
                         <div className="flex flex-col sm:col-span-4 min-w-0">
-                          <span className="text-sm font-bold text-primary truncate">{contact.company || 'No Company'}</span>
+                          <span className="text-sm font-bold text-primary truncate">{contact.company || 'Direct Opportunity'}</span>
                           <div className="flex flex-col mt-0.5 gap-0.5">
                             {contact.email.split(',').map((email: string, i: number) => (
                               <span key={i} className="text-xs font-mono text-stone-500 truncate">

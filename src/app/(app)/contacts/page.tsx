@@ -1794,12 +1794,14 @@ function ContactsWorkspaceContent() {
                           {/* Company */}
                           <td className="py-4 px-3 pl-6 font-semibold text-stone-900 max-w-36">
                             <div className="relative group cursor-default">
-                              <span className="block truncate">{contact.company || '-'}</span>
-                              {contact.company && (
-                                <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
-                                  <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">{contact.company}</span>
-                                </div>
-                              )}
+                              <span className={`block truncate ${!contact.company ? 'text-stone-500 font-medium' : ''}`}>
+                                {contact.company || 'Direct Opportunity'}
+                              </span>
+                              <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
+                                <span className="whitespace-nowrap bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1 rounded-md shadow-lg">
+                                  {contact.company || 'Direct Opportunity'}
+                                </span>
+                              </div>
                             </div>
                           </td>
 
@@ -1914,7 +1916,7 @@ function ContactsWorkspaceContent() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2.5">
                     <h3 className="text-base font-extrabold text-stone-900 truncate">
-                      {selectedContact.company || 'Email Draft'}
+                      {selectedContact.company || 'Direct Opportunity'}
                     </h3>
                     <span className={`text-[11px] font-bold capitalize px-2 py-0.5 rounded border 
                     ${selectedContact.status === 'sent'
@@ -2163,12 +2165,10 @@ function ContactsWorkspaceContent() {
                   <span className="font-semibold text-stone-800">{viewingContext.contact.name}</span>
                 </div>
               )}
-              {viewingContext.contact?.company && (
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200/80 shadow-2xs">
-                  <Building2 className="w-3.5 h-3.5 text-stone-400" />
-                  <span className="font-semibold text-stone-800">{viewingContext.contact.company}</span>
-                </div>
-              )}
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-stone-200/80 shadow-2xs">
+                <Building2 className="w-3.5 h-3.5 text-stone-400" />
+                <span className="font-semibold text-stone-800">{viewingContext.contact?.company || 'Direct Opportunity'}</span>
+              </div>
               {viewingContext.contact?.role && (
                 <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/5 border border-primary/20 text-primary shadow-2xs">
                   <Briefcase className="w-3.5 h-3.5 text-primary/70" />

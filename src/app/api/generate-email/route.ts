@@ -162,7 +162,8 @@ export async function POST(req: NextRequest) {
     const tplName = formatRecruiterName(contact.name) || 'Hiring Team';
     const tplRole = contact.role || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
     const tplCompany = inferCompanyFromEmail(contact.email, contact.company);
-    const effectiveCompany = tplCompany && tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'your company';
+    const isSpecificCompany = tplCompany && tplCompany !== 'your company' && tplCompany !== 'Direct Opportunity' && !isGenericCompany(tplCompany, contact.email);
+    const effectiveCompany = isSpecificCompany ? tplCompany : '';
 
     const availableTracks = (profile?.resumeTemplates || [])
       .map((t: any) => {
@@ -189,7 +190,7 @@ ${matchedTpl ? `\nTARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE (${matchedTpl.rol
 RECRUITER / JOB CONTEXT:
 Target Email(s): ${contact.email}
 Lead Name: ${formatRecruiterName(contact.name) || 'Not provided'}
-Company: ${contact.company && !isGenericCompany(contact.company, contact.email) ? contact.company : tplCompany !== 'your company' && !isGenericCompany(tplCompany, contact.email) ? tplCompany : 'Not provided'}
+Company: ${contact.company && contact.company !== 'Direct Opportunity' && !isGenericCompany(contact.company, contact.email) ? contact.company : effectiveCompany ? effectiveCompany : 'Not provided'}
 Target Job Role: ${contact.role || tplRole || 'Not provided'}
 Context Block:
 ${contact.rawContext || 'No specific context provided.'}
@@ -197,13 +198,14 @@ ${contact.rawContext || 'No specific context provided.'}
 YOUR TASKS:
 1. Review the Lead Name, Company, and Target Job Role:
    - If Company is 'Not provided', dynamically infer it ONLY from corporate/business email domains (e.g. for "info@createdinam.com", the company is "Createdinam").
-   - CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses a free public email like @gmail.com (e.g. marktomake24@gmail.com), refer to "your team" or "your company" (e.g. "I noticed your team is looking for a [Role]"). NEVER write "at Gmail", "at Google", or "at Yahoo".
+   - CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. NEVER write "at Gmail", "at Google", or "at Yahoo".
+   - IF NO COMPANY IS PROVIDED (e.g. freelance work, contract gigs, stealth projects, or leads using public @gmail.com addresses): NEVER use the phrase "your company" or "at your company". Instead, write naturally referring to "your team", "your project", or refer directly to the role/opportunity (e.g. "I noticed you are looking for a [Role]", "I would welcome the opportunity to contribute to your team as a [Role]", "I am reaching out regarding the [Role] opening").
    - If multiple distinct emails are present in Target Email(s), address them generically as "Hiring Team" or "Hiring Manager".
    - If names are missing for a single recipient, also use "Hiring Team".
-2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role at the Company with these strict rules:
+2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role with these strict rules:
 
 WRITING RULES (follow exactly):
-- STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}". CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. If Target Job Role is "${tplRole}", you MUST use "${tplRole}" in the subject.
+- STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, DO NOT add a company suffix; format as "${tplRole} - ${candidateName}" or "Application for ${tplRole} - ${candidateName}". CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. If Target Job Role is "${tplRole}", you MUST use "${tplRole}" in the subject.
 - INTELLIGENT SENIORITY & LEVEL ADAPTATION: Dynamically detect the seniority level and role track (e.g. Trainee, Intern, Junior, Associate, Mid-level, Senior, Lead, Architect, Director) directly from the Target Job Role ("${tplRole}") and Context. Tailor the tone and positioning accordingly: for Trainee or Intern roles, emphasize rapid learning speed, foundational technical rigor, and eagerness to contribute; for Junior/Associate roles, highlight hands-on development capability and agility; for Senior/Lead roles, emphasize technical ownership, scalable architecture, and leadership.
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
@@ -213,9 +215,8 @@ WRITING RULES (follow exactly):
 - STRICT NO-COMMA BEFORE "AND" / "BUT" RULE (ZERO OXFORD COMMAS): NEVER put a comma before "and" or "but" anywhere in the email body or subject line. For example, write "Kubernetes and AI/LLM" (NEVER "Kubernetes, and AI/LLM"), write "Python, Go and AWS" (NEVER "Python, Go, and AWS"), write "challenging but exciting" (NEVER "challenging, but exciting"). Strip out any comma before "and" or "but" from candidate bio or context.
 - CALL TO ACTION (NO TIME LIMITS & NO DIRECT CALL DEMANDS): Conclude the second body paragraph with a polite, flexible call to action asking about next steps, mutual fit, or an initial technical assessment/coding test. Do NOT propose rigid meeting durations (NEVER write "15-minute call", "30-minute chat", "quick call", or "meetup"). Do NOT presumptuously demand an immediate interview call, as next steps often start with a technical assessment or portfolio evaluation. Keep it open-ended and professional.
 - Write in first-person, natural, human voice. Not robotic or formal.
-- The "Target Job Role" represents the position the candidate is applying for. You MUST pitch the candidate specifically for this role (e.g. "I am writing to express my interest in the [Target Role] position at [Company]").
-- Mention the company name naturally.
-- Briefly connect the candidate's background to the company's potential needs.
+- Pitch the candidate specifically for the Target Job Role (e.g. "I am writing to express my interest in the [Target Role] opening"). When a specific verified company name is present, mention it naturally. If no company name is provided (such as freelance work, contract gigs, or stealth initiatives), reference "your team", "your project", or simply "the [Target Role] role" without awkwardly forcing the phrase "your company".
+- Briefly connect the candidate's background to the opportunity's potential needs.
 - State that the resume is attached.
 - Keep it extremely brief and skimmable. STRICT STRUCTURE: The email MUST follow this exact format: 1) A greeting (e.g., "Hi [Name],"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use proper double line breaks between all these sections. Do NOT write a long essay.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
@@ -227,9 +228,9 @@ WRITING RULES (follow exactly):
 Return ONLY valid JSON in this exact format:
 {
   "name": "Recruiter Name (or Hiring Team)",
-  "company": "Company Name",
+  "company": "Company Name (or empty string \"\" if not provided or freelance/public email)",
   "role": "${tplRole}",
-  "subject": "${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}",
+  "subject": "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}",
   "body": "Full email body text only with clean paragraph breaks."
 }
 `;
@@ -238,9 +239,9 @@ Return ONLY valid JSON in this exact format:
       type: "OBJECT",
       properties: {
         name: { type: "STRING", description: "Recruiter Name (or Hiring Team)" },
-        company: { type: "STRING", description: "Company Name" },
+        company: { type: "STRING", description: "Company Name (or empty string if not provided)" },
         role: { type: "STRING", description: `Target Job Role: ${tplRole}` },
-        subject: { type: "STRING", description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
+        subject: { type: "STRING", description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
         body: { type: "STRING", description: "Full email body text only with zero commas before 'and' or 'but' (e.g. 'Kubernetes and AI/LLM' never 'Kubernetes, and')" }
       },
       required: ["name", "company", "role", "subject", "body"]
@@ -298,18 +299,30 @@ Return ONLY valid JSON in this exact format:
       if (!textStr) return '';
       let res = textStr
         .replace(/\*\*\[Recruiter Name\]\*\*/gi, tplName)
-        .replace(/\*\*\[Company\]\*\*/gi, effectiveCompany)
-        .replace(/\*\*\[Company Name\]\*\*/gi, effectiveCompany)
         .replace(/\*\*\[Target Role\]\*\*/gi, tplRole)
         .replace(/\*\*\[Job Title\]\*\*/gi, tplRole)
         .replace(/\*\*\[Your Name\]\*\*/gi, candidateName)
         .replace(/\[Recruiter Name\]/gi, tplName)
-        .replace(/\[Company\]/gi, effectiveCompany)
-        .replace(/\[Company Name\]/gi, effectiveCompany)
         .replace(/\[Target Role\]/gi, tplRole)
         .replace(/\[Job Title\]/gi, tplRole)
         .replace(/\[Your Name\]/gi, candidateName)
         .replace(/\[Name\]/gi, candidateName);
+
+      if (effectiveCompany) {
+        res = res
+          .replace(/\*\*\[Company\]\*\*/gi, effectiveCompany)
+          .replace(/\*\*\[Company Name\]\*\*/gi, effectiveCompany)
+          .replace(/\[Company\]/gi, effectiveCompany)
+          .replace(/\[Company Name\]/gi, effectiveCompany);
+      } else {
+        res = res
+          .replace(/\bat\s+\*\*\[Company(?:\s+Name)?\]\*\*/gi, 'with your team')
+          .replace(/\bat\s+\[Company(?:\s+Name)?\]/gi, 'with your team')
+          .replace(/\*\*\[Company\]\*\*/gi, 'your team')
+          .replace(/\*\*\[Company Name\]\*\*/gi, 'your team')
+          .replace(/\[Company\]/gi, 'your team')
+          .replace(/\[Company Name\]/gi, 'your team');
+      }
 
       if (res.includes('[Links]')) {
         res = res.replace(/\[Links\]/gi, formattedLinks);
@@ -448,13 +461,13 @@ Return ONLY valid JSON in this exact format:
         }
         fallbackBody = text;
       } else {
-        fallbackBody = `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany && effectiveCompany !== 'your company' ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+        fallbackBody = `Hi ${tplName},\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
       }
       fallbackBody = deduplicateEmailBody(fallbackBody);
 
       aiResult = {
         name: contact.name || tplName,
-        company: effectiveCompany !== 'your company' ? effectiveCompany : '',
+        company: effectiveCompany,
         role: contact.role || tplRole,
         subject: cleanText(fallbackSubject),
         body: cleanText(fallbackBody)
@@ -482,11 +495,11 @@ Return ONLY valid JSON in this exact format:
     // Save generated details to contact with dash sanitization & leak cleaning
     contact.name = formatRecruiterName(aiResult.name || contact.name || tplName);
     aiResult.name = contact.name;
-    if (aiResult.company && aiResult.company !== 'your company' && !isGenericCompany(aiResult.company, contact.email)) {
+    if (aiResult.company && aiResult.company !== 'your company' && aiResult.company !== 'Direct Opportunity' && !isGenericCompany(aiResult.company, contact.email)) {
       contact.company = aiResult.company;
-    } else if (contact.company && contact.company !== 'your company' && !isGenericCompany(contact.company, contact.email)) {
+    } else if (contact.company && contact.company !== 'your company' && contact.company !== 'Direct Opportunity' && !isGenericCompany(contact.company, contact.email)) {
       // Keep existing valid company set by user
-    } else if (effectiveCompany && effectiveCompany !== 'your company' && !isGenericCompany(effectiveCompany, contact.email)) {
+    } else if (effectiveCompany && effectiveCompany !== 'your company' && effectiveCompany !== 'Direct Opportunity' && !isGenericCompany(effectiveCompany, contact.email)) {
       contact.company = effectiveCompany;
     } else {
       contact.company = '';
