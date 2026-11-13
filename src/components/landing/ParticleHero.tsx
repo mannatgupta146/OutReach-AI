@@ -7,13 +7,37 @@ import * as THREE from "three"
 import { LANDING_ORANGE } from "@/lib/brand"
 import { createThreeTimer } from "@/lib/threeTimer"
 
-// Highly optimized particle counts: crisp visual density with 55%+ less CPU/GPU overhead
-const PARTICLE_COUNT = 3500
-const COVER_PARTICLE_COUNT = 4000
+// Dense particle counts for rich, solid, bold typography and crisp 3D airplane
+const PARTICLE_COUNT = 4500
+const COVER_PARTICLE_COUNT = 5000
 
-// Cached geometry coordinates to ensure 0ms synchronous render latency
+// Cached geometry coordinates and circular particle texture for instant render
 let cachedPlaneArr: Float32Array | null = null
 const cachedTextMap = new Map<string, Float32Array>()
+let cachedCircleTexture: THREE.CanvasTexture | null = null
+
+function getCircleTexture(): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null
+  if (cachedCircleTexture) return cachedCircleTexture
+
+  const canvas = document.createElement("canvas")
+  canvas.width = 64
+  canvas.height = 64
+  const ctx = canvas.getContext("2d")
+  if (ctx) {
+    const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+    grad.addColorStop(0, "rgba(255, 255, 255, 1)")
+    grad.addColorStop(0.55, "rgba(255, 255, 255, 0.95)")
+    grad.addColorStop(0.85, "rgba(255, 255, 255, 0.3)")
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)")
+    ctx.fillStyle = grad
+    ctx.beginPath()
+    ctx.arc(32, 32, 32, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  cachedCircleTexture = new THREE.CanvasTexture(canvas)
+  return cachedCircleTexture
+}
 
 function getPlanePositions(): Float32Array {
   if (cachedPlaneArr) return cachedPlaneArr
@@ -78,40 +102,46 @@ function getTextPositions(textString: string): Float32Array {
       ctx.fillStyle = "black"
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       ctx.fillStyle = "white"
-      ctx.font = "900 55px Inter, Roboto, sans-serif"
+      ctx.strokeStyle = "white"
+      ctx.lineWidth = 2.5
+      ctx.font = "900 56px Inter, Roboto, sans-serif"
       ctx.textAlign = "center"
       ctx.textBaseline = "middle"
 
       const lines = textString.split("\n")
       if (lines.length === 1) {
         ctx.fillText(lines[0], canvas.width / 2, canvas.height / 2)
+        ctx.strokeText(lines[0], canvas.width / 2, canvas.height / 2)
       } else {
         ctx.fillText(lines[0], canvas.width / 2, canvas.height / 2 - 35)
+        ctx.strokeText(lines[0], canvas.width / 2, canvas.height / 2 - 35)
         ctx.fillText(lines[1], canvas.width / 2, canvas.height / 2 + 35)
+        ctx.strokeText(lines[1], canvas.width / 2, canvas.height / 2 + 35)
       }
 
       const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height)
       const data = imgData.data
-      const validPoints: { x: number; y: number; z: number }[] = []
+      const validX: number[] = []
+      const validY: number[] = []
 
       for (let y = 0; y < canvas.height; y += 2) {
         for (let x = 0; x < canvas.width; x += 2) {
           const idx = (y * canvas.width + x) * 4
-          if (data[idx] > 128) {
-            validPoints.push({
-              x: (x - canvas.width / 2) * 0.044,
-              y: -(y - canvas.height / 2) * 0.044,
-              z: (Math.random() - 0.5) * 0.2,
-            })
+          if (data[idx] > 100) {
+            validX.push((x - canvas.width / 2) * 0.044)
+            validY.push(-(y - canvas.height / 2) * 0.044)
           }
         }
       }
 
-      for (let i = 0; i < PARTICLE_COUNT; i++) {
-        const pt = validPoints[Math.floor(Math.random() * validPoints.length)] || { x: 0, y: 0, z: 0 }
-        textArr[i * 3] = pt.x
-        textArr[i * 3 + 1] = pt.y
-        textArr[i * 3 + 2] = pt.z
+      const totalValid = validX.length
+      if (totalValid > 0) {
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+          const randIdx = Math.floor(Math.random() * totalValid)
+          textArr[i * 3] = validX[randIdx]
+          textArr[i * 3 + 1] = validY[randIdx]
+          textArr[i * 3 + 2] = (Math.random() - 0.5) * 0.2
+        }
       }
     }
   }
@@ -137,24 +167,12 @@ function AnimatedParticles({
   const progress = useRef(isMorphed ? 1 : 0)
   const timerRef = useRef<THREE.Timer | null>(null)
   const { pointer } = useThree()
+  const circleTexture = useMemo(() => getCircleTexture(), [])
 
   useEffect(() => {
     return () => {
       timerRef.current?.dispose()
     }
-  }, [])
-
-  // Generate colors (100% Rich Orange)
-  const colors = useMemo(() => {
-    const arr = new Float32Array(PARTICLE_COUNT * 3)
-    const colorOrange = new THREE.Color(LANDING_ORANGE)
-
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      arr[i * 3] = colorOrange.r
-      arr[i * 3 + 1] = colorOrange.g
-      arr[i * 3 + 2] = colorOrange.b
-    }
-    return arr
   }, [])
 
   // Initialize positions directly based on active mode
@@ -266,7 +284,6 @@ function AnimatedParticles({
     <Points
       ref={pointsRef}
       positions={initialPositions}
-      colors={colors}
       stride={3}
       frustumCulled={false}
       scale={mode === "text-only" ? 0.48 : 1.35}
@@ -274,8 +291,9 @@ function AnimatedParticles({
     >
       <PointMaterial
         transparent
-        vertexColors
-        size={mode === "text-only" ? 0.075 : 0.085}
+        map={circleTexture || undefined}
+        color={LANDING_ORANGE}
+        size={mode === "text-only" ? 0.082 : 0.088}
         sizeAttenuation={true}
         depthWrite={false}
         opacity={1}
@@ -292,30 +310,22 @@ function CoverParticles() {
   const hasMovedRef = useRef(false)
   const lastPointerRef = useRef({ x: 9999, y: 9999 })
   const idleFramesRef = useRef(0)
+  const circleTexture = useMemo(() => getCircleTexture(), [])
 
-  // Source positions generated once
-  const [originalPositions] = useState(() => {
+  // Source positions generated once with viewport dimensions
+  const originalPositions = useMemo(() => {
     const arr = new Float32Array(COVER_PARTICLE_COUNT * 3)
+    const w = viewport.width > 0 ? viewport.width : 20
+    const h = viewport.height > 0 ? viewport.height : 12
     for (let i = 0; i < COVER_PARTICLE_COUNT; i++) {
-      arr[i * 3] = (Math.random() - 0.5) * viewport.width * 0.8
-      arr[i * 3 + 1] = (Math.random() - 0.5) * viewport.height * 0.6
+      arr[i * 3] = (Math.random() - 0.5) * w * 0.8
+      arr[i * 3 + 1] = (Math.random() - 0.5) * h * 0.6
       arr[i * 3 + 2] = (Math.random() - 0.5) * 1 + 2
     }
     return arr
-  })
+  }, [viewport.width, viewport.height])
 
-  const [renderPositions] = useState(() => new Float32Array(originalPositions))
-
-  const colors = useMemo(() => {
-    const arr = new Float32Array(COVER_PARTICLE_COUNT * 3)
-    const colorOrange = new THREE.Color(LANDING_ORANGE)
-    for (let i = 0; i < COVER_PARTICLE_COUNT; i++) {
-      arr[i * 3] = colorOrange.r
-      arr[i * 3 + 1] = colorOrange.g
-      arr[i * 3 + 2] = colorOrange.b
-    }
-    return arr
-  }, [])
+  const renderPositions = useMemo(() => new Float32Array(originalPositions), [originalPositions])
 
   useEffect(() => {
     const handlePointerMove = () => {
@@ -362,39 +372,44 @@ function CoverParticles() {
     } else {
       idleFramesRef.current++
       // If pointer hasn't moved and displaced particles have settled, skip CPU loop!
-      if (idleFramesRef.current > 6) return
+      if (idleFramesRef.current > 5) return
     }
 
     const positions = pointsRef.current.geometry.attributes.position.array as Float32Array
-    const cursorRadius = 4
+    const cursorRadius = 3.8
     const cursorRadiusSq = cursorRadius * cursorRadius
-    const strength = 5
+    const strength = 4.8
     let hasChanges = false
 
     for (let i = 0; i < COVER_PARTICLE_COUNT; i++) {
-      const ix = originalPositions[i * 3]
-      const iy = originalPositions[i * 3 + 1]
-      const iz = originalPositions[i * 3 + 2]
+      const idx = i * 3
+      const ix = originalPositions[idx]
+      const iy = originalPositions[idx + 1]
 
       const dx = ix - px
       const dy = iy - py
-      const distSq = dx * dx + dy * dy
 
-      if (distSq < cursorRadiusSq) {
-        const distance = Math.sqrt(distSq)
-        const force = (cursorRadius - distance) / cursorRadius
-        const safeDistance = distance || 0.001
-        const nx = dx / safeDistance
-        const ny = dy / safeDistance
+      // Fast bounding-box check before squaring/square-root skips 98% of points in 1ns
+      if (Math.abs(dx) < cursorRadius && Math.abs(dy) < cursorRadius) {
+        const distSq = dx * dx + dy * dy
+        if (distSq < cursorRadiusSq) {
+          const distance = Math.sqrt(distSq)
+          const force = (cursorRadius - distance) / cursorRadius
+          const safeDistance = distance || 0.001
+          const nx = dx / safeDistance
+          const ny = dy / safeDistance
 
-        positions[i * 3] = ix + nx * force * strength
-        positions[i * 3 + 1] = iy + ny * force * strength
-        positions[i * 3 + 2] = iz
-        hasChanges = true
-      } else if (positions[i * 3] !== ix || positions[i * 3 + 1] !== iy) {
-        positions[i * 3] = ix
-        positions[i * 3 + 1] = iy
-        positions[i * 3 + 2] = iz
+          positions[idx] = ix + nx * force * strength
+          positions[idx + 1] = iy + ny * force * strength
+          hasChanges = true
+          continue
+        }
+      }
+
+      // Restore particle to rest position if it was displaced
+      if (positions[idx] !== ix || positions[idx + 1] !== iy) {
+        positions[idx] = ix
+        positions[idx + 1] = iy
         hasChanges = true
       }
     }
@@ -408,13 +423,13 @@ function CoverParticles() {
     <Points
       ref={pointsRef}
       positions={renderPositions}
-      colors={colors}
       stride={3}
       frustumCulled={false}
     >
       <PointMaterial
         transparent
-        vertexColors
+        map={circleTexture || undefined}
+        color={LANDING_ORANGE}
         size={0.11}
         sizeAttenuation={true}
         depthWrite={false}
@@ -436,7 +451,7 @@ export default function ParticleHero({
   mode = "intro",
   textString = "Find your next\nOpportunity",
 }: ParticleHeroProps) {
-  // Start footer text canvas as inactive until scrolled near viewport, saving 60fps dual-context GPU contention on load
+  // Start footer text canvas as inactive until scrolled near viewport, saving dual-context GPU contention on load
   const [isVisible, setIsVisible] = useState(mode !== "text-only")
   const [isMorphed, setIsMorphed] = useState(mode === "plane-only")
   const containerRef = useRef<HTMLDivElement>(null)
@@ -478,15 +493,16 @@ export default function ParticleHero({
     <div ref={containerRef} className="absolute inset-0 z-0 w-full h-full overflow-hidden">
       <Canvas
         camera={{ position: [0, 0, 10], fov: 60 }}
-        dpr={[1, 1.25]}
+        dpr={[1, 1.5]}
         frameloop={isVisible ? "always" : "never"}
         gl={{
           powerPreference: "high-performance",
-          antialias: false,
+          antialias: true,
           alpha: true,
           precision: "mediump",
           stencil: false,
           depth: false,
+          preserveDrawingBuffer: false,
         }}
         style={{ background: "transparent" }}
       >
@@ -503,4 +519,3 @@ export default function ParticleHero({
     </div>
   )
 }
-

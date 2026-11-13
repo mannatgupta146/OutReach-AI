@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
-import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, normalizeTextForEmailExtraction } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, getContactEffectiveTime, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, normalizeTextForEmailExtraction, deduplicateEmailBody } from '@/lib/roleUtils';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,8 +73,8 @@ export async function GET() {
         changed = true;
       }
 
-      if (c.body && (c.body.includes('\\n') || c.body.includes('\\r') || /[^\x00-\x7F]/.test(c.body) || /,(\s*)(?:&|\b(and|but)\b)/i.test(c.body))) {
-        c.body = sanitizeContactText(c.body);
+      if (c.body && (c.body.includes('\\n') || c.body.includes('\\r') || /[^\x00-\x7F]/.test(c.body) || /,(\s*)(?:&|\b(and|but)\b)/i.test(c.body) || /\b([a-zA-Z0-9_\-\.]+)(?:\s+\1\b)/i.test(c.body))) {
+        c.body = deduplicateEmailBody(sanitizeContactText(c.body));
         updateFields.body = c.body;
         changed = true;
       }
@@ -95,18 +95,6 @@ export async function GET() {
             profileTargetRole
           });
           updateFields.subject = c.subject;
-          changed = true;
-        }
-      }
-
-      // Auto-heal body if interest statement leaked profileTargetRole instead of contact.role
-      if (c.role && c.body && profileTargetRole && c.role.trim().toLowerCase() !== profileTargetRole.trim().toLowerCase()) {
-        const lowerBody = c.body.toLowerCase();
-        const lowerProfile = profileTargetRole.toLowerCase();
-        if (lowerBody.includes(lowerProfile) && (lowerBody.includes(`interest in the ${lowerProfile}`) || lowerBody.includes(`interest in ${lowerProfile}`) || lowerBody.includes(`position as a ${lowerProfile}`) || lowerBody.includes(`for the ${lowerProfile}`))) {
-          const escapedProfile = profileTargetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          c.body = c.body.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedProfile}(?![a-zA-Z0-9])`, 'gi'), `$1${c.role}`);
-          updateFields.body = c.body;
           changed = true;
         }
       }

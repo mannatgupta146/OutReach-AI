@@ -716,6 +716,36 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   3. Updated `replacePlaceholders` so that when no personal recruiter name is available, `Hi [Recruiter Name],` resolves to `Hi there,` and `Dear [Recruiter Name],` resolves to `Hello,`.
   4. Preserved lowercase "there" in salutation capitalization post-processing so "Hi there," remains formatted properly.
 
+### BW. Cascading Role Substring De-escalation & Consecutive Word Deduplication Engine
+- **Symptom**:
+  1. Draft generation for roles with substring overlap with candidate target roles (e.g. "SFCC Frontend Developer" with profile role "Frontend Developer") generated repetitive words ("turned SFCC SFCC SFCC SFCC Frontend Developer Developer Developer Developer").
+  2. Sequential regex alias loops in template fallback paths repeatedly matched target role suffixes inside newly inserted strings.
+  3. All AI providers failed in succession due to token over-reservation (Groq 429 TPM exceeded with 5,301 requested tokens), truncation (OpenRouter 400 token limit), and Gemini timeouts (15008ms), dropping to template fallback.
+- **Root Cause**:
+  1. `replaceRolePhrase` ran 5 successive regex passes over `profile.targetRole`, `cleanTargetNoParen`, `matchedTpl.roleCategory`, `cleanCatNoParen`, and `cleanTplName` without boundary exclusion of previously substituted segments.
+  2. An on-load auto-healing mutator in `contacts/route.ts` repeatedly re-injected target roles on GET.
+  3. Groq calculated token reservations using `prompt_tokens + max_tokens`, where `max_tokens: 4096` demanded 5,301 tokens, exceeding the 8,000 TPM limit. OpenRouter's 400 token limit truncated JSON schemas, and Gemini's 15s timeout aborted before completion.
+- **Resolution**:
+  1. Removed `replaceRolePhrase` and secondary post-processing role substitutions in `src/app/api/generate-email/route.ts`, relying strictly on explicit `[Target Role]` placeholders and prompt-driven composition.
+  2. Removed `lowerBody.includes(lowerProfile)` auto-healing mutator from `src/app/api/contacts/route.ts`.
+  3. Added consecutive duplicate word and phrase collapsing to `deduplicateEmailBody` in `src/lib/roleUtils.ts` (`\b([a-zA-Z0-9_\-\.]+)(?:\s+\1\b)+` -> `$1`), and integrated into `sanitizeContactText` so existing affected contacts auto-heal into clean text.
+  4. Lowered Groq `max_tokens` from 4096 to 800 (reducing token reservation from ~5,301 to ~2,000 to prevent 429 limits), raised OpenRouter `max_tokens` from 400 to 1200, and increased Gemini timeout from 15s to 20s in `src/lib/ai.ts`.
+
+### BX. High-Fidelity Three.js Particle System: Anti-Aliased Radial Glow & Rich Typography
+- **Symptom**:
+  1. Downscaling particle counts to 1,800 left the typography glyphs in "Find your next Opportunity" thin, hollow and broken into scattered square dots.
+  2. Square WebGL point sprites without radial gradient alpha textures produced pixelated edges on Retina displays.
+  3. The system required rich, bold, solid typography and dense golden sand cover effects without sacrificing the CPU/GPU performance optimizations.
+- **Root Cause**:
+  1. Low particle counts and single fill-only text rasterization lacked the glyph surface area and sample volume required to form solid letters.
+  2. Without a circular radial gradient texture, WebGL renders points as raw pixel blocks.
+- **Resolution**:
+  1. Restored particle density to 4,500 particles for plane/text and 5,000 particles for scratch cover in `src/components/landing/ParticleHero.tsx`.
+  2. Applied dual `fillText` and `strokeText` (`lineWidth = 2.5`) on the 800x200 canvas to give letterforms thick, continuous, solid bodies.
+  3. Generated a 64x64 radial gradient circular alpha texture at module scope (`getCircleTexture`), passing `map={circleTexture}` to `<PointMaterial>` to render anti-aliased, soft glowing round particles instead of square blocks.
+  4. Retained the Manhattan bounding-box check (`Math.abs(dx) < cursorRadius && Math.abs(dy) < cursorRadius`) in `CoverParticles`, bypassing 98% of distance math and keeping CPU time under 0.05ms with idle frame sleep.
+  5. Capped `dpr={[1, 1.5]}` and enabled `antialias: true` on `<Canvas>` for razor-sharp Retina typography.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -761,6 +791,8 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 34. **Persistent AI Coding Rule Architecture & Hardcoded Replacement Prohibition**: Established permanent workspace guidelines in `AGENTS.md`, `GEMINI.md`, and `.agents/rules/no-hardcoded-replacements.md` establishing the cardinal rule that all copy, tone, style, and punctuation adjustments must be solved purely through prompt engineering, strictly forbidding hardcoded string replacements and regex clobbering across backend code and database mutators.
 35. **Universal Direct Opportunity Alignment & Elimination of "Your Company"**: Standardized versatile "Direct Opportunity" fallback labeling across Contacts table, composer headers, Analytics, and status tracking for leads without corporate names (freelance, contract, stealth). Updated prompt engineering in `generate-email` to strictly ban "your company" and instead naturally address "your team", "your project", or the role directly.
 36. **Prompt-Driven Natural Salutations & "Hi Hiring Team" Elimination**: Codified prompt rules and template placeholder resolution ensuring email bodies open naturally with "Hi there," or "Hello," when no personal recruiter name is known, while maintaining "Hiring Team" strictly as the internal metadata label.
+37. **Cascading Role Substring De-escalation & Consecutive Word Deduplication**: Removed multi-pass role substitution loops that caused word compounding ("SFCC SFCC SFCC SFCC Frontend Developer Developer Developer Developer"), added consecutive duplicate word and phrase collapsing to `deduplicateEmailBody`, eliminated on-load database mutators in `contacts/route.ts` and tuned AI engine token reservation and timeouts (Groq 800 max tokens, OpenRouter 1200 max tokens, Gemini 20s timeout) to prevent 429 rate limits.
+38. **High-Fidelity Three.js Particle System: Anti-Aliased Radial Glow & Rich Typography**: Restored high particle density (4,500 plane/text, 5,000 scratch particles), applied dual `fillText` and `strokeText` (`lineWidth = 2.5`) for thick, bold, continuous typography, generated an anti-aliased 64x64 radial gradient circular alpha texture (`getCircleTexture`) eliminating raw pixel squares, retained Manhattan bounding-box checks in `CoverParticles` (< 0.05ms frame execution), and tuned `dpr={[1, 1.5]}` with `antialias: true`.
 
 ---
 

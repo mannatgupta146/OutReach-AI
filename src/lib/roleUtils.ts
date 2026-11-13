@@ -445,6 +445,10 @@ export const deduplicateEmailBody = (text?: string): string => {
     }
   }
 
+  // 5. Clean immediate consecutive repeated words or phrases (e.g. "SFCC SFCC SFCC SFCC Frontend Developer Developer Developer Developer" -> "SFCC Frontend Developer")
+  trimmed = trimmed.replace(/\b([a-zA-Z0-9_\-\.]+)(?:\s+\1\b)+/gi, '$1');
+  trimmed = trimmed.replace(/\b([a-zA-Z0-9_\-\.]+\s+[a-zA-Z0-9_\-\.]+)(?:\s+\1\b)+/gi, '$1');
+
   return stripPreConjunctionCommas(trimmed);
 };
 

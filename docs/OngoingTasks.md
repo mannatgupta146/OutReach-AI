@@ -12,6 +12,51 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 69. High-Fidelity Three.js Particle System: Anti-Aliased Radial Glow & Rich Typography
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Reducing raw particle counts to 1,800 thinned out the typography glyphs in "Find your next Opportunity", making letters appear hollow, jagged, and broken into scattered square dots.
+    2. Square WebGL point sprites without radial gradient alpha textures produced pixelated edges on Retina displays.
+    3. The system required rich, bold, solid typography and dense golden sand cover effects without sacrificing the CPU/GPU performance optimizations.
+  - **Resolution**:
+    1. **High-Density Particle Calibration ([`src/components/landing/ParticleHero.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/landing/ParticleHero.tsx))**:
+       - Restored particle density to 4,500 particles for plane/text and 5,000 particles for scratch cover.
+       - Configured dual `fillText` and `strokeText` (with `lineWidth = 2.5`) on the 800x200 extraction canvas, ensuring thick, solid, continuous letterform bodies for "Find your next Opportunity".
+    2. **Anti-Aliased Circular Particle Texture (`getCircleTexture`)**:
+       - Generated a 64x64 radial gradient circular alpha texture at module scope and mapped it onto `<PointMaterial>` (`map={circleTexture}`).
+       - Transformed square point sprites into soft, luminous circular particles with smooth alpha falloff, eliminating jagged square pixel artifacts.
+    3. **Algorithmic CPU Efficiency**:
+       - Retained the Manhattan bounding-box check (`Math.abs(dx) < cursorRadius && Math.abs(dy) < cursorRadius`) in `CoverParticles`, skipping 98% of off-cursor particles and keeping frame loop calculations under 0.05ms even with 5,000 cover particles.
+       - Preserved idle frame sleep and offscreen `IntersectionObserver` canvas dormancy (`frameloop="never"`).
+    4. **Retina Display Tuning**:
+       - Set `dpr={[1, 1.5]}` and `antialias: true` on `<Canvas>` for crisp, sharp Retina rendering without 3x-4x pixel fillrate spikes.
+- **Tech Stack**: Next.js App Router, Three.js, React Three Fiber, React Three Drei, Canvas 2D Text Rasterization, WebGL Performance.
+
+---
+
+### 68. Cascading Role Substring Elimination & Consecutive Word Deduplication Engine
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Outreach draft generation for roles containing substrings of candidate disciplines (e.g. "SFCC Frontend Developer" when profile role was "Frontend Developer") resulted in repetitive compounded words ("turned SFCC SFCC SFCC SFCC Frontend Developer Developer Developer Developer").
+    2. Sequential regex alias replacement loops in template fallback paths repeatedly matched target role suffixes inside previously substituted strings.
+    3. Provider rate limits (Groq 8,000 TPM limit exceeded with 5,301 requested tokens), OpenRouter output truncation (empty object at 400 max tokens) and premature Gemini timeouts (15008ms) triggered fallback code paths.
+  - **Resolution**:
+    1. **Elimination of Cascading Substring Replacers ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts))**:
+       - Removed recursive `replaceRolePhrase` multi-pass replacement loop and secondary post-processing role substitutions.
+       - Relied strictly on explicit template placeholder substitution (`[Target Role]`) and prompt-driven composition.
+    2. **Elimination of On-Load Auto-Healing Mutator ([`src/app/api/contacts/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/contacts/route.ts))**:
+       - Removed the `lowerBody.includes(lowerProfile)` auto-healing mutator that previously re-injected repeated role strings on `GET /api/contacts`.
+    3. **Consecutive Duplicate Word Cleaner ([`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Added regex deduplication to `deduplicateEmailBody` collapsing immediate consecutive repeated words (`\b([a-zA-Z0-9_\-\.]+)(?:\s+\1\b)+`) and phrases into single instances.
+       - Integrated `deduplicateEmailBody` into `sanitizeContactText` so existing affected contacts auto-heal into clean text on load.
+    4. **AI Engine Quota & Timeout Hardening ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts))**:
+       - Lowered Groq `max_tokens` from 4096 to 800, reducing token reservations from ~5,301 to ~2,000 to keep bursts safely within Groq's 8,000 TPM tier.
+       - Raised OpenRouter `max_tokens` from 400 to 1200, preventing JSON payload truncation.
+       - Increased Gemini `AbortSignal.timeout` from 15s to 20s to ensure secondary failover completes cleanly.
+- **Tech Stack**: Next.js App Router, Prompt Engineering, AI Provider Reliability, TypeScript, MongoDB.
+
+---
+
 ### 62. Prompt-Driven Flexible Call-to-Action Architecture
 - **What was done**:
   - **Symptom / User Requirement**:

@@ -323,7 +323,7 @@ export async function generateStructuredData(
   let lastError: Error | null = null;
 
   const runGemini = async () => {
-    console.log(`[AI Engine: generateStructuredData] ⏳ Querying Gemini (${geminiModel}, Timeout: 15s)...`);
+    console.log(`[AI Engine: generateStructuredData] ⏳ Querying Gemini (${geminiModel}, Timeout: 20s)...`);
     let response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiKey}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -335,7 +335,7 @@ export async function generateStructuredData(
           maxOutputTokens: 4096
         } : { maxOutputTokens: 4096 }
       }),
-      signal: AbortSignal.timeout(15000)
+      signal: AbortSignal.timeout(20000)
     });
 
     if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 404)) {
@@ -352,7 +352,7 @@ export async function generateStructuredData(
             maxOutputTokens: 4096
           } : { maxOutputTokens: 4096 }
         }),
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(20000)
       });
     }
 
@@ -431,7 +431,7 @@ export async function generateStructuredData(
         model: groqModel,
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
-        max_tokens: 4096
+        max_tokens: 800
       }),
       signal: AbortSignal.timeout(6000)
     });
@@ -449,7 +449,7 @@ export async function generateStructuredData(
           model: 'openai/gpt-oss-20b',
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
-          max_tokens: 4096
+          max_tokens: 800
         }),
         signal: AbortSignal.timeout(6000)
       });
@@ -464,7 +464,7 @@ export async function generateStructuredData(
             model: 'qwen/qwen3.8-27b',
             messages: [{ role: 'user', content: prompt }],
             response_format: { type: 'json_object' },
-            max_tokens: 4096
+            max_tokens: 800
           }),
           signal: AbortSignal.timeout(6000)
         });
@@ -496,7 +496,7 @@ export async function generateStructuredData(
         model: openrouterModel,
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
-        max_tokens: 400
+        max_tokens: 1200
       }),
       signal: AbortSignal.timeout(14000)
     });
@@ -516,7 +516,7 @@ export async function generateStructuredData(
           model: fallbackModel,
           messages: [{ role: 'user', content: prompt }],
           response_format: { type: 'json_object' },
-          max_tokens: 400
+          max_tokens: 1200
         }),
         signal: AbortSignal.timeout(10000)
       });

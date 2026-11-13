@@ -349,38 +349,6 @@ Return ONLY valid JSON in this exact format:
         res = res.replace(/\[Links\]/gi, formattedLinks);
       }
 
-      // If template or subject text has hardcoded candidate targetRole or matched template role instead of placeholders,
-      // adapt it dynamically to tplRole (e.g. "Software Engineer" -> "SDE Intern") so the exact contact role is pitched.
-      if (tplRole) {
-        const replaceRolePhrase = (targetPhrase?: string) => {
-          if (!targetPhrase) return;
-          const cleanPhrase = targetPhrase.trim();
-          if (!cleanPhrase || cleanPhrase.toLowerCase() === tplRole.toLowerCase() || cleanPhrase.length < 3) return;
-          const escaped = cleanPhrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          res = res.replace(new RegExp(`(^|[^a-zA-Z0-9])${escaped}(?![a-zA-Z0-9])`, 'gi'), `$1${tplRole}`);
-        };
-
-        if (profile?.targetRole) {
-          replaceRolePhrase(profile.targetRole);
-          const cleanTargetNoParen = profile.targetRole.replace(/\s*\([^)]*\)/g, '').trim();
-          replaceRolePhrase(cleanTargetNoParen);
-        }
-
-        if (matchedTpl?.roleCategory) {
-          replaceRolePhrase(matchedTpl.roleCategory);
-          const cleanCatNoParen = matchedTpl.roleCategory.replace(/\s*\([^)]*\)/g, '').trim();
-          replaceRolePhrase(cleanCatNoParen);
-        }
-
-        if (matchedTpl?.name) {
-          const cleanTplName = matchedTpl.name
-            .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
-            .replace(/\s*\([^)]*\)/g, '')
-            .trim();
-          replaceRolePhrase(cleanTplName);
-        }
-      }
-
       // Ensure any salutation in template capitalizes recipient name (e.g. "Hi prabal," -> "Hi Prabal,")
       res = res.replace(
         /(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g,
@@ -538,12 +506,8 @@ Return ONLY valid JSON in this exact format:
       });
     }
     if (aiResult.body) {
-      let cleanedBody = cleanText(aiResult.body);
-      if (finalEffectiveRole && profile?.targetRole && profile.targetRole.trim().toLowerCase() !== finalEffectiveRole.toLowerCase()) {
-        const escapedProfile = profile.targetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        cleanedBody = cleanedBody.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedProfile}(?![a-zA-Z0-9])`, 'gi'), `$1${finalEffectiveRole}`);
-      }
-      contact.body = cleanedBody;
+      const cleanedBody = cleanText(aiResult.body);
+      contact.body = deduplicateEmailBody(cleanedBody);
     }
 
     contact.status = 'generated';
