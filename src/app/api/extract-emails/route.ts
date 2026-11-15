@@ -3,8 +3,9 @@ import { PDFParse } from 'pdf-parse';
 import { generateStructuredData } from '@/lib/ai';
 import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
+import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText, resolveOptimalTargetRole } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -107,12 +108,29 @@ export async function POST(req: NextRequest) {
     }
 
     // BULK AI EXTRACTION OF NAMES AND COMPANIES
+    const profile = await Profile.findOne({});
+    const candidateBio = profile?.bio || 'Software Engineer with experience in web and software development.';
+    const candidateTargetRole = profile?.targetRole || 'Software Engineer';
+    const candidateTracks = (profile?.resumeTemplates || [])
+      .map((t: any) => t.roleCategory || t.name)
+      .filter(Boolean)
+      .join(', ');
     let aiFailed = false;
+
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the primary Target Job Role the candidate is applying for from their text context.
-IMPORTANT: Extract the EXACT primary job title posted (e.g. "Full Stack Developer Intern", "Associate Software Engineer Trainee", "Software Engineer", "Backend Developer"). PRESERVE internship, trainee, and entry-level terms: if the posting mentions "Intern", "Internship", "Trainee", or "Associate", you MUST include "Intern" or "Trainee" in the role title (e.g. "Full Stack Developer Intern", "SDE Intern"). NEVER drop or omit "Intern" or "Trainee". The Target Job Role MUST be an engineering candidate role. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank ("").
+IMPORTANT: Extract the EXACT primary job title posted (e.g. "Full Stack Developer Intern", "Associate Software Engineer Trainee", "Software Engineer", "Backend Developer"). PRESERVE internship, trainee, and entry-level terms: if the posting mentions "Intern", "Internship", "Trainee", or "Associate", you MUST include "Intern" or "Trainee" in the role title (e.g. "Full Stack Developer Intern", "SDE Intern"). NEVER drop or omit "Intern" or "Trainee". The Target Job Role MUST be an engineering or design candidate role. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the text only mentions the recruiter's title and no specific target role, leave the target role blank ("").
 If a name is missing, use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
 CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com (e.g. marktomake24@gmail.com) and no company is explicitly mentioned in the text, you MUST leave the company as empty string (""). NEVER output "Gmail", "Google", "Yahoo", or "Outlook" as the company name.
+
+CANDIDATE PROFILE FOR ROLE MATCHING:
+- Target Job Role: ${candidateTargetRole}
+${candidateTracks ? `- Relevant Resume Tracks: ${candidateTracks}\n` : ''}- Background & Skills: ${candidateBio}
+
+CRITICAL MULTI-ROLE SELECTION RULE:
+If the text lists MULTIPLE open positions or vacancies:
+NEVER blindly pick the first role in the list. You MUST compare all listed roles against the CANDIDATE PROFILE above and dynamically select the single best matching role that aligns with the candidate's core technical discipline and target role. Preserve the exact role title and seniority (e.g. Intern, Trainee, Junior, Senior) as written in the text.
+
 Return ONLY valid JSON in this exact format:
 {
   "results": [
@@ -136,7 +154,15 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
             } else {
               target.company = '';
             }
-            if (aiResult.role) target.role = sanitizeTargetRole(aiResult.role);
+            if (aiResult.role) {
+              target.role = resolveOptimalTargetRole({
+                currentRole: sanitizeTargetRole(aiResult.role),
+                rawContext: target.rawContext,
+                profileTargetRole: candidateTargetRole,
+                profileBio: candidateBio,
+                resumeTemplates: profile?.resumeTemplates
+              });
+            }
           }
         }
       }
@@ -152,17 +178,24 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
         const validComp = !isGenericCompany(rawComp, data.email) ? rawComp : '';
         const inferredComp = inferCompanyFromEmail(data.email, validComp);
         const finalComp = inferredComp !== 'your company' ? inferredComp : validComp;
+        const optimalRole = resolveOptimalTargetRole({
+          currentRole: data.role,
+          rawContext: data.rawContext,
+          profileTargetRole: candidateTargetRole,
+          profileBio: candidateBio,
+          resumeTemplates: profile?.resumeTemplates
+        });
         const contact = await Contact.create({
           email: data.email,
           name: formatRecruiterName(data.name),
           company: finalComp,
-          role: sanitizeTargetRole(data.role),
+          role: optimalRole,
           rawContext: data.rawContext,
           status: 'extracted',
           extractedAt: new Date()
         });
         contactsCreatedOrUpdated.push(contact);
-        console.log(`[PDF-Extractor] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${data.role || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
+        console.log(`[PDF-Extractor] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${optimalRole || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
       } catch (err: any) {
         if (err.code === 11000) {
           console.warn(`[PDF-Extractor] ⏩ Skipping duplicate email during creation: ${data.email}`);

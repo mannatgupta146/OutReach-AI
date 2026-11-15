@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { extractFromImage } from '@/lib/ai';
-import { sanitizeTargetRole, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, resolveOptimalTargetRole } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,16 +25,30 @@ export async function POST(req: NextRequest) {
     const mimeType = file.type || 'image/png';
 
     const profile = await Profile.findOne({});
-    const candidateBio = profile?.bio || 'Not available';
+    const candidateBio = profile?.bio || 'Software Engineer with experience in web and software development.';
+    const candidateTargetRole = profile?.targetRole || 'Software Engineer';
+    const candidateTracks = (profile?.resumeTemplates || [])
+      .map((t: any) => t.roleCategory || t.name)
+      .filter(Boolean)
+      .join(', ');
 
     console.log(`[Extract-Image] 📷 Image uploaded for OCR extraction (${(base64Image.length * 0.75 / 1024).toFixed(1)} KB, MIME: ${mimeType}). Primary AI: ${primaryAI.toUpperCase()}`);
 
     // Call AI vision model
     let parsed: any = {};
     try {
-      const prompt = `Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, target job role the candidate is applying for, and any surrounding job description details). IMPORTANT: Extract the EXACT primary job title posted (e.g. "Full Stack Developer Intern", "Software Engineer"). PRESERVE internship, trainee, and entry-level terms: if the image mentions "Intern", "Internship", "Trainee", or "Associate", you MUST include "Intern" or "Trainee" in the role title (e.g. "Full Stack Developer Intern"). NEVER drop or omit "Intern" or "Trainee". If the image mentions MULTIPLE emails for the SAME job posting (e.g. "send to hr@company.com and cc person@company.com"), COMBINE them into a single comma-separated string in the email field instead of returning them as separate leads. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering candidate role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the image only mentions the recruiter's title and no specific target role, leave the target role blank ("").
+      const prompt = `Perform OCR on this image. Identify and extract all email addresses visible in the image. For each email address found, extract the corresponding context (company name, recruiter name, target job role the candidate is applying for, and any surrounding job description details). IMPORTANT: Extract the EXACT primary job title posted (e.g. "Full Stack Developer Intern", "Software Engineer"). PRESERVE internship, trainee, and entry-level terms: if the image mentions "Intern", "Internship", "Trainee", or "Associate", you MUST include "Intern" or "Trainee" in the role title (e.g. "Full Stack Developer Intern"). NEVER drop or omit "Intern" or "Trainee". If the image mentions MULTIPLE emails for the SAME job posting (e.g. "send to hr@company.com and cc person@company.com"), COMBINE them into a single comma-separated string in the email field instead of returning them as separate leads. Do not confuse the recruiter's job title (e.g. "HR", "Recruiter", "Talent Acquisition") with the Target Job Role. The Target Job Role MUST be an engineering or design candidate role. NEVER extract HR, Recruiter, Talent Acquisition, or Sourcing titles as the Target Job Role. If the image only mentions the recruiter's title and no specific target role, leave the target role blank ("").
 CRITICAL: NEVER infer or output generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com and no company is mentioned in the image, leave the company field blank ("").
-Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string (comma-separated if multiple for same job)", "company": "string (optional)", "name": "string (optional)", "role": "string (Target Job Role, or empty string)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.\n\nCANDIDATE BIO FOR ROLE MATCHING:\n${candidateBio}`;
+
+CANDIDATE PROFILE FOR ROLE MATCHING:
+- Target Job Role: ${candidateTargetRole}
+${candidateTracks ? `- Relevant Resume Tracks: ${candidateTracks}\n` : ''}- Background & Skills: ${candidateBio}
+
+CRITICAL MULTI-ROLE SELECTION RULE:
+If the image lists MULTIPLE open positions or vacancies:
+NEVER blindly pick the first role in the list. You MUST compare all listed roles against the CANDIDATE PROFILE above and dynamically select the single best matching role that aligns with the candidate's core technical discipline and target role. Preserve the exact role title and seniority (e.g. Intern, Trainee, Junior, Senior) as written in the image.
+
+Return the extracted details in JSON format exactly matching this structure: { "leads": [ { "email": "string (comma-separated if multiple for same job)", "company": "string (optional)", "name": "string (optional)", "role": "string (Target Job Role, or empty string)", "rawContext": "string (all text/job context associated with this lead)" } ] }. Ensure the JSON is valid and well-formatted.`;
       parsed = await extractFromImage(base64Image, mimeType, prompt, true, primaryAI);
       console.log(`[Extract-Image] ✅ Vision extraction completed! Detected ${parsed?.leads?.length || 0} lead record(s) in image.`);
     } catch (e: any) {
@@ -73,7 +87,14 @@ Return the extracted details in JSON format exactly matching this structure: { "
       const name = lead.name || '';
       const rawComp = lead.company || '';
       const company = !isGenericCompany(rawComp, email) ? rawComp.trim() : '';
-      const role = sanitizeTargetRole(lead.role);
+      const optimalRole = resolveOptimalTargetRole({
+        currentRole: lead.role,
+        rawContext,
+        profileTargetRole: candidateTargetRole,
+        profileBio: candidateBio,
+        resumeTemplates: profile?.resumeTemplates
+      });
+      const role = optimalRole || sanitizeTargetRole(candidateTargetRole) || '';
 
       const escapedEmail = email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       let contact = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });

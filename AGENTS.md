@@ -50,6 +50,10 @@ All generation prompts must strictly enforce these constraints via system instru
    - When no personal recruiter name is known (or if the lead name is "Hiring Team" / "Not provided"), open the email body naturally with "Hi there," or "Hello,".
    - System prompts must instruct the LLM to NEVER generate "Hi Hiring Team," or "Dear Hiring Team," in the email body, as it sounds robotic and canned. In lead records and status tables, "Hiring Team" remains as the recipient designation.
 
+8. **Dynamic Multi-Role Selection**:
+   - When a job context or hiring post announces multiple open vacancies or roles, prompts must instruct the LLM to evaluate all listed vacancies against the candidate profile (target role, bio, and resume tracks) to select the single best matching role.
+   - Prompts must remain generic and dynamic without hardcoding specific company names, hardcoded test postings, or fixed role examples.
+
 ---
 
 ## 3. Respect User Data & Custom Templates

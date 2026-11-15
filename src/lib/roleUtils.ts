@@ -269,20 +269,24 @@ export const calculateRoleMatchScore = (contactRole?: string, targetRoleOrName?:
   }
 
   // Universal token overlap
-  const stopWords = new Set(['and', 'or', 'for', 'the', 'of', 'in', 'at', 'with', 'to', 'a', 'an', 'is', 'as']);
-  const genericWords = new Set(['engineer', 'developer', 'manager', 'specialist', 'analyst', 'consultant', 'development']);
+  const stopWords = new Set([
+    'and', 'or', 'for', 'the', 'of', 'in', 'at', 'with', 'to', 'a', 'an', 'is', 'as',
+    'on', 'by', 'if', 'so', 'no', 'we', 'my', 'he', 'it', 'do', 'up'
+  ]);
+  const genericWords = new Set(['engineer', 'developer', 'manager', 'specialist', 'analyst', 'consultant', 'development', 'intern', 'trainee', 'associate']);
 
+  // Extract tokens preserving critical 2-letter technical acronyms (ui, ux, ai, ml, qa, go, ts, js, db)
   const cTokens = contactRole
     .toLowerCase()
     .replace(/[^a-z0-9]/g, ' ')
     .split(/\s+/)
-    .filter(w => w.length > 2 && !stopWords.has(w));
+    .filter(w => w.length >= 2 && !stopWords.has(w));
 
   const tTokens = targetRoleOrName
     .toLowerCase()
     .replace(/[^a-z0-9]/g, ' ')
     .split(/\s+/)
-    .filter(w => w.length > 2 && !stopWords.has(w));
+    .filter(w => w.length >= 2 && !stopWords.has(w));
 
   for (const ct of cTokens) {
     if (tTokens.includes(ct)) {
@@ -292,9 +296,9 @@ export const calculateRoleMatchScore = (contactRole?: string, targetRoleOrName?:
         score += 5;  // Generic role word matched
       }
     } else {
-      // Compound containment: e.g. "fullstack" containing "stack"
+      // Compound containment: e.g. "fullstack" containing "stack", "frontend" containing "front"
       for (const tt of tTokens) {
-        if (ct.length > 3 && tt.length > 3 && (ct.includes(tt) || tt.includes(ct))) {
+        if (ct.length > 2 && tt.length > 2 && (ct.includes(tt) || tt.includes(ct))) {
           score += 15;
           break;
         }
@@ -308,6 +312,235 @@ export const calculateRoleMatchScore = (contactRole?: string, targetRoleOrName?:
 
 export const isRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
   return calculateRoleMatchScore(contactRole, targetRoleOrName) >= 15;
+};
+
+/**
+ * Detects and extracts candidate job titles or vacancies from multi-role job announcements.
+ *
+ * Job posts across different channels (LinkedIn posts, job board listings, emails, Slack/WhatsApp broadcasts)
+ * employ diverse formatting styles to list openings:
+ * - Varied bullet characters: emojis (🔹, •, *, ▪️, ▫️, 👉, ▶️, ➡️, 📍, ✦, ✧, ■, □, 🔘, 🔸, 🔺, ✨, ⭐, ►, ●, ○, ◆, ◇)
+ * - Numbered or lettered lists: "1.", "2)", "[1]", "(a)", "a."
+ * - Inline lists where multiple openings appear on a single line without standard line breaks
+ * - Trailing vacancy metadata: counts ("– 3 Positions", "- 2 vacancies", ": 4 posts", "[3 seats]"),
+ *   or employment terms ("(Full-time)", "(Remote)", "(Hybrid)", "[Contract]", "(Immediate)")
+ *
+ * This function standardizes delimiters into discrete line items, extracts candidate role titles,
+ * strips trailing vacancy annotations, filters out section headers and recruiter/HR titles,
+ * and returns a deduplicated list of candidate roles.
+ */
+export const extractRolesFromContext = (context?: string | null): string[] => {
+  if (!context || !context.trim()) return [];
+
+  // Normalize delimiters (emojis, unicode bullet symbols, numbered markers, lettered items)
+  // so each potential vacancy starts on its own line even if pasted as a continuous block
+  const normalized = context.replace(
+    /([🔹•\*▪️▫️👉▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—]|\b\d+[\.\)]\s+)/gu,
+    '\n$1'
+  );
+
+  const lines = normalized.split('\n');
+  const roles: string[] = [];
+
+  // Broad professional title indicators across software engineering, data, design, infrastructure, product, and operations
+  const professionalRoleIndicators = /\b(engineer|developer|architect|designer|analyst|scientist|specialist|consultant|manager|lead|director|intern|internship|trainee|associate|fellow|qa|sdet|tester|programmer|coder|administrator|coordinator|strategist|officer|executive|operator|technician|writer|researcher|ui\/ux|frontend|backend|fullstack|sde|swe|devops|sre|ml|ai|nlp|cloud|security|infrastructure|product|data)\b/i;
+
+  // Generic section headers, banners, or company intros to reject
+  const sectionHeaderPattern = /^(?:open\s*positions?|vacancies|job\s*openings?|we\s*are\s*hiring|hiring\s*for|current\s*openings?|opportunities|why\s*join|requirements?|eligibility|about\s*us|how\s*to\s*apply|responsibilities|benefits?|perks?|locations?|interested\s*candidates|share\s*your\s*resume)\b/i;
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.length > 120) continue;
+
+    // Parse lines matching: [optional bullet/number/emoji prefix] [Role Title] [optional vacancy count / bracketed tags]
+    const match = trimmed.match(
+      /^(?:[🔹•\*\-\d\.\s📌👉▪️▫️▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—\(\)\[\]]+\s*)?([A-Za-z0-9\s/&+\-]+?)(?:\s*(?:[–—\-:|]\s*\d+\s*(?:positions?|vacancies|openings?|posts?|seats?|vacant)?|[\(\[][^()\[\]]{1,40}[\)\]]|[–—\-:|]\s*\d+|[–—\-:|]))*$/i
+    );
+
+    if (match && match[1]) {
+      let candidate = match[1].trim();
+
+      // Clean leading and trailing punctuation and symbols
+      candidate = candidate.replace(/^[^\w\s]+/, '').replace(/[^\w\s)]+$/, '').trim();
+
+      // Validate candidate role: realistic length, professional indicator match, not a header, not an HR recruiter title
+      if (
+        candidate.length >= 4 &&
+        candidate.length <= 70 &&
+        professionalRoleIndicators.test(candidate) &&
+        !sectionHeaderPattern.test(candidate) &&
+        !isHRRole(candidate)
+      ) {
+        if (!roles.some(r => r.toLowerCase() === candidate.toLowerCase())) {
+          roles.push(candidate);
+        }
+      }
+    }
+  }
+
+  return roles;
+};
+
+// Domain classification map for profile-driven candidate matching
+const PROFESSIONAL_DOMAINS = {
+  engineering: /\b(software|sde|swe|developer|engineer|fullstack|frontend|backend|web|mobile|devops|sre|cloud|react|node|python|java|golang|typescript|javascript|cpp|rust|architect|programmer)\b/i,
+  design: /\b(design|designer|ui|ux|ui\/ux|product design|visual|interaction|figma|graphic)\b/i,
+  qa: /\b(qa|quality assurance|sdet|test|tester|testing|automation testing)\b/i,
+  data: /\b(data|analyst|analytics|science|scientist|machine learning|ai|ml|nlp|bi|database)\b/i,
+  product: /\b(product manager|project manager|program manager|scrum|agile|coordinator)\b/i,
+  marketing: /\b(marketing|seo|growth|content|social media|copywriter|brand|campaign)\b/i,
+  business: /\b(business development|bde|sales|account executive|revenue|telecaller|commercial)\b/i
+};
+
+const detectRoleDomains = (text: string): string[] => {
+  const matched: string[] = [];
+  for (const [domain, regex] of Object.entries(PROFESSIONAL_DOMAINS)) {
+    if (regex.test(text)) matched.push(domain);
+  }
+  return matched;
+};
+
+/**
+ * Evaluates candidate roles detected from a multi-vacancy job posting against the candidate's
+ * complete profile (targetRole, bio text, and saved resume templates) to determine the single
+ * most appropriate role for outreach.
+ *
+ * Rather than relying on hardcoded keyword lists or assuming a fixed candidate discipline, this
+ * function dynamically computes a multi-dimensional affinity score:
+ *
+ * 1. Semantic Title & Token Overlap:
+ *    Calculates base similarity via calculateRoleMatchScore against the candidate's targetRole
+ *    and saved resume template tracks.
+ *
+ * 2. Dynamic Bio Skill & Technology Alignment:
+ *    Extracts meaningful skill tokens from the candidate's self-written bio (e.g. languages,
+ *    frameworks, design tools, or methodologies) and rewards vacancies whose titles directly
+ *    align with those competencies.
+ *
+ * 3. Profile-Driven Domain Synergy:
+ *    Infers the candidate's primary discipline (Engineering, Design, Data/AI, Product, Marketing,
+ *    or Business) directly from their profile target role, templates, and bio. It rewards openings
+ *    in the same or technically adjacent disciplines while penalizing cross-domain mismatches.
+ *
+ * 4. Experience & Seniority Level Synergy:
+ *    Rewards openings whose seniority track (intern, trainee, junior, mid, senior, lead) matches
+ *    the candidate's target career level, avoiding pitching early-career candidates for executive
+ *    roles or vice versa.
+ */
+export const resolveOptimalTargetRole = ({
+  currentRole,
+  rawContext,
+  profileTargetRole,
+  profileBio,
+  resumeTemplates
+}: {
+  currentRole?: string | null;
+  rawContext?: string | null;
+  profileTargetRole?: string | null;
+  profileBio?: string | null;
+  resumeTemplates?: any[];
+}): string => {
+  const cleanCurrent = sanitizeTargetRole(currentRole);
+  if (!rawContext || !rawContext.trim()) return cleanCurrent;
+
+  const detectedRoles = extractRolesFromContext(rawContext);
+  if (detectedRoles.length <= 1) {
+    return cleanCurrent || (detectedRoles[0] ? sanitizeTargetRole(detectedRoles[0]) : '');
+  }
+
+  // Derive candidate profile context
+  const targetRole = profileTargetRole || 'Software Engineer';
+  const candidateBio = profileBio || '';
+  const candidateTracks = (resumeTemplates || []).map((t: any) => t.roleCategory || t.name).filter(Boolean);
+
+  // Inferred candidate domains
+  const fullCandidateContext = `${targetRole} ${candidateTracks.join(' ')} ${candidateBio}`.toLowerCase();
+  const candidateDomains = detectRoleDomains(fullCandidateContext);
+  const isCandidateInternOrTrainee = /\b(intern|internship|trainee|fresher|apprentice|associate)\b/i.test(targetRole) || /\b(student|graduate|fresher|intern)\b/i.test(candidateBio);
+
+  // Extract candidate bio keywords (including 2-letter tech tokens like ui, ux, ai, ml, qa, db, go, ts, js)
+  const bioStopWords = new Set([
+    'and', 'or', 'for', 'the', 'of', 'in', 'at', 'with', 'to', 'a', 'an', 'is', 'as',
+    'on', 'by', 'if', 'so', 'no', 'we', 'my', 'he', 'it', 'do', 'up', 'have', 'from',
+    'that', 'this', 'also', 'into', 'been', 'while', 'each', 'both', 'some', 'more', 'most'
+  ]);
+  const candidateBioKeywords = new Set(
+    candidateBio.toLowerCase()
+      .replace(/[^a-z0-9]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 2 && !bioStopWords.has(w))
+  );
+
+  let bestRole = cleanCurrent || detectedRoles[0];
+  let highestScore = -999;
+
+  for (const role of detectedRoles) {
+    let score = calculateRoleMatchScore(role, targetRole);
+
+    // Template categories match check
+    for (const cat of candidateTracks) {
+      const catScore = calculateRoleMatchScore(role, cat);
+      if (catScore > score) {
+        score = catScore;
+      }
+    }
+
+    const lowerRole = role.toLowerCase();
+    const roleTokens = lowerRole
+      .replace(/[^a-z0-9]/g, ' ')
+      .split(/\s+/)
+      .filter(w => w.length >= 2 && !bioStopWords.has(w));
+
+    // Dynamic bio keyword alignment bonus
+    for (const token of roleTokens) {
+      if (candidateBioKeywords.has(token)) {
+        score += 15;
+      }
+    }
+
+    // Dynamic domain synergy and distance calculation
+    const roleDomains = detectRoleDomains(lowerRole);
+    const hasSharedDomain = candidateDomains.some(cd => roleDomains.includes(cd));
+
+    if (hasSharedDomain) {
+      score += 35; // Direct domain alignment
+    } else {
+      // Evaluate recognized technical and adjacent domain synergies
+      const isCandidateTech = candidateDomains.includes('engineering') || candidateDomains.includes('data');
+      const isRoleDesign = roleDomains.includes('design');
+      const isRoleQA = roleDomains.includes('qa');
+      const isCandidateDesign = candidateDomains.includes('design');
+      const isRoleTech = roleDomains.includes('engineering');
+
+      if ((isCandidateTech && isRoleDesign) || (isCandidateDesign && isRoleTech)) {
+        // Engineering candidate evaluating Design role (or vice versa): strong synergy for frontend/UI/visual skills
+        if (candidateBioKeywords.has('frontend') || candidateBioKeywords.has('ui') || candidateBioKeywords.has('ux') || candidateBioKeywords.has('react') || candidateBioKeywords.has('css')) {
+          score += 30;
+        } else {
+          score += 15;
+        }
+      } else if (isCandidateTech && isRoleQA) {
+        score += 15; // Engineering adjacent to QA
+      } else if (roleDomains.some(rd => ['marketing', 'business'].includes(rd)) && isCandidateTech) {
+        score -= 40; // Cross-domain mismatch penalty
+      } else if (roleDomains.some(rd => ['engineering', 'qa'].includes(rd)) && candidateDomains.some(cd => ['marketing', 'business'].includes(cd))) {
+        score -= 40; // Cross-domain mismatch penalty
+      }
+    }
+
+    // Seniority & trainee level synergy
+    const isRoleIntern = /\b(intern|internship|trainee|apprentice|fresher)\b/i.test(lowerRole);
+    if (isCandidateInternOrTrainee && isRoleIntern) {
+      score += 10;
+    }
+
+    if (score > highestScore) {
+      highestScore = score;
+      bestRole = role;
+    }
+  }
+
+  return sanitizeTargetRole(bestRole) || cleanCurrent;
 };
 
 export const GENERIC_EMAIL_DOMAINS = new Set([

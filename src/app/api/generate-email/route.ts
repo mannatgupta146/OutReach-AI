@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, resolveOptimalTargetRole } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,6 +49,20 @@ export async function POST(req: NextRequest) {
         contact.company = inferredCompany;
         await contact.save();
       }
+    }
+
+    // Multi-role posting re-alignment: if rawContext contains multiple listed vacancies, select the best matching role for the candidate
+    const optimalRole = resolveOptimalTargetRole({
+      currentRole: contact.role,
+      rawContext: contact.rawContext,
+      profileTargetRole: profile?.targetRole,
+      profileBio: profile?.bio,
+      resumeTemplates: profile?.resumeTemplates
+    });
+    if (optimalRole && optimalRole !== contact.role) {
+      console.log(`[Generate-Email] 🎯 Re-aligned contact role from "${contact.role}" to optimal match "${optimalRole}" based on rawContext multi-role analysis.`);
+      contact.role = optimalRole;
+      await contact.save();
     }
 
     // Template Matching Logic: Check for a 100% exact match against saved resume templates or default role
@@ -208,6 +222,7 @@ YOUR TASKS:
 WRITING RULES (follow exactly):
 - STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM"): When a recruiter's personal name is known, address them warmly (e.g. "Hi Prabal," or "Hi Jean-Luc,"). When NO personal recruiter name is provided or if the recipient is unknown, you MUST greet them with "Hi there," or "Hello,". NEVER write "Hi Hiring Team," "Dear Hiring Team," "Hello Hiring Team," or "Hi Hiring Manager," anywhere in the email body.
 - STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, DO NOT add a company suffix; format as "${tplRole} - ${candidateName}" or "Application for ${tplRole} - ${candidateName}". CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. If Target Job Role is "${tplRole}", you MUST use "${tplRole}" in the subject.
+- MULTI-ROLE CONTEXT ALIGNMENT: If the Recruiter / Job Context lists multiple open positions or vacancies, pitch specifically for "${tplRole}", which is the optimal matched role for this candidate. Do NOT pitch for unrelated or secondary roles mentioned in the context.
 - INTELLIGENT SENIORITY & LEVEL ADAPTATION: Dynamically detect the seniority level and role track (e.g. Trainee, Intern, Junior, Associate, Mid-level, Senior, Lead, Architect, Director) directly from the Target Job Role ("${tplRole}") and Context. Tailor the tone and positioning accordingly: for Trainee or Intern roles, emphasize rapid learning speed, foundational technical rigor, and eagerness to contribute; for Junior/Associate roles, highlight hands-on development capability and agility; for Senior/Lead roles, emphasize technical ownership, scalable architecture, and leadership.
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.

@@ -12,6 +12,32 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 70. Universal Multi-Vacancy Best-Fit Role Matching Architecture
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Multi-role hiring announcements and vacancy posts list multiple openings across diverse list conventions (emojis, unicode symbols, numbers, letters, inline single-line bullets).
+    2. Ingestion pipelines previously defaulted to the first listed opening regardless of candidate alignment, or relied on rigid, hardcoded role lists and prompt examples.
+    3. The system required a 100% generalized, profile-driven role evaluation engine across all ingestion pipelines (pasted text, batch processing, vision OCR and PDF uploads) and email generation without hardcoding specific company postings, fixed titles, or canned prompt examples.
+  - **Resolution**:
+    1. **Universal Multi-Role Delimiter Parsing (`extractRolesFromContext` in [`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Implemented comprehensive delimiter normalization (`context.replace(/([🔹•\*▪️▫️👉▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—]|\b\d+[\.\)]\s+)/gu, '\n$1')`) so emoji bullets, unicode markers, numbered markers and inline lists are cleanly split into distinct lines.
+       - Built regex matching to extract role titles, stripping vacancy counts (e.g. "– 3 Positions", "- 2 vacancies", ": 4 posts") and parenthetical/bracketed employment tags (`[Full-time]`, `(Remote)`, `(Hybrid)`, `(3 openings)`) while filtering out section headers and recruiter/HR titles.
+    2. **Dynamic Profile-Driven Scoring Engine (`resolveOptimalTargetRole` in [`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Upgraded tokenization in `calculateRoleMatchScore` and `resolveOptimalTargetRole` to preserve crucial 2-letter technical acronyms (`ui`, `ux`, `ai`, `ml`, `qa`, `go`, `ts`, `js`, `db`).
+       - Dynamically detects the candidate's core professional domain from their `targetRole`, saved template categories and self-written bio skills (`candidateBioKeywords`).
+       - Grants dynamic domain synergy boosts (+35 for same discipline, +30/+15 for technical adjacent tracks such as Frontend Dev <-> UI/UX Design or Software <-> QA, and -40 cross-domain mismatch penalties), ensuring accurate matching for ANY candidate profession.
+    3. **Generalized Prompt Instructions (Zero Hardcoded Examples)**:
+       - Refactored `CRITICAL MULTI-ROLE SELECTION RULE` across [`src/app/api/parse-text/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/parse-text/route.ts), [`src/app/api/process-batch/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/process-batch/route.ts), [`src/app/api/extract-image/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-image/route.ts) and [`src/app/api/extract-emails/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-emails/route.ts).
+       - Completely removed hardcoded company test strings and specific vacancy lists from prompt examples, instructing the LLM dynamically to analyze all vacancies against the candidate profile and select the optimal technical match while preserving posting title formatting.
+    4. **Email Generation Re-alignment & Context Alignment ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts))**:
+       - Added pre-check that automatically re-aligns any contact whose saved role was sub-optimal based on dynamic `rawContext` multi-role analysis prior to template matching.
+       - Cleaned `MULTI-ROLE CONTEXT ALIGNMENT` in email writing rules to pitch specifically for the optimal target role without canned role lists.
+    5. **Workspace Rule Codification ([`AGENTS.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/AGENTS.md) and [`GEMINI.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/GEMINI.md))**:
+       - Codified rule 2.8 mandating dynamic multi-role selection and prohibiting hardcoded company names, test postings, or fixed role lists in prompt engineering.
+- **Tech Stack**: Next.js App Router, Prompt Engineering, Dynamic Domain Classification, TypeScript, MongoDB.
+
+---
+
 ### 69. High-Fidelity Three.js Particle System: Anti-Aliased Radial Glow & Rich Typography
 - **What was done**:
   - **Symptom / User Requirement**:

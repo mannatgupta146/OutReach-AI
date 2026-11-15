@@ -746,6 +746,21 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   4. Retained the Manhattan bounding-box check (`Math.abs(dx) < cursorRadius && Math.abs(dy) < cursorRadius`) in `CoverParticles`, bypassing 98% of distance math and keeping CPU time under 0.05ms with idle frame sleep.
   5. Capped `dpr={[1, 1.5]}` and enabled `antialias: true` on `<Canvas>` for razor-sharp Retina typography.
 
+### BY. Universal Multi-Vacancy Best-Fit Role Matching Architecture
+- **Symptom**:
+  1. Multi-role hiring announcements and vacancy posts list multiple openings across diverse formatting styles (emojis, unicode symbols, numbers, letters, inline single-line bullets).
+  2. Ingestion pipelines previously defaulted to the first listed opening regardless of candidate alignment, or relied on rigid, hardcoded role lists and prompt examples.
+  3. The system required a 100% generalized, profile-driven role evaluation engine across all ingestion pipelines (pasted text, batch processing, vision OCR and PDF uploads) and email generation without hardcoding specific company postings, fixed titles, or canned prompt examples.
+- **Root Cause**:
+  1. Text extraction prompts lacked universal multi-role selection rules and initially used company-specific test examples.
+  2. Tokenization excluded 2-letter technical acronyms (`ui`, `ux`, `ai`, `ml`, `qa`, `go`, `ts`, `js`, `db`), hindering alignment between frontend engineering and UI/UX roles.
+- **Resolution**:
+  1. Built universal `extractRolesFromContext` in `src/lib/roleUtils.ts` with comprehensive delimiter normalization (`context.replace(/([🔹•\*▪️▫️👉▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—]|\b\d+[\.\)]\s+)/gu, '\n$1')`) to isolate all listed positions, stripping vacancy counts and bracketed employment tags (`[Full-time]`, `(Remote)`, `(3 openings)`) while filtering out section headers and recruiter/HR titles.
+  2. Built dynamic `resolveOptimalTargetRole` in `src/lib/roleUtils.ts` preserving 2-letter technical acronyms and dynamically detecting candidate domains from `profile.targetRole`, saved template categories and self-written bio skills (`candidateBioKeywords`), with dynamic synergy scoring for same-domain and technical adjacent tracks (e.g. Frontend Dev <-> UI/UX Design).
+  3. Updated `src/app/api/parse-text/route.ts`, `src/app/api/process-batch/route.ts`, `src/app/api/extract-image/route.ts` and `src/app/api/extract-emails/route.ts` with generalized `CRITICAL MULTI-ROLE SELECTION RULE` instructions without hardcoded company names or fixed vacancy lists.
+  4. Updated `src/app/api/generate-email/route.ts` with dynamic multi-role re-alignment and generalized `MULTI-ROLE CONTEXT ALIGNMENT`.
+  5. Codified rule 2.8 in `AGENTS.md` and `GEMINI.md` to permanently mandate dynamic multi-role selection and prohibit hardcoding specific company postings or canned role lists.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -793,6 +808,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 36. **Prompt-Driven Natural Salutations & "Hi Hiring Team" Elimination**: Codified prompt rules and template placeholder resolution ensuring email bodies open naturally with "Hi there," or "Hello," when no personal recruiter name is known, while maintaining "Hiring Team" strictly as the internal metadata label.
 37. **Cascading Role Substring De-escalation & Consecutive Word Deduplication**: Removed multi-pass role substitution loops that caused word compounding ("SFCC SFCC SFCC SFCC Frontend Developer Developer Developer Developer"), added consecutive duplicate word and phrase collapsing to `deduplicateEmailBody`, eliminated on-load database mutators in `contacts/route.ts` and tuned AI engine token reservation and timeouts (Groq 800 max tokens, OpenRouter 1200 max tokens, Gemini 20s timeout) to prevent 429 rate limits.
 38. **High-Fidelity Three.js Particle System: Anti-Aliased Radial Glow & Rich Typography**: Restored high particle density (4,500 plane/text, 5,000 scratch particles), applied dual `fillText` and `strokeText` (`lineWidth = 2.5`) for thick, bold, continuous typography, generated an anti-aliased 64x64 radial gradient circular alpha texture (`getCircleTexture`) eliminating raw pixel squares, retained Manhattan bounding-box checks in `CoverParticles` (< 0.05ms frame execution), and tuned `dpr={[1, 1.5]}` with `antialias: true`.
+39. **Universal Multi-Vacancy Best-Fit Role Matching Architecture**: Built universal multi-role extraction (`extractRolesFromContext`) and dynamic profile-driven scoring (`resolveOptimalTargetRole`) in `roleUtils.ts` to parse multi-vacancy postings across all formatting styles and select the single best technical role over sub-optimal openings. Preserved 2-letter technical acronyms (`ui`, `ux`, `ai`, `ml`, `qa`, `go`) and eliminated hardcoded company names, test postings and fixed role lists across system prompts in `parse-text`, `process-batch`, `extract-image`, `extract-emails` and `generate-email`. Codified permanent rule 2.8 in `AGENTS.md` and `GEMINI.md`.
 
 ---
 
