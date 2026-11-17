@@ -12,6 +12,14 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 71. OpenRouter Structured Fallback Reliability
+- Replaced the unpredictable `openrouter/free` default with configurable `inclusionai/ling-3.2-flash:free`.
+- Added response extraction, native JSON Schema formatting, required-field validation and diagnostics for selected model, actual model, provider, finish reason and latency.
+- Empty or invalid OpenRouter responses now fail immediately into the existing provider chain.
+- Added permanent `node:test` regression coverage for text, structured JSON, malformed/truncated responses, HTTP failures, timeout fallback and image input.
+- Added bounded OpenRouter 429 handling with sanitized provider error codes, retry hints and no-retry behavior for persistent or unbounded rate limits.
+- Added shared timeout budgeting and attempt-specific diagnostics for first-request and retry timeouts.
+
 ### 70. Universal Multi-Vacancy Best-Fit Role Matching Architecture
 - **What was done**:
   - **Symptom / User Requirement**:

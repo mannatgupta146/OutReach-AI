@@ -964,7 +964,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div>
                         <span className="text-[11px] font-black tracking-widest uppercase text-stone-400 mb-1.5 block">Solution</span>
                         <p className="text-sm text-stone-600 leading-relaxed font-normal">
-                          The system automatically switches to the zero-cost free router <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">openrouter/free</code> at zero cost. You can also top up credits on OpenRouter or switch to Groq via the AI selector.
+                          The system uses the configurable zero-cost OpenRouter model <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">inclusionai/ling-3.2-flash:free</code> by default. You can override it with <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">OPENROUTER_MODEL</code> or switch to Groq via the AI selector.
                         </p>
                       </div>
                     </div>

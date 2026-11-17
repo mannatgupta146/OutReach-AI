@@ -255,11 +255,11 @@ Return ONLY valid JSON in this exact format:
     const emailSchema = {
       type: "OBJECT",
       properties: {
-        name: { type: "STRING", description: "Recruiter Name (or Hiring Team)" },
-        company: { type: "STRING", description: "Company Name (or empty string if not provided)" },
-        role: { type: "STRING", description: `Target Job Role: ${tplRole}` },
-        subject: { type: "STRING", description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
-        body: { type: "STRING", description: "Full email body text only with zero commas before 'and' or 'but' (e.g. 'Kubernetes and AI/LLM' never 'Kubernetes, and')" }
+        name: { type: "STRING", minLength: 1, description: "Recruiter Name (or Hiring Team)" },
+        company: { type: "STRING", minLength: 0, description: "Company Name (or empty string if not provided)" },
+        role: { type: "STRING", minLength: 1, description: `Target Job Role: ${tplRole}` },
+        subject: { type: "STRING", minLength: 1, description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
+        body: { type: "STRING", minLength: 1, description: "Full email body text only with zero commas before 'and' or 'but' (e.g. 'Kubernetes and AI/LLM' never 'Kubernetes, and')" }
       },
       required: ["name", "company", "role", "subject", "body"]
     };

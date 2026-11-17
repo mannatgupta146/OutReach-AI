@@ -26,17 +26,310 @@ function resolveOpenRouterModel(rawModel?: string): string {
   const trimmed = (rawModel || process.env.OPENROUTER_MODEL || '').trim();
   if (
     !trimmed ||
+    trimmed === 'openrouter/free' ||
     trimmed === 'meta-llama/llama-3.3-70b-instruct:free' ||
     trimmed === 'meta-llama/llama-3.1-8b-instruct:free' ||
     trimmed === 'meta-llama/llama-3-8b-instruct:free' ||
     (trimmed.endsWith(':free') && (trimmed.includes('llama-3.3') || trimmed.includes('llama-3.1')))
   ) {
-    return 'openrouter/free';
+    return 'inclusionai/ling-3.2-flash:free';
   }
   return trimmed;
 }
 
-const OPENROUTER_FREE_MODEL = 'openrouter/free';
+const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_TIMEOUT_MS = 9000;
+type JsonSchema = Record<string, unknown>;
+type OpenRouterMessage = { role: string; content: string | Array<Record<string, unknown>> };
+
+function openRouterHeaders(apiKey: string): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`,
+    'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+    'X-Title': 'JobReach AI'
+  };
+}
+
+function toJsonSchema(schema: unknown): JsonSchema | undefined {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return undefined;
+  const converted: JsonSchema = { ...(schema as JsonSchema) };
+  if (typeof converted.type === 'string') converted.type = converted.type.toLowerCase();
+  if (converted.properties && typeof converted.properties === 'object') {
+    const properties = converted.properties as Record<string, unknown>;
+    const required = Array.isArray(converted.required)
+      ? converted.required.filter((key): key is string => typeof key === 'string')
+      : [];
+    converted.properties = Object.fromEntries(
+      Object.entries(properties).map(([key, value]) => {
+        const normalized = toJsonSchema(value) || {};
+        if (!required.includes(key)) {
+          return [key, { anyOf: [normalized, { type: 'null' }] }];
+        }
+        return [key, normalized];
+      })
+    );
+    converted.required = Object.keys(properties);
+    converted.additionalProperties = false;
+  }
+  if (converted.items) converted.items = toJsonSchema(converted.items) || converted.items;
+  if (Array.isArray(converted.anyOf)) {
+    converted.anyOf = converted.anyOf.map((item) => toJsonSchema(item) || item);
+  }
+  if (Array.isArray(converted.oneOf)) {
+    converted.oneOf = converted.oneOf.map((item) => toJsonSchema(item) || item);
+  }
+  return converted;
+}
+
+function extractOpenRouterContent(message: unknown): string {
+  if (!message || typeof message !== 'object') return '';
+  const content = (message as { content?: unknown }).content;
+  if (typeof content === 'string') return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .filter((part): part is { text: string } => Boolean(part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string'))
+      .map((part) => part.text)
+      .join('')
+      .trim();
+  }
+  return '';
+}
+
+function validateStructuredResult(result: unknown, schema?: JsonSchema): void {
+  if (!schema) {
+    if (
+      result === null ||
+      result === undefined ||
+      typeof result !== 'object' ||
+      (!Array.isArray(result) && Object.keys(result).length === 0)
+    ) {
+      throw new Error('Structured response was empty');
+    }
+    return;
+  }
+
+  const validateValue = (value: unknown, definition: JsonSchema, path: string): void => {
+    const alternatives = Array.isArray(definition.anyOf)
+      ? definition.anyOf
+      : Array.isArray(definition.oneOf) ? definition.oneOf : null;
+    if (alternatives) {
+      const matches = alternatives.filter((alternative) => {
+        try {
+          if (alternative && typeof alternative === 'object') {
+            validateValue(value, alternative as JsonSchema, path);
+            return true;
+          }
+        } catch {
+          return false;
+        }
+        return false;
+      });
+      if (matches.length === 0 || (Array.isArray(definition.oneOf) && matches.length !== 1)) {
+        throw new Error(`Structured response failed schema validation: "${path}" did not match its alternatives`);
+      }
+      return;
+    }
+    const declaredTypes = Array.isArray(definition.type)
+      ? definition.type.filter((item): item is string => typeof item === 'string').map((item) => item.toLowerCase())
+      : typeof definition.type === 'string' ? [definition.type.toLowerCase()] : [];
+    const validType =
+      declaredTypes.length === 0 || declaredTypes.some((type) =>
+        (type === 'null' && value === null) ||
+        (type === 'string' && typeof value === 'string') ||
+        (type === 'number' && typeof value === 'number' && Number.isFinite(value)) ||
+        (type === 'integer' && typeof value === 'number' && Number.isInteger(value)) ||
+        (type === 'boolean' && typeof value === 'boolean') ||
+        (type === 'array' && Array.isArray(value)) ||
+        (type === 'object' && value !== null && typeof value === 'object' && !Array.isArray(value))
+      );
+    if (!validType) throw new Error(`Structured response failed schema validation: "${path}" has type "${declaredTypes.join('|')}"`);
+
+    if (typeof value === 'string') {
+      if (definition.minLength !== undefined && value.length < Number(definition.minLength)) {
+        throw new Error(`Structured response failed schema validation: "${path}" is too short`);
+      }
+      if (definition.maxLength !== undefined && value.length > Number(definition.maxLength)) {
+        throw new Error(`Structured response failed schema validation: "${path}" is too long`);
+      }
+      if (definition.pattern !== undefined && !(new RegExp(String(definition.pattern))).test(value)) {
+        throw new Error(`Structured response failed schema validation: "${path}" does not match its pattern`);
+      }
+    }
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      throw new Error(`Structured response failed schema validation: "${path}" is not finite`);
+    }
+    if (typeof value === 'number') {
+      if (definition.minimum !== undefined && value < Number(definition.minimum)) {
+        throw new Error(`Structured response failed schema validation: "${path}" is below the minimum`);
+      }
+      if (definition.maximum !== undefined && value > Number(definition.maximum)) {
+        throw new Error(`Structured response failed schema validation: "${path}" is above the maximum`);
+      }
+    }
+    if (Array.isArray(value)) {
+      if (definition.minItems !== undefined && value.length < Number(definition.minItems)) {
+        throw new Error(`Structured response failed schema validation: "${path}" has too few items`);
+      }
+      if (definition.items && typeof definition.items === 'object') {
+        value.forEach((item, index) => validateValue(item, definition.items as JsonSchema, `${path}[${index}]`));
+      }
+      if (definition.maxItems !== undefined && value.length > Number(definition.maxItems)) {
+        throw new Error(`Structured response failed schema validation: "${path}" has too many items`);
+      }
+    }
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      const objectValue = value as Record<string, unknown>;
+      if (definition.minProperties !== undefined && Object.keys(objectValue).length < Number(definition.minProperties)) {
+        throw new Error(`Structured response failed schema validation: "${path}" has too few properties`);
+      }
+      if (definition.maxProperties !== undefined && Object.keys(objectValue).length > Number(definition.maxProperties)) {
+        throw new Error(`Structured response failed schema validation: "${path}" has too many properties`);
+      }
+      const properties = definition.properties && typeof definition.properties === 'object'
+        ? definition.properties as Record<string, unknown>
+        : {};
+      const required = Array.isArray(definition.required)
+        ? definition.required.filter((key): key is string => typeof key === 'string')
+        : [];
+      for (const key of required) {
+        if (!(key in objectValue)) throw new Error(`Structured response failed schema validation: missing required field "${path}.${key}"`);
+      }
+      if (definition.additionalProperties === false) {
+        for (const key of Object.keys(objectValue)) {
+          if (!(key in properties)) throw new Error(`Structured response failed schema validation: unexpected property "${path}.${key}"`);
+        }
+      }
+      for (const [key, property] of Object.entries(properties)) {
+        if (key in objectValue && property && typeof property === 'object') {
+          validateValue(objectValue[key], property as JsonSchema, `${path}.${key}`);
+        }
+      }
+    }
+    if (Array.isArray(definition.enum) && !definition.enum.some((allowed) => Object.is(allowed, value))) {
+      throw new Error(`Structured response failed schema validation: "${path}" has an invalid value`);
+    }
+  };
+
+  validateValue(result, schema, '$');
+}
+
+async function requestOpenRouter(
+  apiKey: string,
+  model: string,
+  messages: OpenRouterMessage[],
+  maxTokens: number,
+  schema?: JsonSchema,
+  timeoutMs = OPENROUTER_TIMEOUT_MS,
+  jsonMode = true
+): Promise<string> {
+  const responseFormat = schema
+    ? {
+        type: 'json_schema',
+        json_schema: {
+          name: 'jobreach_response',
+          strict: true,
+          schema: toJsonSchema(schema)
+        }
+      }
+    : jsonMode ? { type: 'json_object' } : undefined;
+  const startedAt = Date.now();
+  const deadline = startedAt + timeoutMs;
+  let response: Response;
+  let payload: Record<string, unknown> = {};
+  let attempts = 0;
+  while (true) {
+    const attempt = attempts + 1;
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new Error(`OpenRouter request timed out before attempt ${attempt} (total budget: ${timeoutMs}ms)`);
+    }
+    try {
+      response = await fetch(OPENROUTER_ENDPOINT, {
+        method: 'POST',
+        headers: openRouterHeaders(apiKey),
+        body: JSON.stringify({ model, messages, response_format: responseFormat, max_tokens: maxTokens }),
+        signal: AbortSignal.timeout(Math.min(timeoutMs, remainingMs))
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const elapsed = Date.now() - startedAt;
+      const isTimeout = error instanceof DOMException
+        && (error.name === 'TimeoutError' || error.name === 'AbortError');
+      const failureType = isTimeout ? 'timed out' : 'network failure';
+      console.warn(`[OpenRouter] Attempt ${attempt} ${failureType} after ${elapsed}ms (budget: ${timeoutMs}ms).`);
+      throw new Error(`OpenRouter request failed on attempt ${attempt} after ${elapsed}ms: ${message}`, { cause: error });
+    }
+    const rawBody = await response.text();
+    try {
+      payload = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
+    } catch {
+      throw new Error(`OpenRouter returned invalid response JSON (HTTP ${response.status})`);
+    }
+
+    if (response.status !== 429 || attempts > 0) break;
+    const retryAfterHeader = response.headers.get('retry-after');
+    const resetHeader = response.headers.get('x-ratelimit-reset');
+    const retryAfterSeconds = retryAfterHeader
+      ? Number(retryAfterHeader)
+      : resetHeader
+        ? Math.max(0, (Number(resetHeader) * 1000 - Date.now()) / 1000)
+        : NaN;
+    if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds > 1.5) break;
+
+    const delayMs = Math.max(250, Math.min(1500, Math.ceil(retryAfterSeconds * 1000)));
+    if (Date.now() + delayMs >= deadline) break;
+    console.warn(`[OpenRouter] HTTP 429 received. Retrying once after ${delayMs}ms based on provider rate-limit hint.`);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+    attempts++;
+  }
+  const latency = Date.now() - startedAt;
+  if (!response.ok) {
+    const errorPayload = payload.error && typeof payload.error === 'object'
+      ? payload.error as Record<string, unknown>
+      : {};
+    const providerMessage = String(errorPayload.message || 'Unknown provider error')
+      .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+      .replace(/(?:api[-_ ]?key|token|secret)[=: ]+\S+/gi, '$1 [redacted]');
+    const providerCode = typeof errorPayload.code === 'string' ? ` code=${errorPayload.code}` : '';
+    const retryAfter = response.headers.get('retry-after');
+    const retryHint = retryAfter ? ` retry-after=${retryAfter}` : '';
+    throw new Error(`OpenRouter API Error: ${response.status}${providerCode}${retryHint} ${providerMessage}`);
+  }
+
+  const choices = Array.isArray(payload.choices) ? payload.choices : [];
+  const choice = choices[0] && typeof choices[0] === 'object'
+    ? choices[0] as Record<string, unknown>
+    : {};
+  const message = choice.message && typeof choice.message === 'object'
+    ? choice.message
+    : {};
+  const providerPayload = payload.provider && typeof payload.provider === 'object'
+    ? payload.provider as Record<string, unknown>
+    : {};
+  const actualModel = typeof payload.model === 'string'
+    ? payload.model
+    : response.headers.get('x-model') || 'unknown';
+  const provider = providerPayload.name || providerPayload.id || response.headers.get('x-provider') || 'unknown';
+  const finishReason = typeof choice.finish_reason === 'string' ? choice.finish_reason : 'unknown';
+  console.log(`[OpenRouter] Selected model: ${model}`);
+  console.log(`[OpenRouter] Actual model used: ${actualModel}`);
+  console.log(`[OpenRouter] Provider: ${provider}`);
+  console.log(`[OpenRouter] Response latency: ${latency}ms`);
+  console.log(`[OpenRouter] Finish reason: ${finishReason}`);
+  console.log(`[OpenRouter] Response shape: keys=${Object.keys(payload).join(',')}, choices=${choices.length}, messageKeys=${Object.keys(message).join(',')}`);
+  const content = extractOpenRouterContent(message);
+  if (!content) {
+    if (finishReason !== 'unknown') {
+      throw new Error(`OpenRouter returned empty content (finish_reason: ${finishReason})`);
+    }
+    throw new Error('OpenRouter returned no usable message content');
+  }
+  if (finishReason !== 'unknown' && finishReason !== 'stop') {
+    throw new Error(`OpenRouter returned non-STOP finish reason: ${finishReason}`);
+  }
+  return content;
+}
 
 export async function generateText(
   prompt: string,
@@ -58,49 +351,8 @@ export async function generateText(
   let lastError: Error | null = null;
 
   const runOpenRouter = async () => {
-    console.log(`[AI Engine: generateText] ⏳ Querying OpenRouter (${openrouterModel}, Timeout: 7s)...`);
-    let response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${openrouterKey}`,
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-        'X-Title': 'JobReach AI'
-      },
-      body: JSON.stringify({
-        model: openrouterModel,
-        messages: [{ role: 'user', content: prompt }],
-        max_tokens: 400
-      }),
-      signal: AbortSignal.timeout(7000)
-    });
+    return requestOpenRouter(openrouterKey, openrouterModel, [{ role: 'user', content: prompt }], 400, undefined, OPENROUTER_TIMEOUT_MS, false);
 
-    if (!response.ok && (response.status === 402 || response.status === 404)) {
-      const fallbackModel = (openrouterModel === OPENROUTER_FREE_MODEL) ? 'meta-llama/llama-3.3-70b-instruct' : OPENROUTER_FREE_MODEL;
-      console.warn(`[AI Engine: generateText] ⚠️ OpenRouter ${response.status} for ${openrouterModel}. Immediately retrying with fallback model (${fallbackModel})...`);
-      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openrouterKey}`,
-          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-          'X-Title': 'JobReach AI'
-        },
-        body: JSON.stringify({
-          model: fallbackModel,
-          messages: [{ role: 'user', content: prompt }],
-          max_tokens: 400
-        }),
-        signal: AbortSignal.timeout(6000)
-      });
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`OpenRouter Error: ${response.status} ${errText}`);
-    }
-    const data = await response.json();
-    return data.choices?.[0]?.message?.content || '';
   };
 
   const runMistral = async () => {
@@ -483,54 +735,18 @@ export async function generateStructuredData(
   };
 
   const runOpenRouter = async () => {
-    console.log(`[AI Engine: generateStructuredData] ⏳ Querying OpenRouter (${openrouterModel}, Timeout: 14s)...`);
-    let response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${openrouterKey}`,
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-        'X-Title': 'JobReach AI'
-      },
-      body: JSON.stringify({
-        model: openrouterModel,
-        messages: [{ role: 'user', content: prompt }],
-        response_format: { type: 'json_object' },
-        max_tokens: 1200
-      }),
-      signal: AbortSignal.timeout(14000)
-    });
+    const content = await requestOpenRouter(
+      openrouterKey,
+      openrouterModel,
+      [{ role: 'user', content: prompt }],
+      1200,
+      schema
+    );
+    const result = cleanAndParseJSON(content);
+    validateStructuredResult(result, schema);
+    console.log('[OpenRouter] JSON validation: passed');
+    return result;
 
-    if (!response.ok && (response.status === 402 || response.status === 404)) {
-      const fallbackModel = (openrouterModel === OPENROUTER_FREE_MODEL) ? 'meta-llama/llama-3.3-70b-instruct' : OPENROUTER_FREE_MODEL;
-      console.warn(`[AI Engine: generateStructuredData] ⚠️ OpenRouter ${response.status} for ${openrouterModel}. Immediately attempting fallback model (${fallbackModel})...`);
-      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openrouterKey}`,
-          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-          'X-Title': 'JobReach AI'
-        },
-        body: JSON.stringify({
-          model: fallbackModel,
-          messages: [{ role: 'user', content: prompt }],
-          response_format: { type: 'json_object' },
-          max_tokens: 1200
-        }),
-        signal: AbortSignal.timeout(10000)
-      });
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`OpenRouter API Error: ${response.status} ${errText}`);
-    }
-
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content;
-    if (content) return cleanAndParseJSON(content);
-    return {};
   };
 
   const attemptOrder = primaryAI === 'openrouter'
@@ -571,8 +787,10 @@ export async function generateStructuredData(
       try {
         const result = await attempt.run();
         const duration = Date.now() - startTime;
-        if (result && (typeof result === 'object' ? Object.keys(result).length > 0 : Boolean(result))) {
-          const keys = typeof result === 'object' ? Object.keys(result).join(', ') : 'valid';
+        validateStructuredResult(result, schema);
+        const hasStructuredResult = result !== undefined && (result !== null || Boolean(schema));
+        if (hasStructuredResult) {
+          const keys = result !== null && typeof result === 'object' ? Object.keys(result).join(', ') : 'valid';
           console.log(`[AI Engine: generateStructuredData] ✅ ${stepTag} ${attempt.name} SUCCEEDED in ${duration}ms! Parsed payload keys: [${keys}]`);
           return result;
         }
@@ -779,69 +997,20 @@ export async function extractFromImage(
   };
 
   const runOpenRouter = async () => {
-    console.log(`[AI Engine: extractFromImage] ⏳ Querying OpenRouter Vision (${openrouterModel}, Timeout: 10s)...`);
-    let response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${openrouterKey}`,
-        'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-        'X-Title': 'JobReach AI'
-      },
-      body: JSON.stringify({
-        model: openrouterModel,
-        messages: [
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: prompt },
-              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
-            ]
-          }
-        ],
-        response_format: { type: 'json_object' },
-        max_tokens: 700
-      }),
-      signal: AbortSignal.timeout(10000)
-    });
+    const content = await requestOpenRouter(
+      openrouterKey,
+      openrouterModel,
+      [{
+        role: 'user',
+        content: [
+          { type: 'text', text: prompt },
+          { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
+        ]
+      }],
+      700
+    );
+    return cleanAndParseJSON(content);
 
-    if (!response.ok && (response.status === 402 || response.status === 404)) {
-      console.warn('[AI Engine: extractFromImage] ⚠️ OpenRouter Vision insufficient credits or model unavailable. Attempting free vision model...');
-      response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openrouterKey}`,
-          'HTTP-Referer': process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
-          'X-Title': 'JobReach AI'
-        },
-        body: JSON.stringify({
-          model: OPENROUTER_FREE_MODEL,
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: prompt },
-                { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
-              ]
-            }
-          ],
-          response_format: { type: 'json_object' },
-          max_tokens: 700
-        }),
-        signal: AbortSignal.timeout(8000)
-      });
-    }
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`OpenRouter Vision API Error: ${response.status} ${errText}`);
-    }
-
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content;
-    if (content) return cleanAndParseJSON(content);
-    return {};
   };
 
   const attemptOrder = primaryAI === 'openrouter'

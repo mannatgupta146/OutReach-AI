@@ -6,6 +6,13 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ## 1. Technical Design Decisions
 
+### A0. OpenRouter Structured Response Handling
+- **Decision**: Use `OPENROUTER_MODEL` with `inclusionai/ling-3.2-flash:free` as the default free model rather than the dynamic `openrouter/free` router.
+- **Rationale**: The dynamic router can select providers with different latency and structured-output behavior. OpenRouter responses now require non-empty JSON, use JSON Schema when a schema is supplied and log provider diagnostics without exposing credentials before entering the next fallback provider.
+- **Validation**: Strict schemas preserve optional fields as nullable while requiring them at the provider boundary. Returned values are recursively checked for types, required and unexpected properties, bounds, patterns and alternative schemas.
+- **Rate limits**: OpenRouter 429 responses are retried at most once only when a short provider retry hint is present. Unhinted or longer limits fail fast into the next configured provider.
+- **Timeouts**: OpenRouter retries use one total deadline rather than a fresh timeout per attempt, preventing rate-limit backoff from extending provider latency without bound.
+
 ### A. 1-Click Google OAuth 2.0 Direct Transport
 - **Decision**: Implemented 1-Click Google OAuth 2.0 direct authentication flow using `nodemailer` and server-side developer credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
 - **Rationale**: Setting up server-level OAuth credentials allows candidates to authorize Gmail outbound sending with a single click during login, seamlessly managing refresh tokens in the `Profile` document.
@@ -820,4 +827,3 @@ The following tasks are recommended next steps for developer extensions:
 - [ ] **Zustand Persistence**: Add `zustand/middleware` `persist` plugin so cached profile/contacts survive browser refresh.
 - [ ] **Managing Templates**: Add templates functionality so job seekers can switch between different AI styles (e.g. *Short Hook*, *Highly Technical*, or *Follow-up Pitch*).
 - [ ] **Outbound Inbox Reply Monitor**: Implement an IMAP-based listener daemon to query the candidate's inbox folder for recruiter reply emails and update status inside the Contact schema.
-

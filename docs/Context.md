@@ -46,3 +46,7 @@ Unlike cloud-hosted SaaS tools, OutReach AI is designed to run locally:
 - **Local Database**: Candidate profiles, resumes and contacts are stored in the user's own MongoDB database, ensuring total control over personal data.
 - **Direct API Keys**: The user connects directly to Gemini/Mistral/Groq/OpenRouter using their own API keys, preventing third parties from harvesting or training models on their resumes.
 - **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.
+
+### E. Structured AI Provider Fallbacks
+Structured requests use OpenRouter's configurable model with native JSON output when available. Responses are inspected for actual model, provider, finish reason and latency, then parsed and validated before being accepted. Empty, malformed or schema-invalid responses continue through the existing provider fallback chain.
+OpenRouter rate limits are handled conservatively: only a short explicit retry hint triggers one capped retry, otherwise the request falls through immediately. Every attempt shares the original request deadline, and timeout diagnostics include the attempt number and elapsed duration.
