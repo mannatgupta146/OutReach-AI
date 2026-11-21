@@ -48,5 +48,20 @@ Unlike cloud-hosted SaaS tools, OutReach AI is designed to run locally:
 - **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.
 
 ### E. Structured AI Provider Fallbacks
+The system employs structured schemas across primary and fallback AI providers with strict validation to prevent malformed responses.
+
+### F. Candidate Contact Credentials & Formatted Email Signatures
+Candidate contact details include international country code selection (featuring India 🇮🇳 +91 by default, top global hiring regions, and custom dial code overrides) and clean auto-spaced phone formatting. Per outbound deliverability standards, signatures display a bare contact number without redundant "Phone:" or "Contact:" labels:
+```
+Best regards,
+Mannat Gupta
+
++91 95413 43049
+
+GitHub: https://github.com/mannatgupta146
+LinkedIn: https://www.linkedin.com/in/mannatgupta146/
+Portfolio: https://man-os-dev.vercel.app/
+```
+Credentials auto-save to MongoDB with debouncing and synchronize synchronously with local storage so input is never lost across browser reloads or wizard step transitions.
 Structured requests use OpenRouter's configurable model with native JSON output when available. Responses are inspected for actual model, provider, finish reason and latency, then parsed and validated before being accepted. Empty, malformed or schema-invalid responses continue through the existing provider fallback chain.
 OpenRouter rate limits are handled conservatively: only a short explicit retry hint triggers one capped retry, otherwise the request falls through immediately. Every attempt shares the original request deadline, and timeout diagnostics include the attempt number and elapsed duration.

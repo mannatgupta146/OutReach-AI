@@ -70,9 +70,9 @@ interface AppState {
   invalidateContacts: () => void;
   invalidateProfile: () => void;
 
-  // Async loaders – idempotent (skip fetch if cache is warm)
-  loadProfile: () => Promise<void>;
-  loadContacts: () => Promise<void>;
+  // Async loaders – idempotent (skip fetch if cache is warm unless forced)
+  loadProfile: (force?: boolean) => Promise<void>;
+  loadContacts: (force?: boolean) => Promise<void>;
 }
 
 // ─── Preset labels helper ─────────────────────────────────────────────────────
@@ -100,16 +100,32 @@ export const useAppStore = create<AppState>()(
       invalidateProfile: () => set({ profileLoaded: false }),
 
       // ── Loaders ────────────────────────────────────────────────────────────────
-      loadProfile: async () => {
-        if (get().profileLoaded) return; // Cache hit – skip DB call
+      loadProfile: async (force?: boolean) => {
+        if (!force && get().profileLoaded && get().profile?.name) return; // Cache hit – skip DB call unless forced
         try {
           const res = await fetch('/api/settings', { cache: 'no-store' });
           if (res.ok) {
             const data = await res.json();
+            let countryCode = data.phoneCountryCode || '+91';
+            let phoneNum = (data.phoneNumber || '').replace(/\D/g, '');
+            if (!phoneNum && data.phone) {
+              const parts = data.phone.trim().split(/\s+/);
+              if (parts.length > 1 && parts[0].startsWith('+')) {
+                countryCode = parts[0];
+                phoneNum = parts.slice(1).join('').replace(/\D/g, '');
+              } else {
+                phoneNum = data.phone.replace(/\D/g, '');
+              }
+            }
+            const cleanPhone = phoneNum ? `${countryCode} ${phoneNum}`.trim() : (data.phone || '');
+
             set({
               profile: {
                 name: data.name || '',
                 email: data.email || '',
+                phone: cleanPhone,
+                phoneCountryCode: countryCode,
+                phoneNumber: phoneNum,
                 bio: data.bio || '',
                 targetRole: data.targetRole || '',
                 resumeName: data.resumeName || '',
@@ -132,8 +148,8 @@ export const useAppStore = create<AppState>()(
         }
       },
 
-      loadContacts: async () => {
-        if (get().contactsLoaded) return; // Cache hit – skip DB call
+      loadContacts: async (force?: boolean) => {
+        if (!force && get().contactsLoaded && get().contacts?.length > 0) return; // Cache hit – skip DB call unless forced
         try {
           const res = await fetch('/api/contacts', { cache: 'no-store' });
           if (res.ok) {

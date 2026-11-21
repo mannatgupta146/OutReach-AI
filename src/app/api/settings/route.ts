@@ -15,12 +15,26 @@ export async function GET() {
       profile = await Profile.create({ name: '', email: '', bio: '', links: [] });
     }
 
+    // Dynamic recovery: If phoneNumber is empty but profile.phone exists, parse country code and number
+    let countryCode = profile.phoneCountryCode || '+91';
+    let phoneNum = profile.phoneNumber || '';
+    if (!phoneNum && profile.phone) {
+      const parts = profile.phone.trim().split(/\s+/);
+      if (parts.length > 1 && parts[0].startsWith('+')) {
+        countryCode = parts[0];
+        phoneNum = parts.slice(1).join('').replace(/\D/g, '');
+      } else {
+        phoneNum = profile.phone.replace(/\D/g, '');
+      }
+    }
+    const cleanPhone = phoneNum ? `${countryCode} ${phoneNum}`.trim() : (profile.phone || '');
+
     return NextResponse.json({
       name: profile.name,
       email: profile.email,
-      phone: profile.phone || '',
-      phoneCountryCode: profile.phoneCountryCode || '+91',
-      phoneNumber: profile.phoneNumber || '',
+      phone: cleanPhone,
+      phoneCountryCode: countryCode,
+      phoneNumber: phoneNum,
       bio: profile.bio,
       targetRole: profile.targetRole || '',
       links: profile.links || [],

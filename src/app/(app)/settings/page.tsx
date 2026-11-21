@@ -100,6 +100,60 @@ function SettingsContent() {
   const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
   const countryDropdownRef = useRef<HTMLDivElement>(null);
+  const phoneSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const schedulePhoneSave = (cleanNum: string, activeCode: string) => {
+    if (phoneSaveTimerRef.current) clearTimeout(phoneSaveTimerRef.current);
+    phoneSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const formData = new FormData();
+        formData.append('name', profile.name || storeProfile?.name || '');
+        formData.append('email', profile.email || storeProfile?.email || '');
+        formData.append('phone', cleanNum ? `${activeCode} ${cleanNum}`.trim() : '');
+        formData.append('phoneCountryCode', activeCode);
+        formData.append('phoneNumber', cleanNum.replace(/\D/g, ''));
+        formData.append('bio', profile.bio || storeProfile?.bio || '');
+        formData.append('targetRole', profile.targetRole || storeProfile?.targetRole || '');
+        formData.append('defaultSubject', profile.defaultSubject || storeProfile?.defaultSubject || '');
+        formData.append('defaultTemplate', profile.defaultTemplate || storeProfile?.defaultTemplate || '');
+        formData.append('links', JSON.stringify(links.map(({ label, url }) => ({ label, url }))));
+        if (resumeFile) formData.append('file', resumeFile);
+
+        const res = await fetch('/api/settings', { method: 'POST', body: formData });
+        if (res.ok) {
+          const data = await res.json();
+          setStoreProfile(data.profile);
+        }
+      } catch (err) {
+        console.error('Debounced phone auto-save error:', err);
+      }
+    }, 350);
+  };
+
+  const updatePhoneStateAndSave = (digits: string, activeCode: string) => {
+    const rawDigits = digits.replace(/\D/g, '').slice(0, 15);
+    const formatted = formatPhoneNumber(rawDigits, activeCode);
+    const fullPhone = formatted ? `${activeCode} ${formatted}`.trim() : '';
+
+    setProfile(prev => ({
+      ...prev,
+      phoneNumber: formatted,
+      phoneCountryCode: activeCode,
+      phone: fullPhone
+    }));
+
+    // Synchronously update Zustand store so it writes to localStorage immediately
+    if (storeProfile) {
+      setStoreProfile({
+        ...storeProfile,
+        phoneNumber: formatted,
+        phoneCountryCode: activeCode,
+        phone: fullPhone
+      });
+    }
+
+    schedulePhoneSave(formatted, activeCode);
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -128,40 +182,19 @@ function SettingsContent() {
     setIsCustomCode(false);
     setIsCountryDropdownOpen(false);
     setCountrySearch('');
-    const rawDigits = profile.phoneNumber.replace(/\D/g, '');
-    const formatted = formatPhoneNumber(rawDigits, country.code);
-    setProfile(prev => ({
-      ...prev,
-      phoneCountryCode: country.code,
-      phoneNumber: formatted,
-      phone: formatted ? `${country.code} ${formatted}`.trim() : ''
-    }));
-    setTimeout(handleSilentSave, 50);
+    updatePhoneStateAndSave(profile.phoneNumber, country.code);
   };
 
   const handleSelectCustom = () => {
     setIsCustomCode(true);
     setIsCountryDropdownOpen(false);
     setCountrySearch('');
-    const rawDigits = profile.phoneNumber.replace(/\D/g, '');
-    const formatted = formatPhoneNumber(rawDigits, customCountryCode);
-    setProfile(prev => ({
-      ...prev,
-      phoneCountryCode: customCountryCode,
-      phoneNumber: formatted,
-      phone: formatted ? `${customCountryCode} ${formatted}`.trim() : ''
-    }));
+    updatePhoneStateAndSave(profile.phoneNumber, customCountryCode);
   };
 
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawDigits = e.target.value.replace(/\D/g, '').slice(0, 15);
     const activeCode = isCustomCode ? customCountryCode : profile.phoneCountryCode;
-    const formatted = formatPhoneNumber(rawDigits, activeCode);
-    setProfile(prev => ({
-      ...prev,
-      phoneNumber: formatted,
-      phone: formatted ? `${activeCode} ${formatted}`.trim() : ''
-    }));
+    updatePhoneStateAndSave(e.target.value, activeCode);
   };
 
   const handlePhoneKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -178,19 +211,13 @@ function SettingsContent() {
   const handlePhonePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     e.preventDefault();
     const pasteData = e.clipboardData.getData('text');
-    const rawDigits = pasteData.replace(/\D/g, '').slice(0, 15);
     const activeCode = isCustomCode ? customCountryCode : profile.phoneCountryCode;
-    const formatted = formatPhoneNumber(rawDigits, activeCode);
-    setProfile(prev => ({
-      ...prev,
-      phoneNumber: formatted,
-      phone: formatted ? `${activeCode} ${formatted}`.trim() : ''
-    }));
+    updatePhoneStateAndSave(pasteData, activeCode);
   };
 
   const handleClearPhone = () => {
-    setProfile(prev => ({ ...prev, phoneNumber: '', phone: '' }));
-    setTimeout(handleSilentSave, 50);
+    const activeCode = isCustomCode ? customCountryCode : profile.phoneCountryCode;
+    updatePhoneStateAndSave('', activeCode);
   };
 
   const handleConnectGmail = async (action: 'connect' | 'disconnect') => {
@@ -324,9 +351,9 @@ function SettingsContent() {
     return Object.values(rolesMap).sort((a, b) => b.count - a.count);
   }, [contacts]);
 
-  // Load from store on mount
+  // Load from store on mount - force fresh DB load so credentials & phone never disappear
   useEffect(() => {
-    loadProfile();
+    loadProfile(true);
     loadContacts();
   }, []);
 
@@ -352,25 +379,37 @@ function SettingsContent() {
   // Sync local form from store when store data is ready
   useEffect(() => {
     if (storeProfile) {
-      const rawCode = storeProfile.phoneCountryCode || '+91';
+      let rawCode = storeProfile.phoneCountryCode || '+91';
+      let rawDigits = (storeProfile.phoneNumber || '').replace(/\D/g, '');
+
+      // Robust fallback: If phoneNumber is empty but storeProfile.phone has value
+      if (!rawDigits && storeProfile.phone) {
+        const parts = storeProfile.phone.trim().split(/\s+/);
+        if (parts.length > 1 && parts[0].startsWith('+')) {
+          rawCode = parts[0];
+          rawDigits = parts.slice(1).join('').replace(/\D/g, '');
+        } else {
+          rawDigits = storeProfile.phone.replace(/\D/g, '');
+        }
+      }
+
       const knownCodes = ['+91', '+1', '+44', '+971', '+65', '+49', '+61', '+353', '+31', '+33', '+81'];
       const isCustom = !knownCodes.includes(rawCode);
       setIsCustomCode(isCustom);
       if (isCustom) setCustomCountryCode(rawCode);
 
-      const rawDigits = (storeProfile.phoneNumber || '').replace(/\D/g, '');
       const formattedNum = formatPhoneNumber(rawDigits, rawCode);
 
       setProfile({
-        name: storeProfile.name,
-        email: storeProfile.email,
+        name: storeProfile.name || '',
+        email: storeProfile.email || '',
         phone: formattedNum ? `${rawCode} ${formattedNum}`.trim() : (storeProfile.phone || ''),
         phoneCountryCode: rawCode,
         phoneNumber: formattedNum,
-        bio: storeProfile.bio,
+        bio: storeProfile.bio || '',
         targetRole: storeProfile.targetRole || '',
-        resumeName: storeProfile.resumeName,
-        hasResume: storeProfile.hasResume,
+        resumeName: storeProfile.resumeName || '',
+        hasResume: !!storeProfile.hasResume,
         defaultSubject: storeProfile.defaultSubject || '',
         defaultTemplate: storeProfile.defaultTemplate || '',
         hasGmailConnected: !!storeProfile.hasGmailConnected,
@@ -390,6 +429,11 @@ function SettingsContent() {
   }, [storeProfile]);
 
   const handleTabChange = (nextTab: 'profile' | 'bio' | 'links' | 'template' | 'roleTemplates') => {
+    // Auto-save silently when switching steps so no entered credentials are lost
+    if (activeTab === 'profile') {
+      handleSilentSave();
+    }
+
     // Determine the step indices for comparison
     const steps = ['profile', 'bio', 'links', 'template', 'roleTemplates'];
     const currentIdx = steps.indexOf(activeTab);
@@ -398,8 +442,8 @@ function SettingsContent() {
     // Only validate if moving forward
     if (nextIdx > currentIdx) {
       if (nextIdx >= 1) { // Moving to bio or further
-        if (!profile.name.trim() || !profile.email.trim()) {
-          setProfileMessage({ text: 'Full Name and Primary Email are required fields.', type: 'error' });
+        if (!profile.name.trim() || !profile.email.trim() || !profile.phoneNumber.trim()) {
+          setProfileMessage({ text: 'Full Name, Primary Email and Contact Phone Number are required fields.', type: 'error' });
           return;
         }
       }
@@ -700,6 +744,12 @@ function SettingsContent() {
     setSavingProfile(true);
     setProfileMessage({ text: '', type: '' });
 
+    if (!profile.name.trim() || !profile.email.trim() || !profile.phoneNumber.trim()) {
+      setProfileMessage({ text: 'Full Name, Primary Email and Contact Phone Number are required fields.', type: 'error' });
+      setSavingProfile(false);
+      return;
+    }
+
     if (isHRRole(profile.targetRole)) {
       setProfileMessage({ text: 'Target Job Role must be a technical candidate role (e.g. Full Stack & AI Engineer, Backend Engineer, Frontend Developer), not an HR or Recruiter title.', type: 'error' });
       setSavingProfile(false);
@@ -836,64 +886,149 @@ function SettingsContent() {
 
             {/* Tab Panel 1: Profile & Resume */}
             {activeTab === 'profile' && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="border-b border-card-border pb-3">
-                  <h2 className="section-title flex items-center gap-2">
-                    <User className="w-4 h-4 text-stone-700" /> Profile Details
-                  </h2>
-                  <p className="text-[13px] text-stone-500 mt-1 font-normal">Configure your credentials and upload your recruiter-facing resume.</p>
+              <div className="space-y-6 animate-fade-in max-w-3xl">
+                {/* Candidate Overview Header Card */}
+                <div className="p-5 rounded-2xl border border-stone-200/90 bg-linear-to-br from-white via-stone-50/70 to-stone-100/40 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    {/* Monogram Avatar with Status Ring */}
+                    <div className="relative shrink-0">
+                      <div className="w-13 h-13 rounded-2xl bg-linear-to-br from-stone-900 to-stone-700 text-white font-extrabold text-base flex items-center justify-center shadow-xs tracking-wider uppercase">
+                        {profile.name ? profile.name.split(' ').map(n => n[0]).join('').slice(0, 2) : 'ME'}
+                      </div>
+                      <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white flex items-center justify-center ${profile.name && profile.email && profile.phoneNumber ? 'bg-emerald-500' : 'bg-amber-400'}`}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                      </div>
+                    </div>
+
+                    {/* Candidate Identity Meta */}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-bold text-stone-900 truncate">
+                          {profile.name || 'Candidate Credentials'}
+                        </h3>
+                        {profile.name && profile.email && profile.phoneNumber ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
+                            <Check className="w-3 h-3" /> Ready for Outreach
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 shadow-2xs">
+                            <AlertCircle className="w-3 h-3" /> Profile Incomplete
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-stone-500 truncate mt-0.5 font-medium">
+                        {profile.email || 'Configure your primary email below'}
+                        {profile.phoneNumber ? (
+                          <span className="text-stone-400 font-normal ml-2">
+                            • {isCustomCode ? customCountryCode : profile.phoneCountryCode} {profile.phoneNumber}
+                          </span>
+                        ) : (
+                          <span className="text-amber-600 font-medium ml-2">
+                            • Contact phone required
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Manual Quick Save Action Button */}
+                  <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
+                    <button
+                      type="button"
+                      onClick={() => handleSilentSave()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200/90 bg-white hover:bg-stone-50 text-stone-700 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5 text-stone-500" />
+                      <span>Save Changes</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-4 max-w-xl">
-                  <div>
-                    <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-2">
-                      Full Name
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.name}
-                      onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                      onBlur={() => handleSilentSave()}
-                      className="w-full glass-input px-4 py-3 rounded-xl text-base text-stone-700 font-medium"
-                      placeholder="Name"
-                      required
-                    />
+                {/* Section 1: Candidate Contact & Signature Credentials */}
+                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
+                  <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                        <User className="w-3.5 h-3.5 text-stone-600" /> Personal Identity & Signatures
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Your credentials automatically populate cold email intros, greetings and recruiter signature blocks.
+                      </p>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-2">
-                      Primary Email (For signature references)
-                    </label>
-                    <input
-                      type="email"
-                      value={profile.email}
-                      onChange={(e) => setProfile({ ...profile, email: e.target.value.trim() })}
-                      onBlur={() => handleSilentSave()}
-                      className="w-full glass-input px-4 py-3 rounded-xl text-base text-stone-700 font-medium"
-                      placeholder="recruiter@company.com"
-                      required
-                    />
+                  {/* 2-Column Grid: Full Name & Primary Email */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Full Name */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                        Full Name <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative flex items-center">
+                        <User className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={profile.name}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setProfile(prev => ({ ...prev, name: val }));
+                            if (storeProfile) setStoreProfile({ ...storeProfile, name: val });
+                          }}
+                          onBlur={() => handleSilentSave()}
+                          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
+                          placeholder="e.g. Mannat Gupta"
+                          required
+                        />
+                      </div>
+                      <span className="text-[11px] text-stone-400 font-normal">Used in greeting intros and email sign-offs</span>
+                    </div>
+
+                    {/* Primary Email */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                        Primary Email <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative flex items-center">
+                        <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
+                        <input
+                          type="email"
+                          value={profile.email}
+                          onChange={(e) => {
+                            const val = e.target.value.trim();
+                            setProfile(prev => ({ ...prev, email: val }));
+                            if (storeProfile) setStoreProfile({ ...storeProfile, email: val });
+                          }}
+                          onBlur={() => handleSilentSave()}
+                          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
+                          placeholder="e.g. mannatgupta146@gmail.com"
+                          required
+                        />
+                      </div>
+                      <span className="text-[11px] text-stone-400 font-normal">Sender address referenced in signature footers</span>
+                    </div>
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider">
-                        Contact / Phone Number (For signature)
+                  {/* Phone Number Section with Live Signature Preview Pill */}
+                  <div className="space-y-2 pt-2 border-t border-stone-100">
+                    <div className="flex items-center justify-between">
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                        Contact / Phone Number <span className="text-red-500">*</span>
                       </label>
                       {profile.phoneNumber ? (
-                        <span className="text-[11px] font-semibold text-stone-700 bg-stone-100 border border-stone-200/90 px-2.5 py-0.5 rounded-md flex items-center gap-1.5 shadow-2xs">
+                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-medium text-emerald-800 shadow-2xs">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                          Signature: <span className="font-bold text-stone-900">{isCustomCode ? customCountryCode : profile.phoneCountryCode} {profile.phoneNumber}</span>
-                        </span>
+                          <span className="text-emerald-700">Signature:</span>
+                          <span className="font-bold text-emerald-950">{isCustomCode ? customCountryCode : profile.phoneCountryCode} {profile.phoneNumber}</span>
+                        </div>
                       ) : (
-                        <span className="text-[11px] text-stone-400 font-normal">
-                          Optional • Appears in email signature
+                        <span className="text-[11px] text-amber-600 font-medium flex items-center gap-1">
+                          <AlertCircle className="w-3 h-3" /> Required for email signature
                         </span>
                       )}
                     </div>
 
-                    {/* Unified Single Input Group */}
-                    <div className="relative flex items-center w-full rounded-xl border border-[#e6e2d3] bg-white transition-all duration-150 focus-within:border-primary shadow-2xs">
+                    {/* Unified Country Code + Phone Number Input Box */}
+                    <div className="relative flex items-center w-full min-h-12 rounded-xl border border-stone-200 bg-stone-50/50 hover:bg-stone-50/80 focus-within:bg-white focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-200/50 transition-all shadow-2xs">
                       {/* Country Code Trigger & Dropdown */}
                       <div className="relative shrink-0" ref={countryDropdownRef}>
                         <button
@@ -902,16 +1037,16 @@ function SettingsContent() {
                             setIsCountryDropdownOpen(!isCountryDropdownOpen);
                             setCountrySearch('');
                           }}
-                          className="flex items-center gap-1.5 px-3.5 py-3 hover:bg-stone-50 transition-colors text-sm font-semibold text-stone-700 cursor-pointer select-none rounded-l-xl focus:outline-none"
+                          className="flex items-center gap-1.5 ml-1.5 my-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-200 text-xs font-bold text-stone-800 cursor-pointer select-none transition-all shadow-2xs focus:outline-none"
                         >
                           <span className="text-base leading-none">{activeCountry.flag}</span>
-                          <span className="text-stone-900 font-bold tracking-tight">{isCustomCode ? (customCountryCode || '+') : activeCountry.code}</span>
+                          <span className="font-bold text-stone-800 tracking-tight">{isCustomCode ? (customCountryCode || '+') : activeCountry.code}</span>
                           <ChevronDown className={`w-3.5 h-3.5 text-stone-400 transition-transform duration-200 ${isCountryDropdownOpen ? 'rotate-180' : ''}`} />
                         </button>
 
                         {/* Dropdown Popover */}
                         {isCountryDropdownOpen && (
-                          <div className="absolute top-full left-0 mt-1.5 w-72 max-h-72 overflow-hidden bg-white rounded-2xl shadow-xl border border-stone-200/90 z-50 flex flex-col animate-fade-in">
+                          <div className="absolute top-full left-0 mt-1.5 w-68 max-h-72 overflow-hidden bg-white rounded-xl shadow-xl border border-stone-200/90 z-50 flex flex-col animate-fade-in">
                             {/* Search box inside popover */}
                             <div className="p-2 border-b border-stone-100 bg-stone-50/70">
                               <div className="relative flex items-center">
@@ -936,10 +1071,10 @@ function SettingsContent() {
                                     key={c.code + c.name}
                                     type="button"
                                     onClick={() => handleSelectCountry(c)}
-                                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer text-left ${isSelected ? 'bg-stone-100 text-stone-900 font-bold' : 'text-stone-700 hover:bg-stone-50'}`}
+                                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${isSelected ? 'bg-stone-100 text-stone-900 font-bold' : 'text-stone-700 hover:bg-stone-50'}`}
                                   >
-                                    <div className="flex items-center gap-2.5 truncate">
-                                      <span className="text-base">{c.flag}</span>
+                                    <div className="flex items-center gap-2 truncate">
+                                      <span className="text-sm">{c.flag}</span>
                                       <span className="truncate">{c.name}</span>
                                     </div>
                                     <span className="text-[11px] font-semibold text-stone-500 shrink-0 ml-2">{c.code}</span>
@@ -952,10 +1087,10 @@ function SettingsContent() {
                                 <button
                                   type="button"
                                   onClick={handleSelectCustom}
-                                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer text-left ${isCustomCode ? 'bg-stone-100 text-stone-900 font-bold' : 'text-stone-700 hover:bg-stone-50'}`}
+                                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer text-left ${isCustomCode ? 'bg-stone-100 text-stone-900 font-bold' : 'text-stone-700 hover:bg-stone-50'}`}
                                 >
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="text-base">🌍</span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm">🌍</span>
                                     <span>Custom Country Code</span>
                                   </div>
                                   <span className="text-[11px] font-semibold text-stone-400">+xxx</span>
@@ -966,12 +1101,9 @@ function SettingsContent() {
                         )}
                       </div>
 
-                      {/* 1px Vertical Divider */}
-                      <div className="h-6 w-px bg-stone-200 shrink-0" />
-
-                      {/* Inline Custom Code Input if custom is selected */}
+                      {/* Inline Custom Code Input */}
                       {isCustomCode && (
-                        <div className="pl-2 shrink-0 flex items-center">
+                        <div className="pl-1 shrink-0 flex items-center">
                           <input
                             type="text"
                             inputMode="tel"
@@ -981,12 +1113,7 @@ function SettingsContent() {
                               const digits = raw.replace(/\D/g, '');
                               const codeVal = digits ? `+${digits}` : (raw.startsWith('+') ? '+' : '');
                               setCustomCountryCode(codeVal);
-                              const cleanNum = profile.phoneNumber ? profile.phoneNumber.replace(/\D/g, '') : '';
-                              setProfile(prev => ({
-                                ...prev,
-                                phoneCountryCode: codeVal,
-                                phone: cleanNum ? `${codeVal} ${cleanNum}`.trim() : ''
-                              }));
+                              updatePhoneStateAndSave(profile.phoneNumber, codeVal);
                             }}
                             onKeyDown={(e) => {
                               if (!/^[0-9+]$/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter'].includes(e.key) && !e.ctrlKey && !e.metaKey) {
@@ -995,7 +1122,7 @@ function SettingsContent() {
                             }}
                             onBlur={() => handleSilentSave()}
                             placeholder="+xxx"
-                            className="w-16 px-2.5 py-1 text-xs font-bold text-stone-800 bg-stone-100/90 rounded-lg border border-stone-200 outline-none focus:border-stone-400"
+                            className="w-14 px-2 py-1 text-xs font-bold text-stone-800 bg-white rounded-md border border-stone-200 outline-none focus:border-stone-400 text-center shadow-2xs"
                             maxLength={5}
                           />
                         </div>
@@ -1012,9 +1139,10 @@ function SettingsContent() {
                           onKeyDown={handlePhoneKeyDown}
                           onPaste={handlePhonePaste}
                           onBlur={() => handleSilentSave()}
-                          className="w-full bg-transparent px-3.5 py-3 text-base text-stone-800 font-medium tracking-wide outline-none placeholder:text-stone-400 placeholder:font-normal placeholder:tracking-normal"
+                          className="w-full bg-transparent pl-2.5 pr-3 py-2.5 text-sm sm:text-base text-stone-800 font-medium tracking-wide outline-none placeholder:text-stone-400 placeholder:font-normal placeholder:tracking-normal"
                           placeholder={activeCountry.code === '+1' ? 'e.g. 987 654 3210' : 'e.g. 98765 43210'}
                           maxLength={16}
+                          required
                         />
                       </div>
 
@@ -1023,89 +1151,113 @@ function SettingsContent() {
                         <button
                           type="button"
                           onClick={handleClearPhone}
-                          className="mr-3 p-1 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer shrink-0"
-                          title="Clear number"
+                          className="mr-3 p-1 rounded-md text-stone-400 hover:text-stone-700 hover:bg-stone-200/60 transition-colors cursor-pointer shrink-0"
+                          title="Clear phone number"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
-                    <p className="text-[11px] text-stone-400 mt-1.5 font-normal">
-                      Formatted automatically in outreach email signatures between your name and portfolio/social links.
-                    </p>
-                  </div>
 
-                  {/* Direct Connector Card */}
-                  <div className="p-4.5 rounded-2xl border border-stone-200/80 bg-linear-to-b from-white to-stone-50/80 shadow-xs space-y-3.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-stone-50 border border-stone-200/80 shadow-xs flex items-center justify-center shrink-0">
-                          <img src="/gmail-icon.svg" alt="Gmail" className="w-5 h-5 shrink-0 object-contain" />
-                        </div>
-                        <div>
-                          <h4 className="text-xs font-extrabold text-stone-900 uppercase tracking-wider">Direct Email Connector</h4>
-                          <p className="text-[11px] text-stone-500 font-medium">
-                            {profile.authProvider === 'smtp' ? 'Direct Gmail SMTP Transport (High Speed)' : '1-Click Google OAuth Transport'}
-                          </p>
-                        </div>
-                      </div>
-                      <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${profile.hasGmailConnected
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-stone-100 text-stone-600 border border-stone-200'
-                        }`}>
-                        {profile.hasGmailConnected && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
-                        {profile.hasGmailConnected ? 'Gmail Connected' : 'Disconnected'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-stone-100">
-                      <p className="text-[12px] text-stone-600 font-medium max-w-sm">
-                        {profile.hasGmailConnected
-                          ? (profile.authProvider === 'smtp'
-                              ? 'Your Gmail account is verified and sending via high-speed Direct SMTP App Password.'
-                              : 'Your Gmail account is authorized for direct email sending.')
-                          : 'Connect your account to send outreach emails directly via 1-Click Google OAuth.'}
-                      </p>
-                      {profile.hasGmailConnected ? (
-                        <button
-                          type="button"
-                          disabled={isConnectingGmail}
-                          onClick={() => handleConnectGmail('disconnect')}
-                          className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer"
-                        >
-                          Disconnect Account
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={isConnectingGmail}
-                          onClick={() => handleConnectGmail('connect')}
-                          className="inline-flex items-center justify-center gap-2.5 px-4.5 py-2.5 rounded-xl text-xs font-bold bg-white hover:bg-stone-50 text-stone-900 border border-stone-300 shadow-2xs hover:shadow-xs transition-all duration-200 cursor-pointer active:scale-98 whitespace-nowrap shrink-0"
-                        >
-                          {isConnectingGmail ? (
-                            <Loader2 className="w-4 h-4 animate-spin text-stone-600" />
-                          ) : (
-                            <img src="/gmail-icon.svg" alt="Gmail" className="w-5 h-5 shrink-0 object-contain" />
-                          )}
-                          <span className="whitespace-nowrap">{isConnectingGmail ? 'Connecting...' : 'Connect Gmail'}</span>
-                        </button>
-                      )}
+                    <div className="flex items-center gap-1.5 text-[11px] text-stone-500 font-normal">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                      <span>Cold outreach standard: Formatted as a bare contact number without redundant &quot;Phone:&quot; label.</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-card-border max-w-xl">
-                  <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-2">
-                    Resume Attachment
-                  </label>
-                  <p className="text-[13px] text-stone-500 mb-3 font-normal">Upload a PDF file. This is automatically attached to outgoing emails.</p>
+                {/* Section 2: Direct Email Connector Card */}
+                <div className="p-5 rounded-2xl border border-stone-200/90 bg-white shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-xl bg-stone-50 border border-stone-200/90 shadow-2xs flex items-center justify-center shrink-0">
+                        <img src="/gmail-icon.svg" alt="Gmail" className="w-5 h-5 shrink-0 object-contain" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">Direct Email Connector</h4>
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${
+                            profile.hasGmailConnected
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : 'bg-stone-100 text-stone-600 border border-stone-200'
+                          }`}>
+                            {profile.hasGmailConnected && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
+                            {profile.hasGmailConnected ? 'Connected' : 'Disconnected'}
+                          </span>
+                        </div>
+                        <p className="text-xs text-stone-500 mt-0.5">
+                          {profile.authProvider === 'smtp' ? 'Direct Gmail SMTP Transport (High Speed Dispatch)' : 'Google OAuth 2.0 Secure Transport'}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
 
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    <div className="flex-1 border border-card-border rounded-xl px-4 py-3 text-sm bg-stone-50 text-stone-755 truncate flex items-center gap-2 shadow-2xs">
-                      <FileText className="w-4 h-4 text-stone-600 shrink-0" />
-                      <span className="font-semibold text-stone-850 text-xs truncate">
-                        {resumeFile ? resumeFile.name : (profile.hasResume ? profile.resumeName || 'resume.pdf (Saved)' : 'No resume uploaded yet')}
+                  <div className="p-3.5 rounded-xl bg-stone-50/70 border border-stone-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-xs text-stone-600 font-medium max-w-md leading-relaxed">
+                      {profile.hasGmailConnected
+                        ? (profile.authProvider === 'smtp'
+                            ? 'Your Gmail credentials are authenticated and active for high-speed direct outreach dispatch.'
+                            : 'Your Google OAuth account is authorized to send cold outreach emails directly from your inbox.')
+                        : 'Authorize your Gmail account to send high-deliverability recruiter cold emails directly.'}
+                    </p>
+                    {profile.hasGmailConnected ? (
+                      <button
+                        type="button"
+                        disabled={isConnectingGmail}
+                        onClick={() => handleConnectGmail('disconnect')}
+                        className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200 bg-white hover:bg-stone-100 text-stone-700 shadow-2xs hover:shadow-xs transition-all cursor-pointer shrink-0"
+                      >
+                        Disconnect Account
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isConnectingGmail}
+                        onClick={() => handleConnectGmail('connect')}
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-stone-900 hover:bg-stone-800 text-white shadow-2xs hover:shadow-xs transition-all cursor-pointer shrink-0"
+                      >
+                        {isConnectingGmail ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-stone-300" />
+                        ) : (
+                          <img src="/gmail-icon.svg" alt="Gmail" className="w-4 h-4 shrink-0 object-contain" />
+                        )}
+                        <span>{isConnectingGmail ? 'Connecting...' : 'Connect Gmail'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Section 3: Default Resume Vault Card */}
+                <div className="p-5 rounded-2xl border border-stone-200/90 bg-white shadow-2xs space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                        <FileText className="w-3.5 h-3.5 text-stone-600" /> Default Recruiter Resume PDF
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        This document is automatically attached as a PDF to all recruiter pitches.
+                      </p>
+                    </div>
+                    {profile.hasResume && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                        <Check className="w-3 h-3" /> Attached
                       </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+                    <div className="flex-1 border border-stone-200/90 rounded-xl px-4 py-2.5 bg-stone-50/70 flex items-center gap-2.5 shadow-2xs truncate">
+                      <div className="w-7 h-7 rounded-lg bg-red-50 border border-red-200 flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4 text-red-600" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-stone-800 truncate">
+                          {resumeFile ? resumeFile.name : (profile.hasResume ? profile.resumeName || 'resume.pdf (Saved)' : 'No resume uploaded yet')}
+                        </p>
+                        <p className="text-[10px] text-stone-400">
+                          {resumeFile ? 'Ready to upload on save' : (profile.hasResume ? 'Stored securely in database' : 'PDF format up to 5MB')}
+                        </p>
+                      </div>
                     </div>
 
                     <div className="relative cursor-pointer shrink-0">
@@ -1113,13 +1265,13 @@ function SettingsContent() {
                         type="file"
                         accept="application/pdf"
                         onChange={(e) => setResumeFile(e.target.files?.[0] || null)}
-                        className="absolute inset-0 opacity-0 cursor-pointer"
+                        className="absolute inset-0 opacity-0 cursor-pointer z-10"
                       />
                       <button
                         type="button"
-                        className="w-full sm:w-auto px-5 py-3 rounded-xl text-xs font-bold border border-card-border bg-[#f5f2e5] hover:bg-[#eae7d9] text-stone-900 transition-all cursor-pointer shadow-2xs"
+                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs font-bold border border-stone-200 bg-white hover:bg-stone-50 text-stone-800 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
                       >
-                        Choose File
+                        {profile.hasResume ? 'Replace PDF' : 'Upload Resume'}
                       </button>
                     </div>
                   </div>

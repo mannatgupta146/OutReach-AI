@@ -12,22 +12,32 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
-### 72. Candidate Phone & Country Code Profile Architecture and Formatted Email Signatures
+### 72. Candidate Phone & Country Code Profile Architecture, Reload Persistence and Redesigned Credentials UI
 - **What was done**:
   - **Symptom / User Requirement**:
     1. Candidate contact phone numbers were not supported in the profile configuration or email signatures.
-    2. Outbound email signatures displayed links immediately abutting the candidate name without contact details or clean visual paragraph breaks.
-    3. Required country code selection (featuring India 🇮🇳 +91 by default, other international codes and custom code input), phone number persistence in profile details and signature formatting with clean spacing: `Best regards,\n[Name]\n\n[Contact]\n\n[Links]`.
+    2. Phone numbers were disappearing on browser page reload due to cache desynchronization between Zustand store and MongoDB API responses.
+    3. Profile details credentials UI was visually plain, bare and lacked modern structure.
+    4. Outbound email signatures displayed links immediately abutting the candidate name without contact details or clean visual paragraph breaks.
+    5. Required country code selection (featuring India 🇮🇳 +91 by default, other international codes and custom code input), phone number persistence across browser reloads and signature formatting with clean spacing: `Best regards,\n[Name]\n\n[Contact]\n\n[Links]`.
   - **Resolution**:
     1. **Profile Schema & Store Persistence ([`src/models/Profile.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/models/Profile.ts) and [`src/store/appStore.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/store/appStore.ts))**:
        - Added `phone`, `phoneCountryCode` and `phoneNumber` fields to `IProfile` and `ProfileSchema` with default `phoneCountryCode: '+91'`.
-       - Updated `Profile` TypeScript interface in Zustand store.
+       - Updated `Profile` TypeScript interface and `loadProfile` in Zustand store to map all phone fields from MongoDB responses.
+       - Added dynamic fallback recovery: if `phoneNumber` was omitted in cached records but `phone` contains dial code and digits, the store and backend extract and restore them automatically.
+       - Enabled synchronous store updates on keystroke so browser `localStorage` holds the contact digits immediately before any reload or unload occurs.
     2. **Settings API Routing ([`src/app/api/settings/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/settings/route.ts))**:
-       - Enabled `phone`, `phoneCountryCode` and `phoneNumber` in `GET` responses and `POST` multipart form processing and response payloads.
-    3. **Settings Hub Credentials UI ([`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/settings/page.tsx))**:
-       - Built a unified single-container input group matching Full Name and Email fields in height, corner radius (`rounded-xl`), and focus ring.
-       - Implemented compact country trigger (`[ 🇮🇳 +91 ▾ ]`) with searchable popover dropdown featuring flags, country names, and dial codes.
-       - Added 1px vertical divider, auto-spaced readable phone formatting (`98765 43210` for India, `987 654 3210` for US/CA), inline custom code support with earth emoji 🌍 (`+xxx`), one-tap clear button (`✕`), strict numeric validation (`onKeyDown` non-numeric blocking, `onPaste` regex stripping, `replace(/\D/g, '')`, HTML5 `inputMode="numeric"`, `pattern="[0-9]*"`), and live pulse signature preview badge.
+       - Enabled `phone`, `phoneCountryCode` and `phoneNumber` in `GET` responses with fallback regex parsing and `POST` multipart form processing and response payloads.
+       - Sanitized all incoming phone numbers with non-digit stripping (`.replace(/\D/g, '')`).
+    3. **Redesigned Settings Hub Credentials UI ([`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/settings/page.tsx))**:
+       - **Candidate Identity Hero Banner**: Monogram avatar (`MG` / initials) with live status ring, full name title, email subtitle, readiness pill (`● Ready for Outreach` / `● Profile Incomplete` based on name, email and phone presence), and a quick "Save Changes" action button.
+       - **Personal & Contact Credentials Card**: Structured 2-column grid for Full Name and Primary Email with custom leading icons (`User` and `Mail`), plus a direct contact section with a live emerald preview badge (`● Signature: +91 95413 43049`).
+       - **Strict Phone Requirement Validation**: Enforced contact phone number as a strictly required credential (`*`) in Step 1 wizard navigation (`handleTabChange`), form submission (`handleProfileSave`) and input tags (`required`).
+       - **Tailwind Canonical Classes**: Replaced arbitrary class `min-h-[48px]` with canonical `min-h-12`.
+       - **Integrated Country Selector**: Embedded country trigger (`[ 🇮🇳 +91 ▾ ]`) with searchable popover dropdown, auto-spaced phone formatting (`95413 43049` for India, `987 654 3210` for US/CA), inline custom code support with earth emoji 🌍 (`+xxx`), one-tap clear button (`✕`), strict numeric validation, and responsive focus rings.
+       - **Direct Email Connector Card**: Redesigned Gmail connection status card with transport protocol details (Direct SMTP / OAuth 2.0), live status badge, and clear action button.
+       - **Default Resume Vault Card**: Enhanced PDF container with red document icon, saved status indicators, and styled "Replace PDF" / "Upload Resume" button.
+       - **Debounced Auto-Save & Tab Sync**: 350ms debounced auto-saving on typing and instant background saving during tab navigation (`handleTabChange`).
     4. **Formatted Email Signature Architecture ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts) and [`src/app/api/generate-default-template/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-default-template/route.ts))**:
        - Configured formatted signature blocks featuring clean double line breaks between name, phone and links:
          ```
