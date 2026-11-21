@@ -99,7 +99,6 @@ function SettingsContent() {
   const [isConnectingGmail, setIsConnectingGmail] = useState(false);
   const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
-  const [isSavedFeedback, setIsSavedFeedback] = useState(false);
   const countryDropdownRef = useRef<HTMLDivElement>(null);
   const phoneSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -888,81 +887,6 @@ function SettingsContent() {
             {/* Tab Panel 1: Profile & Resume */}
             {activeTab === 'profile' && (
               <div className="space-y-6 animate-fade-in max-w-3xl">
-                {/* Candidate Overview Header Card */}
-                <div className="p-5 rounded-2xl border border-stone-200/90 bg-linear-to-br from-white via-stone-50/70 to-stone-100/40 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
-                    {/* Monogram Avatar with Status Ring */}
-                    <div className="relative shrink-0">
-                      <div className="w-12 h-12 rounded-2xl bg-stone-900 border border-stone-800 flex items-center justify-center shadow-xs tracking-wider uppercase">
-                        <span className="avatar-monogram font-extrabold text-sm" style={{ color: '#faf8f0' }}>
-                          {profile.name ? profile.name.trim().split(/\s+/).map(n => n[0]).join('').slice(0, 2) : 'ME'}
-                        </span>
-                      </div>
-                      <div
-                        className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shadow-2xs ${profile.name && profile.email && profile.phoneNumber ? 'bg-emerald-500' : 'bg-amber-400'}`}
-                        style={{ borderColor: '#ffffff' }}
-                      >
-                        <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
-                      </div>
-                    </div>
-
-                    {/* Candidate Identity Meta */}
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-base font-bold text-stone-900 truncate">
-                          {profile.name || 'Candidate Credentials'}
-                        </h3>
-                        {profile.name && profile.email && profile.phoneNumber ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 shadow-2xs">
-                            <Check className="w-3 h-3" /> Ready for Outreach
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 shadow-2xs">
-                            <AlertCircle className="w-3 h-3" /> Profile Incomplete
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-stone-500 truncate mt-0.5 font-medium">
-                        {profile.email || 'Configure your primary email below'}
-                        {profile.phoneNumber ? (
-                          <span className="text-stone-400 font-normal ml-2">
-                            • {isCustomCode ? customCountryCode : profile.phoneCountryCode} {profile.phoneNumber}
-                          </span>
-                        ) : (
-                          <span className="text-amber-600 font-medium ml-2">
-                            • Contact phone required
-                          </span>
-                        )}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Manual Quick Save Action Button */}
-                  <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setIsSavedFeedback(true);
-                        await handleSilentSave();
-                        setTimeout(() => setIsSavedFeedback(false), 1800);
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200/90 bg-white hover:bg-stone-50 text-stone-700 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
-                    >
-                      {isSavedFeedback ? (
-                        <>
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span className="text-emerald-700 font-bold">Saved!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Save className="w-3.5 h-3.5 text-stone-500" />
-                          <span>Save Changes</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </div>
-
                 {/* Section 1: Candidate Contact & Signature Credentials */}
                 <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
                   <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
@@ -1300,40 +1224,65 @@ function SettingsContent() {
 
             {/* Tab Panel 2: Biography Details */}
             {activeTab === 'bio' && (
-              <div className="space-y-6 animate-fade-in h-full flex flex-col">
-                <div className="border-b border-card-border pb-3 shrink-0">
-                  <h2 className="section-title flex items-center gap-2">
-                    <Briefcase className="w-4 h-4 text-stone-700" /> Biography Details
-                  </h2>
-                  <p className="text-[13px] text-stone-500 mt-1 font-normal">Outline your skills, target job titles, and experiences. The copywriter uses this context to personalize outreach pitches.</p>
-                </div>
+              <div className="space-y-6 animate-fade-in max-w-3xl">
+                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
+                  <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                        <Briefcase className="w-3.5 h-3.5 text-stone-600" /> Candidate Biography &amp; Target Role
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Outline your skills, target job title and engineering experience used by the AI copywriter.
+                      </p>
+                    </div>
+                  </div>
 
-                <div className="flex-1 min-h-0 pt-2">
-                  <textarea
-                    value={profile.bio}
-                    onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
-                    onBlur={() => handleSilentSave()}
-                    className="w-full h-40 glass-input px-4 py-3.5 rounded-xl text-base font-sans leading-relaxed text-stone-700 resize-none font-normal"
-                    placeholder="Tell the AI copywriter about yourself. Outline your engineering stack, years of experience, target roles, and highlights. This acts as the source context for email personalization."
-                    required
-                  />
+                  <div className="space-y-4">
+                    {/* Target Job Role */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                          Target Job Role <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[11px] text-stone-400 font-normal">Primary engineering discipline</span>
+                      </div>
+                      <div className="relative flex items-center">
+                        <Target className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={profile.targetRole}
+                          onChange={(e) => setProfile({ ...profile, targetRole: e.target.value })}
+                          onBlur={() => handleSilentSave()}
+                          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
+                          placeholder="e.g. Full Stack &amp; AI Engineer"
+                          required
+                        />
+                      </div>
+                      <span className="text-[11px] text-stone-400 font-normal">Applied across cold email positioning and Analytics tracking</span>
+                    </div>
 
-                  <div className="mt-4">
-                    <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-2">
-                      Target Job Role <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="text"
-                      value={profile.targetRole}
-                      onChange={(e) => setProfile({ ...profile, targetRole: e.target.value })}
-                      onBlur={() => handleSilentSave()}
-                      className="w-full glass-input px-4 py-3 rounded-xl text-sm font-medium text-stone-700"
-                      placeholder="e.g. Full Stack & AI Developer"
-                      required
-                    />
-                    <p className="text-[11px] text-stone-400 mt-1.5 ml-1">
-                      This target role will be applied in Analytics only if a recruiter's title is detected.
-                    </p>
+                    {/* Candidate Bio Textarea */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                          Candidate Biography &amp; Technical Stack <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[11px] text-stone-400 font-normal">Source context for AI</span>
+                      </div>
+                      <textarea
+                        value={profile.bio}
+                        onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+                        onBlur={() => handleSilentSave()}
+                        rows={7}
+                        className="w-full p-3.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400 leading-relaxed resize-y"
+                        placeholder="Tell the AI copywriter about yourself. Outline your engineering stack, years of experience, target roles and highlights. This acts as the source context for email personalization."
+                        required
+                      />
+                      <div className="flex items-center gap-1.5 text-[11px] text-stone-500 font-normal">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span>Tip: Mention your primary frameworks, database systems and notable achievements for higher email conversion.</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1341,100 +1290,114 @@ function SettingsContent() {
 
             {/* Tab Panel 3: Signature Links */}
             {activeTab === 'links' && (
-              <div className="space-y-6 animate-fade-in h-full flex flex-col">
-                <div className="border-b border-card-border pb-3 shrink-0">
-                  <h2 className="section-title flex items-center gap-2">
-                    <Link2 className="w-4 h-4 text-stone-700" /> Signature Links
-                  </h2>
-                  <p className="text-[13px] text-stone-500 mt-1 font-normal">Select suggestions or add custom links for signatures.</p>
-                </div>
-
-                <div className="flex-1 min-h-0 pt-2 overflow-y-auto pr-2 custom-scrollbar">
-                  {/* Quick-add suggestions */}
-                  <div className="flex flex-wrap gap-1.5 mb-5">
-                    {['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'].map(suggestion => {
-                      const alreadyAdded = links.some(l => l.label === suggestion);
-                      return (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          onClick={() => {
-                            if (alreadyAdded) {
-                              setLinks(links.filter(l => l.label !== suggestion));
-                            } else {
-                              setLinks([...links, { label: suggestion, url: '', preset: true }]);
-                            }
-                          }}
-                          className={`px-3 py-1.5 rounded-full text-xs border font-bold transition-all flex items-center gap-0.5 cursor-pointer ${alreadyAdded
-                            ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 shadow-2xs'
-                            : 'border-card-border bg-[#f5f2e5] hover:bg-stone-100 text-stone-600'
-                            }`}
-                        >
-                          {alreadyAdded ? '✓' : <Plus className="w-2.5 h-2.5" />}
-                          {suggestion}
-                        </button>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      onClick={() => setLinks([...links, { label: '', url: '', preset: false }])}
-                      className="px-3 py-1.5 rounded-full text-xs border border-dashed border-stone-300 bg-white hover:bg-stone-50 text-stone-500 font-bold transition-all cursor-pointer flex items-center gap-0.5"
-                    >
-                      <Plus className="w-2.5 h-2.5" /> Custom
-                    </button>
+              <div className="space-y-6 animate-fade-in max-w-3xl">
+                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
+                  <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                        <Globe className="w-3.5 h-3.5 text-stone-600" /> Portfolio &amp; Verification Links
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Select suggestions or add custom URLs automatically attached to your cold email signatures.
+                      </p>
+                    </div>
                   </div>
 
-                  {/* Link input elements list */}
-                  <div>
-                    {links.length > 0 ? (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                        {links.map((link, i) => (
-                          <div key={i} className="flex flex-col gap-1.5 p-3.5 rounded-xl bg-stone-50 border border-card-border shadow-2xs">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold text-stone-700">
-                                {link.preset ? link.label : (
-                                  <input
-                                    type="text"
-                                    value={link.label}
-                                    onChange={e => {
-                                      const updated = [...links];
-                                      updated[i] = { ...updated[i], label: e.target.value };
-                                      setLinks(updated);
-                                    }}
-                                    onBlur={() => handleSilentSave()}
-                                    placeholder="Link Label"
-                                    className="bg-transparent border-b border-stone-300 focus:border-primary focus:outline-none text-xs font-bold w-24 px-1 text-stone-850"
-                                  />
-                                )}
-                              </span>
-                              {!link.preset && (
+                  <div className="space-y-4">
+                    {/* Quick-add suggestions */}
+                    <div className="space-y-1.5">
+                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                        Available Presets
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {['GitHub', 'LinkedIn', 'Portfolio', 'Website', 'Twitter', 'LeetCode'].map(suggestion => {
+                          const alreadyAdded = links.some(l => l.label === suggestion);
+                          return (
+                            <button
+                              key={suggestion}
+                              type="button"
+                              onClick={() => {
+                                if (alreadyAdded) {
+                                  setLinks(links.filter(l => l.label !== suggestion));
+                                } else {
+                                  setLinks([...links, { label: suggestion, url: '', preset: true }]);
+                                }
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs ${alreadyAdded
+                                ? 'border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                                : 'border border-stone-200 bg-stone-50/70 hover:bg-stone-100 text-stone-700'
+                                }`}
+                            >
+                              {alreadyAdded ? <Check className="w-3 h-3 text-emerald-700" /> : <Plus className="w-3 h-3 text-stone-400" />}
+                              <span>{suggestion}</span>
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={() => setLinks([...links, { label: '', url: '', preset: false }])}
+                          className="px-3 py-1.5 rounded-xl text-xs border border-dashed border-stone-300 bg-white hover:bg-stone-50 text-stone-600 font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                        >
+                          <Plus className="w-3 h-3 text-stone-400" />
+                          <span>Custom Link</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Active Links Grid */}
+                    <div className="pt-2 border-t border-stone-100">
+                      {links.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                          {links.map((link, i) => (
+                            <div key={i} className="flex flex-col gap-2 p-3.5 rounded-xl bg-stone-50/60 border border-stone-200/90 shadow-2xs">
+                              <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-stone-800 flex items-center gap-1.5">
+                                  <Globe className="w-3.5 h-3.5 text-stone-500" />
+                                  {link.preset ? link.label : (
+                                    <input
+                                      type="text"
+                                      value={link.label}
+                                      onChange={e => {
+                                        const updated = [...links];
+                                        updated[i] = { ...updated[i], label: e.target.value };
+                                        setLinks(updated);
+                                      }}
+                                      onBlur={() => handleSilentSave()}
+                                      placeholder="Link Label"
+                                      className="bg-transparent border-b border-stone-300 focus:border-stone-500 focus:outline-none text-xs font-bold w-24 px-1 text-stone-850"
+                                    />
+                                  )}
+                                </span>
                                 <button
                                   type="button"
                                   onClick={() => setLinks(links.filter((_, idx) => idx !== i))}
-                                  className="text-red-400 hover:text-red-500 p-0.5 cursor-pointer"
+                                  className="text-stone-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 transition-colors cursor-pointer"
+                                  title="Remove link"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
-                              )}
+                              </div>
+                              <input
+                                type="url"
+                                value={link.url}
+                                onChange={e => {
+                                  const updated = [...links];
+                                  updated[i] = { ...updated[i], url: e.target.value };
+                                  setLinks(updated);
+                                }}
+                                onBlur={() => handleSilentSave()}
+                                placeholder={`https://${link.label ? link.label.toLowerCase().replace(/\s+/g, '') + '.com' : 'example.com'}/username`}
+                                className="w-full bg-white px-3 py-2 rounded-lg text-xs font-medium text-stone-800 border border-stone-200 outline-none focus:border-stone-400 shadow-2xs placeholder:text-stone-400"
+                              />
                             </div>
-                            <input
-                              type="url"
-                              value={link.url}
-                              onChange={e => {
-                                const updated = [...links];
-                                updated[i] = { ...updated[i], url: e.target.value };
-                                setLinks(updated);
-                              }}
-                              onBlur={() => handleSilentSave()}
-                              placeholder={`https://${link.label ? link.label.toLowerCase() + '.com' : 'example.com'}/username`}
-                              className="w-full glass-input px-3 py-2 rounded-lg text-xs text-stone-800"
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-stone-400 italic">Select badges above to add portfolio links to your emails.</p>
-                    )}
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="py-6 text-center border border-dashed border-stone-200 rounded-xl bg-stone-50/40">
+                          <p className="text-xs text-stone-400">Click badges above to add portfolio or verification links to your email signature.</p>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1442,317 +1405,352 @@ function SettingsContent() {
 
             {/* Tab Panel 4: Default Template */}
             {activeTab === 'template' && (
-              <div className="space-y-6 animate-fade-in h-full flex flex-col">
-                <div className="border-b border-card-border pb-3 shrink-0">
-                  <h2 className="section-title flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-stone-700" /> Default Cold Email Template
-                  </h2>
-                  <p className="text-[13px] text-stone-500 mt-1 font-normal">If a recruiter has no specific job description, this template will be used to save AI credits.</p>
-                </div>
-
-                <div className="flex-1 min-h-0 pt-2">
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider">
-                      Email Subject
-                    </label>
-                    <div className="flex items-center gap-3">
+              <div className="space-y-6 animate-fade-in max-w-3xl">
+                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
+                  <div className="border-b border-stone-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                        <FileText className="w-3.5 h-3.5 text-stone-600" /> Default Cold Email Template
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Fallback pitch used when a recruiter has no specific job posting, saving AI generation credits.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2.5 shrink-0 self-start sm:self-auto">
                       <AISelector />
                       <button
                         type="button"
                         onClick={handleGenerateTemplate}
                         disabled={generatingTemplate}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 text-purple-600 hover:bg-purple-100 border border-purple-200 rounded-lg text-xs font-bold transition-all shadow-sm hover:shadow active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
                       >
-                        {generatingTemplate ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                        {generatingTemplate ? 'Generating...' : 'Auto-Generate via AI'}
+                        {generatingTemplate ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-purple-600" />}
+                        <span>{generatingTemplate ? 'Generating...' : 'Auto-Generate via AI'}</span>
                       </button>
                     </div>
                   </div>
-                  <input
-                    type="text"
-                    value={profile.defaultSubject || ''}
-                    onChange={(e) => {
-                      const newProfile = { ...profile, defaultSubject: e.target.value };
-                      setProfile(newProfile);
-                      setStoreProfile(newProfile);
-                    }}
-                    onBlur={() => handleSilentSave()}
-                    className="w-full glass-input px-4 py-2.5 rounded-xl text-sm font-medium text-stone-700 mb-4"
-                    placeholder="E.g., Application for [Target Role]"
-                  />
 
-                  <label className="block text-[11px] font-bold text-stone-500 uppercase tracking-wider mb-2">
-                    Template Content
-                  </label>
-                  <div className="w-full h-80 sm:h-96">
-                    <HighlightedTextarea
-                      value={profile.defaultTemplate}
-                      onChange={(e) => {
-                        const newProfile = { ...profile, defaultTemplate: e.target.value };
-                        setProfile(newProfile);
-                        setStoreProfile(newProfile);
-                      }}
-                      onBlur={() => handleSilentSave()}
-                      className="w-full h-full glass-input px-4 py-3.5 rounded-xl text-sm font-sans leading-relaxed text-stone-700 resize-none font-normal custom-scrollbar"
-                      placeholder={`Hi [Recruiter Name],\n\nI am writing to express my strong interest in engineering opportunities at [Company]. With expertise in building scalable cloud systems and modern web applications, I am confident in bringing immediate value to your team.\n\nWould you be open to exploring next steps or discussing potential opportunities?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}${profile.phone ? `\n\n${profile.phone}` : ''}\n\n[Links]`}
-                    />
+                  <div className="space-y-4">
+                    {/* Email Subject Line */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                          Default Email Subject <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[11px] text-stone-400 font-normal">Header line for outbound outreach</span>
+                      </div>
+                      <div className="relative flex items-center">
+                        <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={profile.defaultSubject || ''}
+                          onChange={(e) => {
+                            const newProfile = { ...profile, defaultSubject: e.target.value };
+                            setProfile(newProfile);
+                            setStoreProfile(newProfile);
+                          }}
+                          onBlur={() => handleSilentSave()}
+                          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
+                          placeholder="e.g. Application for [Target Role] - Mannat Gupta"
+                          required
+                        />
+                      </div>
+                      <span className="text-[11px] text-stone-400 font-normal">Supports dynamic tags: [Target Role], [Company], [Recruiter Name]</span>
+                    </div>
+
+                    {/* Template Content */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                          Template Body Content <span className="text-red-500">*</span>
+                        </label>
+                        <span className="text-[11px] text-stone-400 font-normal">Fallback email body</span>
+                      </div>
+                      <div className="w-full h-80 sm:h-96 rounded-xl border border-stone-200/90 bg-stone-50/60 focus-within:bg-white focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-200/50 transition-all shadow-2xs overflow-hidden">
+                        <HighlightedTextarea
+                          value={profile.defaultTemplate}
+                          onChange={(e) => {
+                            const newProfile = { ...profile, defaultTemplate: e.target.value };
+                            setProfile(newProfile);
+                            setStoreProfile(newProfile);
+                          }}
+                          onBlur={() => handleSilentSave()}
+                          className="w-full h-full p-3.5 text-sm font-sans leading-relaxed text-stone-800 resize-none font-normal custom-scrollbar outline-none bg-transparent"
+                          placeholder={`Hi [Recruiter Name],\n\nI am writing to express my strong interest in engineering opportunities at [Company]. With expertise in building scalable cloud systems and modern web applications, I am confident in bringing immediate value to your team.\n\nWould you be open to exploring next steps or discussing potential opportunities?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}${profile.phoneNumber ? `\n\n${profile.phoneNumber}` : ''}\n\n[Links]`}
+                        />
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-stone-500 font-normal">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
+                        <span>This template is used as a fallback to instantly generate emails when no Job Description is provided, saving API credits.</span>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-[11px] text-stone-400 mt-2 ml-1">
-                    This template is used as a fallback to instantly generate emails when no Job Description is provided, saving API credits.
-                  </p>
                 </div>
               </div>
             )}
 
             {/* Tab Panel 5: Targeted Role Resume & Email Templates */}
             {activeTab === 'roleTemplates' && (
-              <div className="space-y-6 animate-fade-in">
-                <div className="border-b border-card-border/70 pb-3 flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base sm:text-lg font-bold text-stone-900 flex items-center gap-2">
-                      <FileText className="w-4.5 h-4.5 text-primary" />
-                      Role Email &amp; Resume Templates
-                    </h2>
-                    <p className="text-xs sm:text-sm text-stone-500 mt-1 font-normal">
-                      Customize email subject lines &amp; body templates tailored for specific job roles (e.g. Backend, Frontend, Fullstack, AI/ML).
-                    </p>
-                  </div>
-                </div>
-
-                {/* Form to create/edit a targeted role template */}
-                <div className="p-5 bg-stone-50/70 border border-card-border rounded-2xl space-y-4 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-stone-850 flex items-center gap-1.5">
-                      <Layers className="w-4 h-4 text-stone-700" />
-                      {editingTplId ? 'Edit Targeted Role Email & Resume Template' : 'Create New Targeted Role Email & Resume Template'}
-                    </h3>
+              <div className="space-y-6 animate-fade-in max-w-4xl">
+                {/* Form Card to Create/Edit a Targeted Role Template */}
+                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
+                  <div className="border-b border-stone-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                        <Layers className="w-3.5 h-3.5 text-stone-600" />
+                        {editingTplId ? 'Edit Role Email & Resume Template' : 'Create Role Email & Resume Template'}
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Customize email subject lines and body templates tailored for specific job disciplines (e.g. Backend, Frontend, Full Stack, AI/ML).
+                      </p>
+                    </div>
                     {editingTplId && (
                       <button
                         type="button"
                         onClick={handleCancelEditRoleTemplate}
-                        className="text-xs font-bold text-stone-500 hover:text-stone-800 underline cursor-pointer"
+                        className="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer shadow-2xs"
                       >
                         Cancel Editing
                       </button>
                     )}
                   </div>
 
-                  {/* 2-Column Inputs Row */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <div className="mb-2">
-                        <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider">
-                          Role Category <span className="text-red-500">*</span>
-                        </label>
+                  <div className="space-y-4">
+                    {/* 2-Column Grid: Role Category & Template Title */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                            Role Category <span className="text-red-500">*</span>
+                          </label>
+                          <span className="text-[11px] text-stone-400 font-normal">e.g. Backend, AI, Frontend</span>
+                        </div>
+                        <div className="relative flex items-center">
+                          <Target className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={newTplCategory}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setNewTplCategory(val);
+                              if (!newTplName || newTplName.includes('Resume Template')) {
+                                setNewTplName(val.trim() ? `${val.trim()} Resume Template` : '');
+                              }
+                            }}
+                            placeholder="Type or click a category below..."
+                            className="w-full pl-10 pr-9 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
+                          />
+                          {newTplCategory && (
+                            <button
+                              type="button"
+                              onClick={() => setNewTplCategory('')}
+                              className="absolute right-2.5 text-stone-400 hover:text-stone-700 p-1 cursor-pointer transition-colors"
+                              title="Clear category"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <div className="relative">
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                            Template Title
+                          </label>
+                          <span className="text-[11px] text-stone-400 font-normal">Optional label</span>
+                        </div>
                         <input
                           type="text"
-                          value={newTplCategory}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setNewTplCategory(val);
-                            if (!newTplName || newTplName.includes('Resume Template')) {
-                              setNewTplName(val.trim() ? `${val.trim()} Resume Template` : '');
-                            }
-                          }}
-                          placeholder="Type or click a category below..."
-                          className="w-full glass-input px-4 py-2.5 rounded-xl text-sm font-medium text-stone-700 pr-8 border border-stone-300 focus:border-amber-500 transition-all"
+                          value={newTplName}
+                          onChange={(e) => setNewTplName(e.target.value)}
+                          placeholder={`e.g. ${newTplCategory || 'Backend'} Resume Template`}
+                          className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
                         />
-                        {newTplCategory && (
-                          <button
-                            type="button"
-                            onClick={() => setNewTplCategory('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold p-1 cursor-pointer"
-                            title="Clear category"
-                          >
-                            ✕
-                          </button>
+                      </div>
+                    </div>
+
+                    {/* Quick Selection Category Pills */}
+                    <div className="space-y-2 pt-2 border-t border-stone-100">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                          Quick Select Category
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleRefreshDbRoles}
+                          disabled={isRefreshingDbRoles}
+                          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 border border-stone-200/80 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 active:scale-95"
+                          title="Refresh detected roles from database"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${isRefreshingDbRoles ? 'animate-spin text-primary' : ''}`} />
+                          <span>{isRefreshingDbRoles ? 'Refreshing...' : 'Refresh'}</span>
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {detectedDbRoles.length > 0 ? (
+                          detectedDbRoles.map(({ role }) => {
+                            const isSelected = normalizeCategoryKey(newTplCategory) === normalizeCategoryKey(role);
+                            const isSaved = resumeTemplates.some(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(role));
+                            return (
+                              <button
+                                key={`db-${role}`}
+                                type="button"
+                                onClick={() => handleSelectCategory(role)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 shadow-2xs ${isSelected
+                                    ? 'bg-stone-900 text-white border-stone-900'
+                                    : isSaved
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                      : 'bg-stone-50/70 text-stone-700 border-stone-200 hover:bg-stone-100'
+                                  }`}
+                                title={isSaved ? `${role} template already saved - click to edit` : `Select ${role}`}
+                              >
+                                {isSaved && <Check className={`w-3 h-3 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
+                                <span>{role}</span>
+                              </button>
+                            );
+                          })
+                        ) : (
+                          ['Backend', 'Frontend', 'Fullstack', 'DevOps & Cloud', 'AI & Data', 'Mobile', 'QA & Testing'].map((preset) => {
+                            const isSelected = normalizeCategoryKey(newTplCategory) === normalizeCategoryKey(preset);
+                            const isSaved = resumeTemplates.some(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(preset));
+                            return (
+                              <button
+                                key={`preset-${preset}`}
+                                type="button"
+                                onClick={() => handleSelectCategory(preset)}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 shadow-2xs ${isSelected
+                                    ? 'bg-stone-900 text-white border-stone-900'
+                                    : isSaved
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
+                                      : 'bg-stone-50/70 text-stone-700 border-stone-200 hover:bg-stone-100'
+                                  }`}
+                                title={isSaved ? `${preset} template already saved - click to edit` : `Select ${preset}`}
+                              >
+                                {isSaved && <Check className={`w-3 h-3 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
+                                <span>{preset}</span>
+                              </button>
+                            );
+                          })
                         )}
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-2">
-                        Template Title <span className="text-stone-400 font-normal lowercase">(Optional - Auto-generated if empty)</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={newTplName}
-                        onChange={(e) => setNewTplName(e.target.value)}
-                        placeholder={`e.g. ${newTplCategory || 'Backend'} Resume Template`}
-                        className="w-full glass-input px-4 py-2.5 rounded-xl text-sm font-medium text-stone-700"
-                      />
+                    {/* Role Subject Line */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                          Role Email Subject Line
+                        </label>
+                        <span className="text-[11px] text-stone-400 font-normal">Tailored email header</span>
+                      </div>
+                      <div className="relative flex items-center">
+                        <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={newTplSubject}
+                          onChange={(e) => setNewTplSubject(e.target.value)}
+                          placeholder={`e.g. ${newTplCategory || 'Backend'} Engineer Opportunity - ${profile.name || 'Mannat Gupta'}`}
+                          className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
+                        />
+                      </div>
                     </div>
-                  </div>
 
-                  {/* Category Quick Selection Pills */}
-                  <div className="space-y-2 pt-2 border-t border-stone-200/60">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-stone-600">
-                        Quick Select Category:
-                      </label>
+                    {/* Role Email Body */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
+                          Role Email Body Template
+                        </label>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <AISelector />
+                          <button
+                            type="button"
+                            onClick={handleGenerateBioHook}
+                            disabled={generatingBioHook}
+                            className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+                          >
+                            {generatingBioHook ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-purple-600" />}
+                            <span>{generatingBioHook ? 'Generating...' : 'Generate via AI'}</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="w-full h-80 sm:h-96 rounded-xl border border-stone-200/90 bg-stone-50/60 focus-within:bg-white focus-within:border-stone-400 focus-within:ring-2 focus-within:ring-stone-200/50 transition-all shadow-2xs overflow-hidden">
+                        <HighlightedTextarea
+                          value={newTplTemplate}
+                          onChange={(e) => {
+                            setNewTplTemplate(e.target.value);
+                            setNewTplBioHook(e.target.value);
+                          }}
+                          placeholder={`Hi [Recruiter Name],\n\nI am a B.E. CSE graduate and Full Stack & AI Engineer specializing in crafting high-performance ${newTplCategory || 'Backend'} systems and modern web applications.\n\nAt [Company], I can help optimize API response times, scale cloud infrastructure and deliver high-impact features. Would you be open to exploring next steps or completing an initial technical assessment?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}\n${(links || []).filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n') || 'GitHub: https://github.com/mannatgupta146\nLinkedIn: https://www.linkedin.com/in/mannatgupta146/'}`}
+                          className="w-full h-full p-3.5 text-sm font-sans leading-relaxed text-stone-800 resize-none font-normal custom-scrollbar outline-none bg-transparent"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 pt-2">
                       <button
                         type="button"
-                        onClick={handleRefreshDbRoles}
-                        disabled={isRefreshingDbRoles}
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 border border-stone-200/80 text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 active:scale-95"
-                        title="Refresh detected roles from database"
+                        onClick={handleAddRoleTemplate}
+                        className="px-4.5 py-2.5 bg-stone-900 hover:bg-stone-850 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
                       >
-                        <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingDbRoles ? 'animate-spin text-primary' : ''}`} />
-                        <span>{isRefreshingDbRoles ? 'Refreshing...' : 'Refresh'}</span>
+                        <Plus className="w-4 h-4" />
+                        <span>{editingTplId ? 'Update Role Template' : 'Save & Add Role Template'}</span>
                       </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {detectedDbRoles.length > 0 ? (
-                        detectedDbRoles.map(({ role }) => {
-                          const isSelected = normalizeCategoryKey(newTplCategory) === normalizeCategoryKey(role);
-                          const isSaved = resumeTemplates.some(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(role));
-                          return (
-                            <button
-                              key={`db-${role}`}
-                              type="button"
-                              onClick={() => handleSelectCategory(role)}
-                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${isSelected
-                                  ? 'bg-primary text-white border-primary shadow-xs hover:bg-primary! hover:border-primary!'
-                                  : isSaved
-                                    ? 'bg-emerald-50/90 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                                    : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
-                                }`}
-                              title={isSaved ? `${role} template already saved - click to edit` : `Select ${role}`}
-                            >
-                              {isSaved && <Check className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
-                              <span>{role}</span>
-                            </button>
-                          );
-                        })
-                      ) : (
-                        ['Backend', 'Frontend', 'Fullstack', 'DevOps & Cloud', 'AI & Data', 'Mobile', 'QA & Testing'].map((preset) => {
-                          const isSelected = normalizeCategoryKey(newTplCategory) === normalizeCategoryKey(preset);
-                          const isSaved = resumeTemplates.some(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(preset));
-                          return (
-                            <button
-                              key={`preset-${preset}`}
-                              type="button"
-                              onClick={() => handleSelectCategory(preset)}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 ${isSelected
-                                  ? 'bg-primary text-white border-primary shadow-xs hover:bg-primary! hover:border-primary!'
-                                  : isSaved
-                                    ? 'bg-emerald-50/90 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                                    : 'bg-stone-100/80 text-stone-800 border-stone-200/80 hover:bg-stone-200/80 hover:border-stone-300'
-                                }`}
-                              title={isSaved ? `${preset} template already saved - click to edit` : `Select ${preset}`}
-                            >
-                              {isSaved && <Check className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
-                              <span>{preset}</span>
-                            </button>
-                          );
-                        })
+                      {editingTplId && (
+                        <button
+                          type="button"
+                          onClick={handleCancelEditRoleTemplate}
+                          className="px-4 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer"
+                        >
+                          Cancel Edit
+                        </button>
                       )}
                     </div>
                   </div>
-
-                  {/* Role Subject Line Input */}
-                  <div>
-                    <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider mb-1.5">
-                      Role Email Subject Line
-                    </label>
-                    <input
-                      type="text"
-                      value={newTplSubject}
-                      onChange={(e) => setNewTplSubject(e.target.value)}
-                      placeholder={`e.g. ${newTplCategory || 'Backend'} Engineer Opportunity - ${profile.name || 'Mannat Gupta'}`}
-                      className="w-full glass-input px-4 py-2.5 rounded-xl text-sm font-medium text-stone-800"
-                    />
-                  </div>
-
-                  {/* Role Email Body Input */}
-                  <div>
-                    <div className="flex items-center justify-between mb-2 gap-2 flex-wrap sm:flex-nowrap">
-                      <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider">
-                        Role Email Body Template
-                      </label>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <AISelector />
-                        <button
-                          type="button"
-                          onClick={handleGenerateBioHook}
-                          disabled={generatingBioHook}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 text-purple-600 hover:bg-purple-100 border border-purple-200 rounded-lg text-xs font-bold transition-all shadow-xs hover:shadow active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
-                        >
-                          {generatingBioHook ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                          {generatingBioHook ? 'Generating...' : 'Generate via AI'}
-                        </button>
-                      </div>
-                    </div>
-                    <div className="w-full h-96 relative">
-                      <HighlightedTextarea
-                        value={newTplTemplate}
-                        onChange={(e) => {
-                          setNewTplTemplate(e.target.value);
-                          setNewTplBioHook(e.target.value);
-                        }}
-                        placeholder={`Hi [Recruiter Name],\n\nI am a B.E. CSE graduate and Full Stack & AI Engineer specializing in crafting high-performance ${newTplCategory || 'Backend'} systems and modern web applications.\n\nAt [Company], I can help optimize API response times, scale cloud infrastructure and deliver high-impact features. Would you be open to exploring next steps or completing an initial technical assessment?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}\n${(links || []).filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n') || 'GitHub: https://github.com/mannatgupta146\nLinkedIn: https://www.linkedin.com/in/mannatgupta146/'}`}
-                        className="w-full h-full glass-input px-4 py-3.5 rounded-xl text-sm font-sans leading-relaxed text-stone-800 resize-none font-normal custom-scrollbar border border-stone-300 focus-within:border-amber-500 bg-white/90"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleAddRoleTemplate}
-                      className="px-4.5 py-2.5 bg-primary hover:bg-primary/95 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-xs hover:shadow flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
-                    >
-                      <Plus className="w-4 h-4" />
-                      {editingTplId ? 'Update Role Template' : 'Save & Add Role Template'}
-                    </button>
-                    {editingTplId && (
-                      <button
-                        type="button"
-                        onClick={handleCancelEditRoleTemplate}
-                        className="px-4 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer"
-                      >
-                        Cancel Edit
-                      </button>
-                    )}
-                  </div>
                 </div>
 
-                {/* List of active targeted templates */}
-                <div className="space-y-3 pt-2">
-                  <h3 className="text-sm font-bold uppercase tracking-wider text-stone-800 flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-primary" />
-                    Saved Role Templates ({resumeTemplates.length})
-                  </h3>
+                {/* Outer Card 2: Saved Role Templates List */}
+                <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-4">
+                  <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                        <FileText className="w-3.5 h-3.5 text-stone-600" />
+                        Saved Role Templates ({resumeTemplates.length})
+                      </h3>
+                      <p className="text-xs text-stone-500 mt-0.5">
+                        Active tailored templates matching inbound job opportunities by title category.
+                      </p>
+                    </div>
+                  </div>
 
                   {resumeTemplates.length === 0 ? (
-                    <div className="p-8 text-center border border-dashed border-card-border rounded-2xl bg-white/40">
+                    <div className="p-8 text-center border border-dashed border-stone-200 rounded-xl bg-stone-50/40">
                       <FileText className="w-8 h-8 text-stone-400 mx-auto mb-2 opacity-60" />
-                      <p className="text-sm text-stone-600 font-medium">No role-based email templates created yet.</p>
-                      <p className="text-xs text-stone-400 mt-0.5">Use the form above to add custom subject lines &amp; email templates for specific engineering roles!</p>
+                      <p className="text-xs font-bold text-stone-700">No role-based email templates created yet.</p>
+                      <p className="text-[11px] text-stone-400 mt-0.5">Use the form above to add custom subject lines &amp; email templates for specific engineering roles.</p>
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 gap-3">
                       {resumeTemplates.map((tpl) => {
                         const isExpanded = expandedTplId === tpl.id;
                         return (
-                          <div key={tpl.id} className="p-4 bg-white border border-card-border/80 rounded-2xl flex flex-col space-y-3 shadow-2xs hover:shadow-xs transition-all">
+                          <div key={tpl.id} className="p-4 bg-stone-50/60 border border-stone-200/90 rounded-xl flex flex-col space-y-3 shadow-2xs hover:bg-stone-50/90 transition-all">
                             <div className="flex items-start justify-between gap-3">
                               <div className="space-y-1 min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider border border-primary/20">
+                                  <span className="px-2.5 py-0.5 rounded-full bg-stone-200/80 text-stone-800 text-[11px] font-bold uppercase tracking-wider border border-stone-300/70">
                                     {tpl.roleCategory}
                                   </span>
                                   {tpl.isDefault && (
-                                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 text-[11px] font-bold uppercase tracking-wider border border-emerald-500/20">
+                                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase tracking-wider border border-emerald-200/80">
                                       Default
                                     </span>
                                   )}
                                 </div>
-                                <h4 className="text-sm font-bold text-stone-900 pt-0.5 truncate">{tpl.name}</h4>
-                                <p className="text-xs text-stone-500 flex items-center gap-1.5 font-medium">
+                                <h4 className="text-xs font-bold text-stone-900 pt-0.5 truncate">{tpl.name}</h4>
+                                <p className="text-[11px] text-stone-500 flex items-center gap-1.5 font-medium">
                                   <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
                                   <span className="truncate">{tpl.resumeName || 'Default Resume Attached'}</span>
                                 </p>
@@ -1762,13 +1760,13 @@ function SettingsContent() {
                                 <button
                                   type="button"
                                   onClick={() => setExpandedTplId(isExpanded ? null : tpl.id)}
-                                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${isExpanded
-                                      ? 'bg-primary/10 text-primary border-primary/25 shadow-2xs'
-                                      : 'bg-stone-100/80 text-stone-700 border-stone-200/80 hover:bg-stone-200/80 hover:text-stone-900'
+                                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isExpanded
+                                      ? 'bg-stone-900 text-white border-stone-900 shadow-2xs'
+                                      : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
                                     }`}
                                   title={isExpanded ? 'Collapse template preview' : 'View full template'}
                                 >
-                                  <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-primary' : 'text-stone-500'}`} />
+                                  <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-white' : 'text-stone-500'}`} />
                                   <span>{isExpanded ? 'Hide' : 'View'}</span>
                                   {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                                 </button>
@@ -1779,36 +1777,36 @@ function SettingsContent() {
                                     handleEditRoleTemplate(tpl);
                                     setExpandedTplId(tpl.id);
                                   }}
-                                  className="p-1.5 text-stone-500 hover:text-stone-900 rounded-xl hover:bg-stone-100 transition-colors cursor-pointer border border-transparent"
+                                  className="p-1.5 text-stone-500 hover:text-stone-900 rounded-lg hover:bg-white transition-colors cursor-pointer border border-transparent hover:border-stone-200"
                                   title="Edit template"
                                 >
-                                  <Edit2 className="w-4 h-4" />
+                                  <Edit2 className="w-3.5 h-3.5" />
                                 </button>
 
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteRoleTemplate(tpl.id)}
-                                  className="p-1.5 text-stone-400 hover:text-red-600 rounded-xl hover:bg-red-50 transition-colors cursor-pointer border border-transparent"
+                                  className="p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
                                   title="Delete template"
                                 >
-                                  <Trash2 className="w-4 h-4" />
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </div>
 
                             {/* Subject line preview */}
                             {tpl.subject && (
-                              <div className="px-3 py-1.5 bg-stone-50 border border-stone-200/70 rounded-lg text-xs font-medium text-stone-700 truncate">
+                              <div className="px-3 py-1.5 bg-white border border-stone-200/80 rounded-lg text-xs font-medium text-stone-700 truncate shadow-2xs">
                                 <span className="text-stone-400 font-bold uppercase tracking-wider text-[10px] mr-2">Subject:</span>
                                 {tpl.subject}
                               </div>
                             )}
 
-                            {/* Collapsible Email Body Preview - only rendered when user clicks 'View' */}
+                            {/* Collapsible Email Body Preview */}
                             {isExpanded && (tpl.template || tpl.bioHook) && (
-                              <div className="pt-2 animate-fade-in">
-                                <div className="p-4 bg-stone-50/90 border border-stone-200/80 rounded-xl text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans shadow-inner">
-                                  <span className="text-stone-500 font-bold block text-[10px] uppercase tracking-wider mb-2 pb-1 border-b border-stone-200/60">
+                              <div className="pt-1 animate-fade-in">
+                                <div className="p-3.5 bg-white border border-stone-200/90 rounded-xl text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans shadow-2xs">
+                                  <span className="text-stone-400 font-bold block text-[10px] uppercase tracking-wider mb-2 pb-1 border-b border-stone-100">
                                     Role Email Body Template:
                                   </span>
                                   {tpl.template || tpl.bioHook}
