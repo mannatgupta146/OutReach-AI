@@ -99,6 +99,7 @@ function SettingsContent() {
   const [isConnectingGmail, setIsConnectingGmail] = useState(false);
   const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
+  const [isSavedFeedback, setIsSavedFeedback] = useState(false);
   const countryDropdownRef = useRef<HTMLDivElement>(null);
   const phoneSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -892,11 +893,16 @@ function SettingsContent() {
                   <div className="flex items-center gap-4">
                     {/* Monogram Avatar with Status Ring */}
                     <div className="relative shrink-0">
-                      <div className="w-13 h-13 rounded-2xl bg-linear-to-br from-stone-900 to-stone-700 text-white font-extrabold text-base flex items-center justify-center shadow-xs tracking-wider uppercase">
-                        {profile.name ? profile.name.split(' ').map(n => n[0]).join('').slice(0, 2) : 'ME'}
+                      <div className="w-12 h-12 rounded-2xl bg-stone-900 border border-stone-800 flex items-center justify-center shadow-xs tracking-wider uppercase">
+                        <span className="avatar-monogram font-extrabold text-sm" style={{ color: '#faf8f0' }}>
+                          {profile.name ? profile.name.trim().split(/\s+/).map(n => n[0]).join('').slice(0, 2) : 'ME'}
+                        </span>
                       </div>
-                      <div className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white flex items-center justify-center ${profile.name && profile.email && profile.phoneNumber ? 'bg-emerald-500' : 'bg-amber-400'}`}>
-                        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                      <div
+                        className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center shadow-2xs ${profile.name && profile.email && profile.phoneNumber ? 'bg-emerald-500' : 'bg-amber-400'}`}
+                        style={{ borderColor: '#ffffff' }}
+                      >
+                        <span className="w-1 h-1 rounded-full bg-white animate-pulse" />
                       </div>
                     </div>
 
@@ -935,11 +941,24 @@ function SettingsContent() {
                   <div className="flex items-center gap-2 shrink-0 self-start sm:self-center">
                     <button
                       type="button"
-                      onClick={() => handleSilentSave()}
+                      onClick={async () => {
+                        setIsSavedFeedback(true);
+                        await handleSilentSave();
+                        setTimeout(() => setIsSavedFeedback(false), 1800);
+                      }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-stone-200/90 bg-white hover:bg-stone-50 text-stone-700 shadow-2xs hover:shadow-xs transition-all cursor-pointer"
                     >
-                      <Save className="w-3.5 h-3.5 text-stone-500" />
-                      <span>Save Changes</span>
+                      {isSavedFeedback ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-emerald-700 font-bold">Saved!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Save className="w-3.5 h-3.5 text-stone-500" />
+                          <span>Save Changes</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 </div>

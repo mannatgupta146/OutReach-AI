@@ -162,7 +162,8 @@ p {
 .bg-primary .text-white,
 a.bg-primary,
 .bg-stone-900.text-white,
-.bg-stone-900 .text-white {
+.bg-stone-900 .text-white,
+.avatar-monogram {
   color: #faf8f0 !important;
 }
 
