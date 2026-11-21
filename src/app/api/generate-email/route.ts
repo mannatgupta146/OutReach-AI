@@ -168,10 +168,26 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Format links cleanly for prompt & signature
+    // Format candidate contact & links cleanly for prompt & signature
+    const candidatePhone = (profile?.phone || (profile?.phoneCountryCode && profile?.phoneNumber ? `${profile.phoneCountryCode} ${profile.phoneNumber}`.trim() : '')).trim();
     const formattedLinks = candidateLinks.filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n');
+    const contactSection = candidatePhone ? `\nPhone / Contact: ${candidatePhone}` : '';
     const linksSection = formattedLinks ? `\nProfile Links:\n${formattedLinks}` : '';
-    const signatureLinks = formattedLinks ? `\n${formattedLinks}` : '';
+
+    // Construct signature block with clean line breaks between name, contact, and links:
+    // Best regards,
+    // [Name]
+    //
+    // [Phone] (if provided)
+    //
+    // [Links] (if provided)
+    let signatureBlock = `Best regards,\n${candidateName}`;
+    if (candidatePhone) {
+      signatureBlock += `\n\n${candidatePhone}`;
+    }
+    if (formattedLinks) {
+      signatureBlock += `\n\n${formattedLinks}`;
+    }
 
     const tplName = formatRecruiterName(contact.name) || 'Hiring Team';
     const tplRole = contact.role || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
@@ -197,7 +213,7 @@ CANDIDATE PROFILE:
 Name: ${candidateName}
 Email: ${candidateEmail}
 Bio / Experience:
-${effectiveBio}${linksSection}
+${effectiveBio}${contactSection}${linksSection}
 ${availableTracks ? `\nCANDIDATE'S PREDEFINED RESUME TRACKS (Reference for relevant background):\n${availableTracks}\n` : ''}
 ${matchedTpl ? `\nTARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE (${matchedTpl.roleCategory || matchedTpl.name}):\n${matchedTpl.template || matchedTpl.bioHook}\n` : ''}
 
@@ -239,8 +255,7 @@ WRITING RULES (follow exactly):
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
 - STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body with no modifications. Ensure it is plain text (no HTML tags like <div>, <br>, etc.):
 
-  Best regards,
-  ${candidateName}${signatureLinks}
+${signatureBlock}
 
 Return ONLY valid JSON in this exact format:
 {
@@ -363,6 +378,9 @@ Return ONLY valid JSON in this exact format:
       if (res.includes('[Links]')) {
         res = res.replace(/\[Links\]/gi, formattedLinks);
       }
+      if (candidatePhone) {
+        res = res.replace(/\[Contact\]/gi, candidatePhone).replace(/\[Phone\]/gi, candidatePhone);
+      }
 
       // Ensure any salutation in template capitalizes recipient name (e.g. "Hi prabal," -> "Hi Prabal,")
       res = res.replace(
@@ -462,11 +480,11 @@ Return ONLY valid JSON in this exact format:
           text = `${fallbackGreeting}\n\n${text.trim()}`;
         }
         if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(text) && !text.includes(candidateName)) {
-          text = `${text.trim()}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+          text = `${text.trim()}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\n${signatureBlock}`;
         }
         fallbackBody = text;
       } else {
-        fallbackBody = `${fallbackGreeting}\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\nBest regards,\n${candidateName}${signatureLinks}`;
+        fallbackBody = `${fallbackGreeting}\n\nI am writing to express my interest in the ${tplRole} position${effectiveCompany ? ` at ${effectiveCompany}` : ' with your team'}. With proven technical experience and a strong background in software development, I am confident in my ability to contribute effectively to your team.\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\n${signatureBlock}`;
       }
       fallbackBody = deduplicateEmailBody(fallbackBody);
 

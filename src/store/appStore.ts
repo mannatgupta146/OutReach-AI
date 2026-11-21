@@ -17,6 +17,9 @@ export interface ResumeTemplate {
 export interface Profile {
   name: string;
   email: string;
+  phone?: string;
+  phoneCountryCode?: string;
+  phoneNumber?: string;
   bio: string;
   targetRole?: string;
   resumeName: string;

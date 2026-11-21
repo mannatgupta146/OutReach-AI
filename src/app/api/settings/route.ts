@@ -18,6 +18,9 @@ export async function GET() {
     return NextResponse.json({
       name: profile.name,
       email: profile.email,
+      phone: profile.phone || '',
+      phoneCountryCode: profile.phoneCountryCode || '+91',
+      phoneNumber: profile.phoneNumber || '',
       bio: profile.bio,
       targetRole: profile.targetRole || '',
       links: profile.links || [],
@@ -53,6 +56,10 @@ export async function POST(req: NextRequest) {
 
     const name = formData.get('name') as string || '';
     const email = formData.get('email') as string || '';
+    const rawPhoneNumber = formData.get('phoneNumber') as string || '';
+    const phoneNumber = rawPhoneNumber.replace(/\D/g, '');
+    const phoneCountryCode = (formData.get('phoneCountryCode') as string || '+91').trim();
+    const phone = phoneNumber ? `${phoneCountryCode} ${phoneNumber}`.trim() : '';
     const bio = formData.get('bio') as string || '';
     const targetRole = formData.get('targetRole') as string || '';
 
@@ -78,6 +85,9 @@ export async function POST(req: NextRequest) {
 
     profile.name = name;
     profile.email = email;
+    profile.phone = phone;
+    profile.phoneCountryCode = phoneCountryCode;
+    profile.phoneNumber = phoneNumber;
     profile.bio = bio;
     profile.targetRole = targetRole;
     if (formData.has('defaultSubject')) profile.defaultSubject = stripPreConjunctionCommas(defaultSubject);
@@ -114,6 +124,9 @@ export async function POST(req: NextRequest) {
       profile: {
         name: profile.name,
         email: profile.email,
+        phone: profile.phone || '',
+        phoneCountryCode: profile.phoneCountryCode || '+91',
+        phoneNumber: profile.phoneNumber || '',
         bio: profile.bio,
         targetRole: profile.targetRole,
         links: profile.links,

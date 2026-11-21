@@ -15,6 +15,9 @@ export interface IResumeTemplate {
 export interface IProfile extends Document {
   name: string;
   email: string;
+  phone?: string;
+  phoneCountryCode?: string;
+  phoneNumber?: string;
   bio: string;
   targetRole?: string;
   links?: { label: string; url: string }[];
@@ -36,6 +39,9 @@ const ProfileSchema: Schema = new Schema(
   {
     name: { type: String, default: '' },
     email: { type: String, default: '' },
+    phone: { type: String, default: '' },
+    phoneCountryCode: { type: String, default: '+91' },
+    phoneNumber: { type: String, default: '' },
     bio: { type: String, default: '' },
     targetRole: { type: String, default: '' },
     links: {

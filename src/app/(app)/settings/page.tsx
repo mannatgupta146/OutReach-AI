@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useAppStore } from '@/store/appStore';
 import {
@@ -26,11 +26,47 @@ import {
   ChevronUp,
   Database,
   RefreshCw,
-  Mail
+  Mail,
+  Phone,
+  X,
+  Search
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
 import { isHRRole, isNonTechnicalOrHr } from '@/lib/roleUtils';
+
+const PHONE_COUNTRIES = [
+  { code: '+91', name: 'India', flag: '🇮🇳' },
+  { code: '+1', name: 'USA / Canada', flag: '🇺🇸' },
+  { code: '+44', name: 'United Kingdom', flag: '🇬🇧' },
+  { code: '+971', name: 'UAE', flag: '🇦🇪' },
+  { code: '+65', name: 'Singapore', flag: '🇸🇬' },
+  { code: '+49', name: 'Germany', flag: '🇩🇪' },
+  { code: '+61', name: 'Australia', flag: '🇦🇺' },
+  { code: '+353', name: 'Ireland', flag: '🇮🇪' },
+  { code: '+31', name: 'Netherlands', flag: '🇳🇱' },
+  { code: '+33', name: 'France', flag: '🇫🇷' },
+  { code: '+81', name: 'Japan', flag: '🇯🇵' },
+];
+
+const formatPhoneNumber = (digits: string, countryCode: string): string => {
+  const clean = digits.replace(/\D/g, '');
+  if (!clean) return '';
+  if (countryCode === '+91') {
+    // 5-5 split: 98765 43210
+    if (clean.length <= 5) return clean;
+    return `${clean.slice(0, 5)} ${clean.slice(5, 10)}`;
+  }
+  if (countryCode === '+1') {
+    // 3-3-4 split: 987 654 3210
+    if (clean.length <= 3) return clean;
+    if (clean.length <= 6) return `${clean.slice(0, 3)} ${clean.slice(3, 6)}`;
+    return `${clean.slice(0, 3)} ${clean.slice(3, 6)} ${clean.slice(6, 10)}`;
+  }
+  if (clean.length <= 4) return clean;
+  if (clean.length <= 8) return `${clean.slice(0, 4)} ${clean.slice(4, 8)}`;
+  return `${clean.slice(0, 4)} ${clean.slice(4, 8)} ${clean.slice(8, 12)}`;
+};
 
 function SettingsContent() {
   const searchParams = useSearchParams();
@@ -46,6 +82,9 @@ function SettingsContent() {
   const [profile, setProfile] = useState({
     name: '',
     email: '',
+    phone: '',
+    phoneCountryCode: '+91',
+    phoneNumber: '',
     bio: '',
     targetRole: '',
     resumeName: '',
@@ -55,7 +94,104 @@ function SettingsContent() {
     hasGmailConnected: false,
     authProvider: 'google'
   });
+  const [isCustomCode, setIsCustomCode] = useState(false);
+  const [customCountryCode, setCustomCountryCode] = useState('+91');
   const [isConnectingGmail, setIsConnectingGmail] = useState(false);
+  const [isCountryDropdownOpen, setIsCountryDropdownOpen] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
+  const countryDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (countryDropdownRef.current && !countryDropdownRef.current.contains(event.target as Node)) {
+        setIsCountryDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const activeCountry = useMemo(() => {
+    if (isCustomCode) {
+      return { code: customCountryCode || '+', name: 'Custom Code', flag: '🌍' };
+    }
+    return PHONE_COUNTRIES.find(c => c.code === profile.phoneCountryCode) || PHONE_COUNTRIES[0];
+  }, [isCustomCode, customCountryCode, profile.phoneCountryCode]);
+
+  const filteredCountries = useMemo(() => {
+    if (!countrySearch.trim()) return PHONE_COUNTRIES;
+    const q = countrySearch.toLowerCase().trim();
+    return PHONE_COUNTRIES.filter(c => c.name.toLowerCase().includes(q) || c.code.includes(q));
+  }, [countrySearch]);
+
+  const handleSelectCountry = (country: typeof PHONE_COUNTRIES[0]) => {
+    setIsCustomCode(false);
+    setIsCountryDropdownOpen(false);
+    setCountrySearch('');
+    const rawDigits = profile.phoneNumber.replace(/\D/g, '');
+    const formatted = formatPhoneNumber(rawDigits, country.code);
+    setProfile(prev => ({
+      ...prev,
+      phoneCountryCode: country.code,
+      phoneNumber: formatted,
+      phone: formatted ? `${country.code} ${formatted}`.trim() : ''
+    }));
+    setTimeout(handleSilentSave, 50);
+  };
+
+  const handleSelectCustom = () => {
+    setIsCustomCode(true);
+    setIsCountryDropdownOpen(false);
+    setCountrySearch('');
+    const rawDigits = profile.phoneNumber.replace(/\D/g, '');
+    const formatted = formatPhoneNumber(rawDigits, customCountryCode);
+    setProfile(prev => ({
+      ...prev,
+      phoneCountryCode: customCountryCode,
+      phoneNumber: formatted,
+      phone: formatted ? `${customCountryCode} ${formatted}`.trim() : ''
+    }));
+  };
+
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawDigits = e.target.value.replace(/\D/g, '').slice(0, 15);
+    const activeCode = isCustomCode ? customCountryCode : profile.phoneCountryCode;
+    const formatted = formatPhoneNumber(rawDigits, activeCode);
+    setProfile(prev => ({
+      ...prev,
+      phoneNumber: formatted,
+      phone: formatted ? `${activeCode} ${formatted}`.trim() : ''
+    }));
+  };
+
+  const handlePhoneKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (
+      !/^[0-9]$/.test(e.key) &&
+      !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter'].includes(e.key) &&
+      !e.ctrlKey &&
+      !e.metaKey
+    ) {
+      e.preventDefault();
+    }
+  };
+
+  const handlePhonePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const pasteData = e.clipboardData.getData('text');
+    const rawDigits = pasteData.replace(/\D/g, '').slice(0, 15);
+    const activeCode = isCustomCode ? customCountryCode : profile.phoneCountryCode;
+    const formatted = formatPhoneNumber(rawDigits, activeCode);
+    setProfile(prev => ({
+      ...prev,
+      phoneNumber: formatted,
+      phone: formatted ? `${activeCode} ${formatted}`.trim() : ''
+    }));
+  };
+
+  const handleClearPhone = () => {
+    setProfile(prev => ({ ...prev, phoneNumber: '', phone: '' }));
+    setTimeout(handleSilentSave, 50);
+  };
 
   const handleConnectGmail = async (action: 'connect' | 'disconnect') => {
     setIsConnectingGmail(true);
@@ -216,9 +352,21 @@ function SettingsContent() {
   // Sync local form from store when store data is ready
   useEffect(() => {
     if (storeProfile) {
+      const rawCode = storeProfile.phoneCountryCode || '+91';
+      const knownCodes = ['+91', '+1', '+44', '+971', '+65', '+49', '+61', '+353', '+31', '+33', '+81'];
+      const isCustom = !knownCodes.includes(rawCode);
+      setIsCustomCode(isCustom);
+      if (isCustom) setCustomCountryCode(rawCode);
+
+      const rawDigits = (storeProfile.phoneNumber || '').replace(/\D/g, '');
+      const formattedNum = formatPhoneNumber(rawDigits, rawCode);
+
       setProfile({
         name: storeProfile.name,
         email: storeProfile.email,
+        phone: formattedNum ? `${rawCode} ${formattedNum}`.trim() : (storeProfile.phone || ''),
+        phoneCountryCode: rawCode,
+        phoneNumber: formattedNum,
         bio: storeProfile.bio,
         targetRole: storeProfile.targetRole || '',
         resumeName: storeProfile.resumeName,
@@ -341,6 +489,9 @@ function SettingsContent() {
       const formData = new FormData();
       formData.append('name', profile.name);
       formData.append('email', profile.email);
+      formData.append('phone', profile.phone || '');
+      formData.append('phoneCountryCode', profile.phoneCountryCode || '+91');
+      formData.append('phoneNumber', profile.phoneNumber || '');
       formData.append('bio', profile.bio);
       formData.append('targetRole', profile.targetRole);
       formData.append('defaultSubject', profile.defaultSubject || '');
@@ -424,6 +575,7 @@ function SettingsContent() {
           targetRole: profile.targetRole,
           primaryAI,
           name: profile.name,
+          phone: profile.phone || '',
           links: links
         })
       });
@@ -488,6 +640,7 @@ function SettingsContent() {
           targetRole: profile.targetRole,
           roleCategory: category,
           name: profile.name,
+          phone: profile.phone || '',
           links: links,
           primaryAI,
         })
@@ -510,9 +663,16 @@ function SettingsContent() {
 
   const handleSilentSave = async () => {
     try {
+      const cleanNum = (profile.phoneNumber || '').replace(/\D/g, '');
+      const activeCode = profile.phoneCountryCode || '+91';
+      const cleanPhone = cleanNum ? `${activeCode} ${cleanNum}`.trim() : '';
+
       const formData = new FormData();
       formData.append('name', profile.name || '');
       formData.append('email', profile.email || '');
+      formData.append('phone', cleanPhone);
+      formData.append('phoneCountryCode', activeCode);
+      formData.append('phoneNumber', cleanNum);
       formData.append('bio', profile.bio || '');
       formData.append('targetRole', profile.targetRole || '');
       formData.append('defaultSubject', profile.defaultSubject || '');
@@ -547,9 +707,16 @@ function SettingsContent() {
     }
 
     try {
+      const cleanNum = (profile.phoneNumber || '').replace(/\D/g, '');
+      const activeCode = profile.phoneCountryCode || '+91';
+      const cleanPhone = cleanNum ? `${activeCode} ${cleanNum}`.trim() : '';
+
       const formData = new FormData();
       formData.append('name', profile.name);
       formData.append('email', profile.email);
+      formData.append('phone', cleanPhone);
+      formData.append('phoneCountryCode', activeCode);
+      formData.append('phoneNumber', cleanNum);
       formData.append('bio', profile.bio);
       formData.append('targetRole', profile.targetRole);
       formData.append('defaultSubject', profile.defaultSubject || '');
@@ -576,6 +743,9 @@ function SettingsContent() {
         const updated = {
           name: data.profile.name,
           email: data.profile.email,
+          phone: data.profile.phone || '',
+          phoneCountryCode: data.profile.phoneCountryCode || '+91',
+          phoneNumber: data.profile.phoneNumber || '',
           bio: data.profile.bio,
           targetRole: data.profile.targetRole || '',
           defaultSubject: data.profile.defaultSubject || '',
@@ -703,6 +873,166 @@ function SettingsContent() {
                       placeholder="recruiter@company.com"
                       required
                     />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <label className="block text-xs font-bold text-stone-600 uppercase tracking-wider">
+                        Contact / Phone Number (For signature)
+                      </label>
+                      {profile.phoneNumber ? (
+                        <span className="text-[11px] font-semibold text-stone-700 bg-stone-100 border border-stone-200/90 px-2.5 py-0.5 rounded-md flex items-center gap-1.5 shadow-2xs">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          Signature: <span className="font-bold text-stone-900">{isCustomCode ? customCountryCode : profile.phoneCountryCode} {profile.phoneNumber}</span>
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-stone-400 font-normal">
+                          Optional • Appears in email signature
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Unified Single Input Group */}
+                    <div className="relative flex items-center w-full rounded-xl border border-[#e6e2d3] bg-white transition-all duration-150 focus-within:border-primary shadow-2xs">
+                      {/* Country Code Trigger & Dropdown */}
+                      <div className="relative shrink-0" ref={countryDropdownRef}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCountryDropdownOpen(!isCountryDropdownOpen);
+                            setCountrySearch('');
+                          }}
+                          className="flex items-center gap-1.5 px-3.5 py-3 hover:bg-stone-50 transition-colors text-sm font-semibold text-stone-700 cursor-pointer select-none rounded-l-xl focus:outline-none"
+                        >
+                          <span className="text-base leading-none">{activeCountry.flag}</span>
+                          <span className="text-stone-900 font-bold tracking-tight">{isCustomCode ? (customCountryCode || '+') : activeCountry.code}</span>
+                          <ChevronDown className={`w-3.5 h-3.5 text-stone-400 transition-transform duration-200 ${isCountryDropdownOpen ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        {/* Dropdown Popover */}
+                        {isCountryDropdownOpen && (
+                          <div className="absolute top-full left-0 mt-1.5 w-72 max-h-72 overflow-hidden bg-white rounded-2xl shadow-xl border border-stone-200/90 z-50 flex flex-col animate-fade-in">
+                            {/* Search box inside popover */}
+                            <div className="p-2 border-b border-stone-100 bg-stone-50/70">
+                              <div className="relative flex items-center">
+                                <Search className="w-3.5 h-3.5 text-stone-400 absolute left-2.5 pointer-events-none" />
+                                <input
+                                  type="text"
+                                  value={countrySearch}
+                                  onChange={(e) => setCountrySearch(e.target.value)}
+                                  placeholder="Search country or code..."
+                                  className="w-full bg-white pl-8 pr-3 py-1.5 text-xs text-stone-800 rounded-lg border border-stone-200/80 outline-none focus:border-stone-400 placeholder:text-stone-400"
+                                  autoFocus
+                                />
+                              </div>
+                            </div>
+
+                            {/* Countries List */}
+                            <div className="overflow-y-auto max-h-52 p-1.5 space-y-0.5">
+                              {filteredCountries.map((c) => {
+                                const isSelected = !isCustomCode && profile.phoneCountryCode === c.code;
+                                return (
+                                  <button
+                                    key={c.code + c.name}
+                                    type="button"
+                                    onClick={() => handleSelectCountry(c)}
+                                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer text-left ${isSelected ? 'bg-stone-100 text-stone-900 font-bold' : 'text-stone-700 hover:bg-stone-50'}`}
+                                  >
+                                    <div className="flex items-center gap-2.5 truncate">
+                                      <span className="text-base">{c.flag}</span>
+                                      <span className="truncate">{c.name}</span>
+                                    </div>
+                                    <span className="text-[11px] font-semibold text-stone-500 shrink-0 ml-2">{c.code}</span>
+                                  </button>
+                                );
+                              })}
+
+                              {/* Custom Code Option */}
+                              <div className="pt-1 mt-1 border-t border-stone-100">
+                                <button
+                                  type="button"
+                                  onClick={handleSelectCustom}
+                                  className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer text-left ${isCustomCode ? 'bg-stone-100 text-stone-900 font-bold' : 'text-stone-700 hover:bg-stone-50'}`}
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    <span className="text-base">🌍</span>
+                                    <span>Custom Country Code</span>
+                                  </div>
+                                  <span className="text-[11px] font-semibold text-stone-400">+xxx</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 1px Vertical Divider */}
+                      <div className="h-6 w-px bg-stone-200 shrink-0" />
+
+                      {/* Inline Custom Code Input if custom is selected */}
+                      {isCustomCode && (
+                        <div className="pl-2 shrink-0 flex items-center">
+                          <input
+                            type="text"
+                            inputMode="tel"
+                            value={customCountryCode}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const digits = raw.replace(/\D/g, '');
+                              const codeVal = digits ? `+${digits}` : (raw.startsWith('+') ? '+' : '');
+                              setCustomCountryCode(codeVal);
+                              const cleanNum = profile.phoneNumber ? profile.phoneNumber.replace(/\D/g, '') : '';
+                              setProfile(prev => ({
+                                ...prev,
+                                phoneCountryCode: codeVal,
+                                phone: cleanNum ? `${codeVal} ${cleanNum}`.trim() : ''
+                              }));
+                            }}
+                            onKeyDown={(e) => {
+                              if (!/^[0-9+]$/.test(e.key) && !['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Enter'].includes(e.key) && !e.ctrlKey && !e.metaKey) {
+                                e.preventDefault();
+                              }
+                            }}
+                            onBlur={() => handleSilentSave()}
+                            placeholder="+xxx"
+                            className="w-16 px-2.5 py-1 text-xs font-bold text-stone-800 bg-stone-100/90 rounded-lg border border-stone-200 outline-none focus:border-stone-400"
+                            maxLength={5}
+                          />
+                        </div>
+                      )}
+
+                      {/* Phone Number Input */}
+                      <div className="flex-1 flex items-center min-w-0">
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={profile.phoneNumber}
+                          onChange={handlePhoneChange}
+                          onKeyDown={handlePhoneKeyDown}
+                          onPaste={handlePhonePaste}
+                          onBlur={() => handleSilentSave()}
+                          className="w-full bg-transparent px-3.5 py-3 text-base text-stone-800 font-medium tracking-wide outline-none placeholder:text-stone-400 placeholder:font-normal placeholder:tracking-normal"
+                          placeholder={activeCountry.code === '+1' ? 'e.g. 987 654 3210' : 'e.g. 98765 43210'}
+                          maxLength={16}
+                        />
+                      </div>
+
+                      {/* Clear Button */}
+                      {profile.phoneNumber && (
+                        <button
+                          type="button"
+                          onClick={handleClearPhone}
+                          className="mr-3 p-1 rounded-full text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer shrink-0"
+                          title="Clear number"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-stone-400 mt-1.5 font-normal">
+                      Formatted automatically in outreach email signatures between your name and portfolio/social links.
+                    </p>
                   </div>
 
                   {/* Direct Connector Card */}
@@ -993,7 +1323,7 @@ function SettingsContent() {
                       }}
                       onBlur={() => handleSilentSave()}
                       className="w-full h-full glass-input px-4 py-3.5 rounded-xl text-sm font-sans leading-relaxed text-stone-700 resize-none font-normal custom-scrollbar"
-                      placeholder={`Hi [Recruiter Name],\n\nI am writing to express my strong interest in engineering opportunities at [Company]. With expertise in building scalable cloud systems and modern web applications, I am confident in bringing immediate value to your team.\n\nWould you be open to exploring next steps or discussing potential opportunities?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}`}
+                      placeholder={`Hi [Recruiter Name],\n\nI am writing to express my strong interest in engineering opportunities at [Company]. With expertise in building scalable cloud systems and modern web applications, I am confident in bringing immediate value to your team.\n\nWould you be open to exploring next steps or discussing potential opportunities?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}${profile.phone ? `\n\n${profile.phone}` : ''}\n\n[Links]`}
                     />
                   </div>
                   <p className="text-[11px] text-stone-400 mt-2 ml-1">

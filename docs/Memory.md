@@ -141,6 +141,21 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   - **Multi-Item Batches (`total > 1`)**: Displays exact item-by-item progress (`current of total` and real percentage) with smooth transitions.
 - **Rationale**: Users need clear, instant visibility into operations without visual clutter or confusing terminology. Jumping from 35% to 100% feels erratic; separating single-item indeterminate states from multi-item exact percentages makes the application feel natural and trustworthy.
 
+### BZ. Candidate Phone & Country Code Profile Architecture and Formatted Email Signatures
+- **Symptom**:
+  1. Candidate contact phone numbers were not supported in the profile configuration or cold email signatures.
+  2. Outbound email signatures displayed links immediately abutting the candidate name without contact details or clean visual paragraph breaks.
+  3. Required country code selection (featuring India 🇮🇳 +91 by default, other international codes and custom code input), phone number persistence in profile details and signature formatting with clean spacing: `Best regards,\n[Name]\n\n[Contact]\n\n[Links]`.
+- **Root Cause**:
+  1. Profile schema, settings API, and Zustand store lacked phone, country code, and phone number fields.
+  2. Email generation prompts formatted signature as `Best regards,\n${candidateName}${signatureLinks}` without phone context or double line breaks.
+- **Resolution**:
+  1. Added `phone`, `phoneCountryCode` and `phoneNumber` fields to `IProfile` and `ProfileSchema` in `src/models/Profile.ts` and `Profile` interface in `src/store/appStore.ts`.
+  2. Updated `src/app/api/settings/route.ts` to return and save `phone`, `phoneCountryCode` and `phoneNumber` in `GET` and `POST` handlers.
+  3. Built country code dropdown in `src/app/(app)/settings/page.tsx` featuring 🇮🇳 India (+91) as primary option, international presets and custom code input (`+xxx`), alongside a phone number input with live signature preview pill and automatic silent background saving on blur.
+  4. Updated signature construction across `src/app/api/generate-email/route.ts` and `src/app/api/generate-default-template/route.ts` to format signatures with clean double line breaks between candidate name, phone number, and profile links.
+  5. Added support for `[Contact]` and `[Phone]` placeholder resolution in template replacements.
+
 ---
 
 ## 2. Bug History & Resolutions
@@ -244,6 +259,21 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   - Removed the React `style={{...}}` prop from the right panel div entirely.
   - Added a one-time mount `useEffect` that calls `gsap.set(rightPanelRef.current, { display: 'none', width: '0%', opacity: 0 })` to set a clean initial hidden state for GSAP to animate from, without React ever interfering again.
 
+### BZ. Candidate Phone & Country Code Profile Architecture and Formatted Email Signatures
+- **Symptom**:
+  1. Candidate contact phone numbers were not supported in the profile configuration or cold email signatures.
+  2. Outbound email signatures displayed links immediately abutting the candidate name without contact details or clean visual paragraph breaks.
+  3. Required country code selection (featuring India 🇮🇳 +91 by default, other international codes and custom code input), phone number persistence in profile details and signature formatting with clean spacing: `Best regards,\n[Name]\n\n[Contact]\n\n[Links]`.
+- **Root Cause**:
+  1. Profile schema, settings API, and Zustand store lacked phone, country code, and phone number fields.
+  2. Email generation prompts formatted signature as `Best regards,\n${candidateName}${signatureLinks}` without phone context or double line breaks.
+- **Resolution**:
+  1. Added `phone`, `phoneCountryCode` and `phoneNumber` fields to `IProfile` and `ProfileSchema` in `src/models/Profile.ts` and `Profile` interface in `src/store/appStore.ts`.
+  2. Updated `src/app/api/settings/route.ts` to return and save `phone`, `phoneCountryCode` and `phoneNumber` in `GET` and `POST` handlers.
+  3. Built country code dropdown in `src/app/(app)/settings/page.tsx` featuring 🇮🇳 India (+91) as primary option, international presets and custom code input (`+xxx`), alongside a phone number input with live signature preview pill and automatic silent background saving on blur.
+  4. Updated signature construction across `src/app/api/generate-email/route.ts` and `src/app/api/generate-default-template/route.ts` to format signatures with clean double line breaks between candidate name, phone number, and profile links.
+  5. Added support for `[Contact]` and `[Phone]` placeholder resolution in template replacements.
+
 ---
 
 - **Transporter Timeout & Retries**: Google SMTP can occasionally drop socket connections or issue temporary 504s during heavy bulk outreach. We have mitigated this by implementing an exponential backoff loop in the client context (`BulkActionContext`), which automatically retries failed fetch requests up to 3 times (1s, 2s, 4s). If you wish to fortify this further on the server side for lists of 100+ emails, look into connection pooling configs in Nodemailer:
@@ -311,6 +341,21 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   - Recruiters and social media posts frequently use Unicode stylized fonts (such as mathematical sans-serif bold `𝗿𝗲𝘀𝘂𝗺𝗲@𝗴𝗮𝗺𝗺𝗮𝗲𝗱𝗴𝗲.𝗶𝗼`, bold serif `𝐫𝐞𝐬𝐮𝐦𝐞`, script, italic, or fullwidth characters). Standard ASCII email regexes completely fail to match these non-ASCII characters, falsely reporting "No email addresses were found".
   - Unicode NFKD decomposition (`text.normalize('NFKD')`) flattens stylized fonts into standard ASCII letters cleanly without third-party dependencies.
   - Bracketed obfuscations (e.g. `[at]`, `[dot]`) and spaced email patterns are safely resolved using known-TLD validation to avoid corrupting standard English phrases (such as "Software Engineer at Google. Apply today").
+
+### BZ. Candidate Phone & Country Code Profile Architecture and Formatted Email Signatures
+- **Symptom**:
+  1. Candidate contact phone numbers were not supported in the profile configuration or cold email signatures.
+  2. Outbound email signatures displayed links immediately abutting the candidate name without contact details or clean visual paragraph breaks.
+  3. Required country code selection (featuring India 🇮🇳 +91 by default, other international codes and custom code input), phone number persistence in profile details and signature formatting with clean spacing: `Best regards,\n[Name]\n\n[Contact]\n\n[Links]`.
+- **Root Cause**:
+  1. Profile schema, settings API, and Zustand store lacked phone, country code, and phone number fields.
+  2. Email generation prompts formatted signature as `Best regards,\n${candidateName}${signatureLinks}` without phone context or double line breaks.
+- **Resolution**:
+  1. Added `phone`, `phoneCountryCode` and `phoneNumber` fields to `IProfile` and `ProfileSchema` in `src/models/Profile.ts` and `Profile` interface in `src/store/appStore.ts`.
+  2. Updated `src/app/api/settings/route.ts` to return and save `phone`, `phoneCountryCode` and `phoneNumber` in `GET` and `POST` handlers.
+  3. Built country code dropdown in `src/app/(app)/settings/page.tsx` featuring 🇮🇳 India (+91) as primary option, international presets and custom code input (`+xxx`), alongside a phone number input with live signature preview pill and automatic silent background saving on blur.
+  4. Updated signature construction across `src/app/api/generate-email/route.ts` and `src/app/api/generate-default-template/route.ts` to format signatures with clean double line breaks between candidate name, phone number, and profile links.
+  5. Added support for `[Contact]` and `[Phone]` placeholder resolution in template replacements.
 
 ---
 
@@ -768,6 +813,21 @@ This log serves as a persistent record of engineering decisions, bugs encountere
   4. Updated `src/app/api/generate-email/route.ts` with dynamic multi-role re-alignment and generalized `MULTI-ROLE CONTEXT ALIGNMENT`.
   5. Codified rule 2.8 in `AGENTS.md` and `GEMINI.md` to permanently mandate dynamic multi-role selection and prohibit hardcoding specific company postings or canned role lists.
 
+### BZ. Candidate Phone & Country Code Profile Architecture and Formatted Email Signatures
+- **Symptom**:
+  1. Candidate contact phone numbers were not supported in the profile configuration or cold email signatures.
+  2. Outbound email signatures displayed links immediately abutting the candidate name without contact details or clean visual paragraph breaks.
+  3. Required country code selection (featuring India 🇮🇳 +91 by default, other international codes and custom code input), phone number persistence in profile details and signature formatting with clean spacing: `Best regards,\n[Name]\n\n[Contact]\n\n[Links]`.
+- **Root Cause**:
+  1. Profile schema, settings API, and Zustand store lacked phone, country code, and phone number fields.
+  2. Email generation prompts formatted signature as `Best regards,\n${candidateName}${signatureLinks}` without phone context or double line breaks.
+- **Resolution**:
+  1. Added `phone`, `phoneCountryCode` and `phoneNumber` fields to `IProfile` and `ProfileSchema` in `src/models/Profile.ts` and `Profile` interface in `src/store/appStore.ts`.
+  2. Updated `src/app/api/settings/route.ts` to return and save `phone`, `phoneCountryCode` and `phoneNumber` in `GET` and `POST` handlers.
+  3. Built unified input group in `src/app/(app)/settings/page.tsx` matching Full Name and Email fields in corner radius, borders, and focus ring. Features a compact country trigger (`[ 🇮🇳 +91 ▾ ]`), searchable popover dropdown with national flags and dial codes, 1px vertical divider, auto-spaced readable phone formatting (`98765 43210` for India, `987 654 3210` for US/CA), inline custom code support with earth emoji 🌍 (`+xxx`), one-tap clear button (`✕`), strict numeric-only input validation (`onKeyDown` key filtering, `onPaste` regex stripping, `replace(/\D/g, '')`, HTML5 `inputMode="numeric"` / `pattern="[0-9]*"`), and live pulse signature preview badge.
+  4. Updated signature construction across `src/app/api/generate-email/route.ts` and `src/app/api/generate-default-template/route.ts` to format signatures with clean double line breaks between candidate name, phone number, and profile links.
+  5. Added support for `[Contact]` and `[Phone]` placeholder resolution in template replacements.
+
 ---
 
 ## 4. Current Status: What's Done
@@ -816,6 +876,7 @@ The current version of OutReach AI is fully built, compilation-tested, and docum
 37. **Cascading Role Substring De-escalation & Consecutive Word Deduplication**: Removed multi-pass role substitution loops that caused word compounding ("SFCC SFCC SFCC SFCC Frontend Developer Developer Developer Developer"), added consecutive duplicate word and phrase collapsing to `deduplicateEmailBody`, eliminated on-load database mutators in `contacts/route.ts` and tuned AI engine token reservation and timeouts (Groq 800 max tokens, OpenRouter 1200 max tokens, Gemini 20s timeout) to prevent 429 rate limits.
 38. **High-Fidelity Three.js Particle System: Anti-Aliased Radial Glow & Rich Typography**: Restored high particle density (4,500 plane/text, 5,000 scratch particles), applied dual `fillText` and `strokeText` (`lineWidth = 2.5`) for thick, bold, continuous typography, generated an anti-aliased 64x64 radial gradient circular alpha texture (`getCircleTexture`) eliminating raw pixel squares, retained Manhattan bounding-box checks in `CoverParticles` (< 0.05ms frame execution), and tuned `dpr={[1, 1.5]}` with `antialias: true`.
 39. **Universal Multi-Vacancy Best-Fit Role Matching Architecture**: Built universal multi-role extraction (`extractRolesFromContext`) and dynamic profile-driven scoring (`resolveOptimalTargetRole`) in `roleUtils.ts` to parse multi-vacancy postings across all formatting styles and select the single best technical role over sub-optimal openings. Preserved 2-letter technical acronyms (`ui`, `ux`, `ai`, `ml`, `qa`, `go`) and eliminated hardcoded company names, test postings and fixed role lists across system prompts in `parse-text`, `process-batch`, `extract-image`, `extract-emails` and `generate-email`. Codified permanent rule 2.8 in `AGENTS.md` and `GEMINI.md`.
+40. **Candidate Phone & Country Code Profile Architecture, Unified Input Group and Formatted Signatures**: Added phone, country code, and phone number persistence across Profile schema, settings API, and Zustand store. Upgraded Settings UI with a unified single-container input group matching Full Name and Email fields, compact country trigger (`[ 🇮🇳 +91 ▾ ]`), searchable popover with flags, auto-spaced phone formatting (`98765 43210`), one-tap clear button (`✕`), strict numeric validation, and live pulse signature preview badge. Updated signature generation in generate-email and generate-default-template to format signatures with clean spacing between candidate name, phone number, and profile links.
 
 ---
 

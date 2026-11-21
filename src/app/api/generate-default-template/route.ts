@@ -76,7 +76,7 @@ function cleanGeneratedEmailText(text: string): string {
 
 export async function POST(req: NextRequest) {
   try {
-    const { type, bio, targetRole, roleCategory, primaryAI = 'gemini', name = '', links = [] } = await req.json();
+    const { type, bio, targetRole, roleCategory, primaryAI = 'gemini', name = '', links = [], phone = '' } = await req.json();
 
     // Handle Targeted Role Template (Subject + Email Body) generation
     if (type === 'roleTemplate' || type === 'bioHook') {
@@ -87,6 +87,17 @@ export async function POST(req: NextRequest) {
         .join('\n');
       const signatureName = name || '[Your Name]';
       const candidateBioContext = bio && bio.trim() ? bio.trim() : 'Software Engineer with experience in modern software development.';
+
+      // Construct formatted signature with line breaks between name, contact, and links
+      let signatureBlock = `Best regards,\n${signatureName}`;
+      if (phone && phone.trim()) {
+        signatureBlock += `\n\n${phone.trim()}`;
+      }
+      if (signatureLinks) {
+        signatureBlock += `\n\n${signatureLinks}`;
+      } else {
+        signatureBlock += `\n\n[Links]`;
+      }
 
       const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
 
@@ -115,9 +126,7 @@ I am a candidate specializing in ${category} with a strong background in softwar
 
 At [Company], I can help optimize backend systems, scale infrastructure and deliver high-impact features. Would you be open to exploring next steps or completing an initial technical assessment?
 
-Best regards,
-${signatureName}
-${signatureLinks || '[Links]'}`;
+${signatureBlock}`;
 
       let raw = '';
       try {
@@ -128,7 +137,7 @@ ${signatureLinks || '[Links]'}`;
 
       if (!raw || !raw.trim()) {
         const fallbackSubject = `${category} Role Opportunity - ${signatureName}`;
-        const fallbackTemplate = `Hi [Recruiter Name],\n\nHope you're well. I'm reaching out to express my strong interest in ${category} engineering opportunities at [Company].\n\nWith solid technical experience and expertise tailored for ${category} roles, I am confident in bringing immediate value to your engineering team. Would you be open to exploring next steps or completing an initial technical assessment?\n\nBest regards,\n${signatureName}\n${signatureLinks || '[Links]'}`;
+        const fallbackTemplate = `Hi [Recruiter Name],\n\nHope you're well. I'm reaching out to express my strong interest in ${category} engineering opportunities at [Company].\n\nWith solid technical experience and expertise tailored for ${category} roles, I am confident in bringing immediate value to your engineering team. Would you be open to exploring next steps or completing an initial technical assessment?\n\n${signatureBlock}`;
         return NextResponse.json({ subject: cleanGeneratedEmailText(fallbackSubject), template: cleanGeneratedEmailText(fallbackTemplate), bioHook: cleanGeneratedEmailText(fallbackTemplate) });
       }
 
@@ -162,6 +171,16 @@ ${signatureLinks || '[Links]'}`;
     const signatureName = name || '[Your Name]';
     const targetRoleName = targetRole || 'Software Engineer';
 
+    let defaultSignatureBlock = `Best regards,\n${signatureName}`;
+    if (phone && phone.trim()) {
+      defaultSignatureBlock += `\n\n${phone.trim()}`;
+    }
+    if (signatureLinks) {
+      defaultSignatureBlock += `\n\n${signatureLinks}`;
+    } else {
+      defaultSignatureBlock += `\n\n[Links]`;
+    }
+
     const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
 
 Candidate Name: ${signatureName}
@@ -188,9 +207,7 @@ I am a candidate specializing in ${targetRoleName} with experience building scal
 
 At [Company], I can help deliver impactful features and drive engineering efficiency. Would you be open to exploring next steps or completing an initial technical assessment?
 
-Best regards,
-${signatureName}
-${signatureLinks || '[Links]'}`;
+${defaultSignatureBlock}`;
 
     console.log(`[Template Generator] ✍️ Generating default role template for candidate "${signatureName}", target role: "${targetRoleName}". Primary AI: ${primaryAI.toUpperCase()}...`);
     const template = await generateText(systemPrompt, true, primaryAI);

@@ -12,6 +12,40 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 72. Candidate Phone & Country Code Profile Architecture and Formatted Email Signatures
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Candidate contact phone numbers were not supported in the profile configuration or email signatures.
+    2. Outbound email signatures displayed links immediately abutting the candidate name without contact details or clean visual paragraph breaks.
+    3. Required country code selection (featuring India 🇮🇳 +91 by default, other international codes and custom code input), phone number persistence in profile details and signature formatting with clean spacing: `Best regards,\n[Name]\n\n[Contact]\n\n[Links]`.
+  - **Resolution**:
+    1. **Profile Schema & Store Persistence ([`src/models/Profile.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/models/Profile.ts) and [`src/store/appStore.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/store/appStore.ts))**:
+       - Added `phone`, `phoneCountryCode` and `phoneNumber` fields to `IProfile` and `ProfileSchema` with default `phoneCountryCode: '+91'`.
+       - Updated `Profile` TypeScript interface in Zustand store.
+    2. **Settings API Routing ([`src/app/api/settings/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/settings/route.ts))**:
+       - Enabled `phone`, `phoneCountryCode` and `phoneNumber` in `GET` responses and `POST` multipart form processing and response payloads.
+    3. **Settings Hub Credentials UI ([`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/settings/page.tsx))**:
+       - Built a unified single-container input group matching Full Name and Email fields in height, corner radius (`rounded-xl`), and focus ring.
+       - Implemented compact country trigger (`[ 🇮🇳 +91 ▾ ]`) with searchable popover dropdown featuring flags, country names, and dial codes.
+       - Added 1px vertical divider, auto-spaced readable phone formatting (`98765 43210` for India, `987 654 3210` for US/CA), inline custom code support with earth emoji 🌍 (`+xxx`), one-tap clear button (`✕`), strict numeric validation (`onKeyDown` non-numeric blocking, `onPaste` regex stripping, `replace(/\D/g, '')`, HTML5 `inputMode="numeric"`, `pattern="[0-9]*"`), and live pulse signature preview badge.
+    4. **Formatted Email Signature Architecture ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts) and [`src/app/api/generate-default-template/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-default-template/route.ts))**:
+       - Configured formatted signature blocks featuring clean double line breaks between name, phone and links:
+         ```
+         Best regards,
+         Mannat Gupta
+
+         +91 98765 43210
+
+         GitHub: https://github.com/mannatgupta146
+         LinkedIn: https://www.linkedin.com/in/mannatgupta146/
+         Portfolio: https://man-os-dev.vercel.app/
+         ```
+       - Added support for `[Contact]` and `[Phone]` placeholder substitutions in template parsing.
+       - Embedded the formatted signature block across fallback role templates and default templates.
+- **Tech Stack**: Next.js App Router, MongoDB, Mongoose, Zustand, TypeScript, Tailwind CSS.
+
+---
+
 ### 71. OpenRouter Structured Fallback Reliability
 - Replaced the unpredictable `openrouter/free` default with configurable `inclusionai/ling-3.2-flash:free`.
 - Added response extraction, native JSON Schema formatting, required-field validation and diagnostics for selected model, actual model, provider, finish reason and latency.
