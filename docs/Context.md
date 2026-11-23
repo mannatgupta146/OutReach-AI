@@ -63,5 +63,8 @@ LinkedIn: https://www.linkedin.com/in/mannatgupta146/
 Portfolio: https://man-os-dev.vercel.app/
 ```
 Credentials auto-save to MongoDB with debouncing and synchronize synchronously with local storage so input is never lost across browser reloads or wizard step transitions.
+
+### G. Unified Full-Width Settings Hub Architecture
+All five wizard steps of Candidate Settings (Credentials, Biography, Links, Default Email and Role Resumes) use consistent full-canvas width (`w-full`) modular card layouts. Segmented step indicators and wizard navigation controls align with card boundaries across mobile, tablet and desktop displays, providing smooth step transitions without irregular width jumps. Active wizard steps persist across browser reloads via two-tier URL query parameter (`?tab=...`) and `localStorage` synchronization.
 Structured requests use OpenRouter's configurable model with native JSON output when available. Responses are inspected for actual model, provider, finish reason and latency, then parsed and validated before being accepted. Empty, malformed or schema-invalid responses continue through the existing provider fallback chain.
 OpenRouter rate limits are handled conservatively: only a short explicit retry hint triggers one capped retry, otherwise the request falls through immediately. Every attempt shares the original request deadline, and timeout diagnostics include the attempt number and elapsed duration.

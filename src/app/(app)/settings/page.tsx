@@ -68,15 +68,22 @@ const formatPhoneNumber = (digits: string, countryCode: string): string => {
   return `${clean.slice(0, 4)} ${clean.slice(4, 8)} ${clean.slice(8, 12)}`;
 };
 
+const VALID_SETTINGS_TABS = ['profile', 'bio', 'links', 'template', 'roleTemplates'] as const;
+type SettingsTab = typeof VALID_SETTINGS_TABS[number];
+const SETTINGS_TAB_STORAGE_KEY = 'outreach_settings_active_tab';
+
 function SettingsContent() {
   const searchParams = useSearchParams();
-  const tabParam = searchParams?.get('tab');
+  const tabParam = searchParams?.get('tab') as SettingsTab | null;
   const catParam = searchParams?.get('category');
 
   const { profile: storeProfile, loadProfile, loadContacts, setProfile: setStoreProfile, primaryAI, contacts } = useAppStore();
 
   // Wizard Steps State: 'profile' (Step 1), 'bio' (Step 2), 'links' (Step 3), 'template' (Step 4), 'roleTemplates' (Step 5)
-  const [activeTab, setActiveTab] = useState<'profile' | 'bio' | 'links' | 'template' | 'roleTemplates'>('profile');
+  const initialTab: SettingsTab = (tabParam && VALID_SETTINGS_TABS.includes(tabParam))
+    ? tabParam
+    : 'profile';
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
   // Form states
   const [profile, setProfile] = useState({
@@ -357,11 +364,25 @@ function SettingsContent() {
     loadContacts();
   }, []);
 
-  // Check URL query parameters reactively for auto-navigating to targeted templates and handling OAuth callback messages
+  // Check URL query parameters and localStorage reactively for persistent tab navigation and OAuth callback messages
   useEffect(() => {
-    if (tabParam === 'roleTemplates') {
-      setActiveTab('roleTemplates');
+    if (tabParam && VALID_SETTINGS_TABS.includes(tabParam)) {
+      setActiveTab(tabParam);
+      try {
+        localStorage.setItem(SETTINGS_TAB_STORAGE_KEY, tabParam);
+      } catch {}
+    } else if (typeof window !== 'undefined') {
+      try {
+        const savedTab = localStorage.getItem(SETTINGS_TAB_STORAGE_KEY) as SettingsTab | null;
+        if (savedTab && VALID_SETTINGS_TABS.includes(savedTab)) {
+          setActiveTab(savedTab);
+          const url = new URL(window.location.href);
+          url.searchParams.set('tab', savedTab);
+          window.history.replaceState(null, '', url.pathname + url.search);
+        }
+      } catch {}
     }
+
     if (catParam) {
       setNewTplCategory(catParam);
       setNewTplName(`${catParam} Resume Template`);
@@ -428,16 +449,15 @@ function SettingsContent() {
     }
   }, [storeProfile]);
 
-  const handleTabChange = (nextTab: 'profile' | 'bio' | 'links' | 'template' | 'roleTemplates') => {
+  const handleTabChange = (nextTab: SettingsTab) => {
     // Auto-save silently when switching steps so no entered credentials are lost
     if (activeTab === 'profile') {
       handleSilentSave();
     }
 
     // Determine the step indices for comparison
-    const steps = ['profile', 'bio', 'links', 'template', 'roleTemplates'];
-    const currentIdx = steps.indexOf(activeTab);
-    const nextIdx = steps.indexOf(nextTab);
+    const currentIdx = VALID_SETTINGS_TABS.indexOf(activeTab);
+    const nextIdx = VALID_SETTINGS_TABS.indexOf(nextTab);
 
     // Only validate if moving forward
     if (nextIdx > currentIdx) {
@@ -460,6 +480,16 @@ function SettingsContent() {
     }
     setProfileMessage({ text: '', type: '' });
     setActiveTab(nextTab);
+
+    // Persist active tab across page reloads in URL and localStorage
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(SETTINGS_TAB_STORAGE_KEY, nextTab);
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', nextTab);
+        window.history.replaceState(null, '', url.pathname + url.search);
+      } catch {}
+    }
   };
 
   const normalizeCategoryKey = (cat?: string): string => {
@@ -853,7 +883,7 @@ function SettingsContent() {
 
           {/* Sleek Segmented Navigation Tab Bar */}
           <div className="border-b border-card-border/70 bg-stone-50/50 p-2 sm:p-3 shrink-0 select-none">
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 max-w-5xl mx-auto">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 w-full">
               {[
                 { id: 'profile', label: '1. Credentials', icon: User, complete: !!(profile.name && profile.email) },
                 { id: 'bio', label: '2. Biography', icon: Briefcase, complete: !!(profile.bio && profile.targetRole) },
@@ -886,7 +916,7 @@ function SettingsContent() {
 
             {/* Tab Panel 1: Profile & Resume */}
             {activeTab === 'profile' && (
-              <div className="space-y-6 animate-fade-in max-w-3xl">
+              <div className="space-y-6 animate-fade-in w-full">
                 {/* Section 1: Candidate Contact & Signature Credentials */}
                 <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
                   <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
@@ -1110,7 +1140,7 @@ function SettingsContent() {
                 </div>
 
                 {/* Section 2: Direct Email Connector Card */}
-                <div className="p-5 rounded-2xl border border-stone-200/90 bg-white shadow-2xs space-y-4">
+                <div className="p-5 sm:p-6 rounded-2xl border border-stone-200/90 bg-white shadow-2xs space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-xl bg-stone-50 border border-stone-200/90 shadow-2xs flex items-center justify-center shrink-0">
@@ -1171,7 +1201,7 @@ function SettingsContent() {
                 </div>
 
                 {/* Section 3: Default Resume Vault Card */}
-                <div className="p-5 rounded-2xl border border-stone-200/90 bg-white shadow-2xs space-y-3.5">
+                <div className="p-5 sm:p-6 rounded-2xl border border-stone-200/90 bg-white shadow-2xs space-y-3.5">
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
@@ -1224,7 +1254,7 @@ function SettingsContent() {
 
             {/* Tab Panel 2: Biography Details */}
             {activeTab === 'bio' && (
-              <div className="space-y-6 animate-fade-in max-w-3xl">
+              <div className="space-y-6 animate-fade-in w-full">
                 <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
                   <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
                     <div>
@@ -1290,7 +1320,7 @@ function SettingsContent() {
 
             {/* Tab Panel 3: Signature Links */}
             {activeTab === 'links' && (
-              <div className="space-y-6 animate-fade-in max-w-3xl">
+              <div className="space-y-6 animate-fade-in w-full">
                 <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
                   <div className="border-b border-stone-100 pb-3 flex items-center justify-between">
                     <div>
@@ -1405,7 +1435,7 @@ function SettingsContent() {
 
             {/* Tab Panel 4: Default Template */}
             {activeTab === 'template' && (
-              <div className="space-y-6 animate-fade-in max-w-3xl">
+              <div className="space-y-6 animate-fade-in w-full">
                 <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
                   <div className="border-b border-stone-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -1491,7 +1521,7 @@ function SettingsContent() {
 
             {/* Tab Panel 5: Targeted Role Resume & Email Templates */}
             {activeTab === 'roleTemplates' && (
-              <div className="space-y-6 animate-fade-in max-w-4xl">
+              <div className="space-y-6 animate-fade-in w-full">
                 {/* Form Card to Create/Edit a Targeted Role Template */}
                 <div className="bg-white rounded-2xl border border-stone-200/90 shadow-2xs p-5 sm:p-6 space-y-5">
                   <div className="border-b border-stone-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -1825,7 +1855,7 @@ function SettingsContent() {
           </div>
 
           {/* Bottom Wizard Navigation Control Bar */}
-          <div className="border-t border-card-border px-6 py-4.5 bg-stone-50/10 flex items-center justify-between gap-4 shrink-0">
+          <div className="border-t border-card-border px-6 sm:px-8 lg:px-10 py-4.5 bg-stone-50/10 flex items-center justify-between gap-4 shrink-0">
             {activeTab !== 'profile' ? (
               <button
                 type="button"
