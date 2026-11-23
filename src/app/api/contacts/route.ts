@@ -84,17 +84,28 @@ export async function GET() {
         changed = true;
       }
 
-      // Auto-heal mismatched subject lines that leaked candidate profile targetRole instead of contact role
-      if (c.role && c.subject && profileTargetRole && c.role.trim().toLowerCase() !== profileTargetRole.trim().toLowerCase()) {
-        if (c.subject.toLowerCase().includes(profileTargetRole.toLowerCase()) && !c.subject.toLowerCase().includes(c.role.toLowerCase())) {
-          c.subject = formatOptimalSubject({
-            subject: c.subject,
-            targetRole: c.role,
-            company: c.company,
-            candidateName,
-            profileTargetRole
-          });
-          updateFields.subject = c.subject;
+      // Auto-heal role noise, prefixes, and specialization formatting
+      if (c.role) {
+        const cleanR = sanitizeTargetRole(c.role);
+        if (cleanR && cleanR !== c.role) {
+          c.role = cleanR;
+          updateFields.role = cleanR;
+          changed = true;
+        }
+      }
+
+      // Auto-heal subject lines with leading prefixes ("Role - "), trailing noise ("- Entry Level Role"), or multi-hyphens
+      if (c.subject) {
+        const cleanS = formatOptimalSubject({
+          subject: c.subject,
+          targetRole: c.role,
+          company: c.company,
+          candidateName,
+          profileTargetRole
+        });
+        if (cleanS && cleanS !== c.subject) {
+          c.subject = cleanS;
+          updateFields.subject = cleanS;
           changed = true;
         }
       }

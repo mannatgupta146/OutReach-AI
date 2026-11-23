@@ -69,3 +69,18 @@ All generation prompts must strictly enforce these constraints via system instru
 - **Git Commits**: Do NOT execute automated git commits; leave commit actions to the user.
 - **File Links**: Always link to files using standard Markdown links with the `file:///` scheme.
 - **Punctuation in Responses**: Adhere to the no-Oxford-comma guideline in explanations.
+
+---
+
+## 5. Universal & Dynamic Engineering Rule: Zero Hardcoding & Professional Architecture
+
+- **Zero Hardcoded Company Names, Test Strings, or Predefined Roles**:
+  - NEVER hardcode specific company names (e.g. Karvo, NKB Playtech, Gain, Neuralix, Enveu, Codiastic Soft), candidate leads, specific vacancies, or brittle keyword lists into codebase logic, regex, prompts, or fallback mechanisms.
+  - All algorithms (extraction, clustering, sanitization, role matching, normalization, and subject generation) must be 100% universal, domain-agnostic, and data-driven, functioning cleanly for ANY corporate lead, role title, or job description.
+
+- **Universal, High-Level Code Comments (Zero Predefined Test Data in Comments)**:
+  - Code comments must explain the underlying architectural rationale, edge-case mechanics, and algorithmic intent.
+  - NEVER cite specific user test leads, user companies, or ephemeral session test strings in code comments. Use clean, generic, illustrative domain examples (e.g. `"Software Engineer"`, `"Product Designer"`), never making the code look like it was tailored around predefined test data.
+
+- **Dynamic Structural Parsing Over Keyword Blacklists**:
+  - When parsing or sanitizing roles, companies, or subjects, use structural delimiters, grammatical patterns, and generic classification rather than maintaining fragile, incomplete keyword dictionaries.

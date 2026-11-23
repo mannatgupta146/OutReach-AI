@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, resolveOptimalTargetRole } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, resolveOptimalTargetRole, sanitizeTargetRole } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -190,7 +190,11 @@ export async function POST(req: NextRequest) {
     }
 
     const tplName = formatRecruiterName(contact.name) || 'Hiring Team';
-    const tplRole = contact.role || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
+    const cleanContactRole = sanitizeTargetRole(contact.role);
+    if (cleanContactRole && cleanContactRole !== contact.role) {
+      contact.role = cleanContactRole;
+    }
+    const tplRole = cleanContactRole || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
     const tplCompany = inferCompanyFromEmail(contact.email, contact.company);
     const isSpecificCompany = tplCompany && tplCompany !== 'your company' && tplCompany !== 'Direct Opportunity' && !isGenericCompany(tplCompany, contact.email);
     const effectiveCompany = isSpecificCompany ? tplCompany : '';
@@ -237,7 +241,12 @@ YOUR TASKS:
 
 WRITING RULES (follow exactly):
 - STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM"): When a recruiter's personal name is known, address them warmly (e.g. "Hi Prabal," or "Hi Jean-Luc,"). When NO personal recruiter name is provided or if the recipient is unknown, you MUST greet them with "Hi there," or "Hello,". NEVER write "Hi Hiring Team," "Dear Hiring Team," "Hello Hiring Team," or "Hi Hiring Manager," anywhere in the email body.
-- STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, DO NOT add a company suffix; format as "${tplRole} - ${candidateName}" or "Application for ${tplRole} - ${candidateName}". CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. If Target Job Role is "${tplRole}", you MUST use "${tplRole}" in the subject.
+- STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the clean Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, format as "${tplRole} - ${candidateName}".
+  CRITICAL SUBJECT LINE CONSTRAINTS:
+  - NEVER prepend field labels like "Role - ", "Role: ", "Position - ", "Job Title: " (NEVER write "Role - Software Engineer", write "Software Engineer").
+  - NEVER include trailing hiring noise, joining tags, or employment metadata (NEVER write "- Entry Level Role", "- Immediate Joiner").
+  - If the role contains a specialization track, format it cleanly in parentheses (e.g. "Engineering Intern (Applied AI Agents) at Karvo - ${candidateName}"), NEVER with multiple confusing hyphens.
+  - CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. You MUST use "${tplRole}".
 - MULTI-ROLE CONTEXT ALIGNMENT: If the Recruiter / Job Context lists multiple open positions or vacancies, pitch specifically for "${tplRole}", which is the optimal matched role for this candidate. Do NOT pitch for unrelated or secondary roles mentioned in the context.
 - INTELLIGENT SENIORITY & LEVEL ADAPTATION: Dynamically detect the seniority level and role track (e.g. Trainee, Intern, Junior, Associate, Mid-level, Senior, Lead, Architect, Director) directly from the Target Job Role ("${tplRole}") and Context. Tailor the tone and positioning accordingly: for Trainee or Intern roles, emphasize rapid learning speed, foundational technical rigor, and eagerness to contribute; for Junior/Associate roles, highlight hands-on development capability and agility; for Senior/Lead roles, emphasize technical ownership, scalable architecture, and leadership.
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.

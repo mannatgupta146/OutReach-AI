@@ -12,6 +12,46 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 77. Universal Codebase Comment Purification & Zero-Hardcoding Rule Codification
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Code comments previously referenced ephemeral test strings and user-specific lead companies, creating an impression that algorithmic logic was tailored to predefined test data rather than generalized.
+    2. Need permanent codification that code logic, prompts, regex, and comments must never hardcode company names, test cases, or predefined roles.
+  - **Resolution**:
+    1. **Codification in Workspace Rules ([`AGENTS.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/AGENTS.md) and [`GEMINI.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/GEMINI.md))**:
+       - Added Section 5 permanently forbidding hardcoded company names, user test strings, or predefined roles across codebase logic, regex, prompts and fallback paths.
+       - Enforced that code comments must document universal architectural logic and use generic, illustrative examples rather than referencing active user leads.
+    2. **Comment & Regex Purification ([`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Replaced all specific test data mentions in comments across `sanitizeTargetRole`, `formatRecruiterName` and `formatOptimalSubject` with generic, high-level architectural documentation.
+       - Replaced restricted role keyword arrays in `formatOptimalSubject` with universal structural delimiter parsing (`/^([^–—\-]+?)\s+[\-–—]\s+([^–—\-]+?)\s+(at\s+.+)$/i`).
+- **Tech Stack**: Next.js App Router, TypeScript, Architecture Guidelines, Regex Normalization.
+
+---
+
+### 76. Universal Role Title Purity Engine & Subject Line Delimiter Formatting
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. Outreach subject lines contained noisy scraped prefixes (e.g. `"Role - Junior AI Engineer at NKB Playtech - Mannat Gupta"` and `"Role - Software Engineer at Neuralix AI - Mannat Gupta"`).
+    2. Role titles contained trailing hiring annotations (e.g. `"Full Stack Intern - Entry Level Role at Enveu - Mannat Gupta"`).
+    3. Multi-track roles with internal hyphens produced confusing multi-hyphen subject lines (e.g. `"Engineering Intern - Applied AI Agents at Karvo - Mannat Gupta"` and `"Engineering Intern - Agentic Systems at Gain - Mannat Gupta"`).
+  - **Resolution**:
+    1. **Universal Role Sanitization (`sanitizeTargetRole` in [`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Strips all leading field labels and prefixes (`Role - `, `Role: `, `Position - `, `Position: `, `Job Role - `, `Job Title: `, `Designation: `, `Hiring for: `).
+       - Strips all trailing metadata and hiring noise (`- Entry Level Role`, `- Immediate Joiner`, `- 2024 Batch`, `- Remote`, `- Full Time`, `- \d+ Positions`).
+       - Converts raw internal specialization hyphens into clean parentheticals (`"Engineering Intern - Applied AI Agents"` -> `"Engineering Intern (Applied AI Agents)"`), eliminating subject line double-hyphen clutter.
+    2. **High-Converting Subject Line Normalization (`formatOptimalSubject` in [`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Cleans leading label prefixes and trailing role annotations from subject lines.
+       - Formats verified roles as `${cleanRole} at ${validCompany} - ${candidateName}`, eliminating redundant `"Role"` suffix insertions.
+    3. **Extraction Route Prompt Hardening**:
+       - Added explicit `CRITICAL ROLE TITLE PURITY CONSTRAINTS` across [`src/app/api/parse-text/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/parse-text/route.ts), [`src/app/api/process-batch/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/process-batch/route.ts), [`src/app/api/extract-emails/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-emails/route.ts), [`src/app/api/extract-image/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-image/route.ts) and [`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts).
+    4. **Automatic Contact Auto-Healing ([`src/app/api/contacts/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/contacts/route.ts))**:
+       - Automatically heals legacy contacts in MongoDB on fetch, cleaning noisy prefixes, trailing tags and multi-hyphen subjects across existing leads.
+    5. **Generate-Email Import Synchronization ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts))**:
+       - Added missing `sanitizeTargetRole` import to `generate-email/route.ts` line 7, resolving runtime `ReferenceError: sanitizeTargetRole is not defined`.
+- **Tech Stack**: Next.js App Router, TypeScript, Heuristic Sanitization, MongoDB, Mongoose.
+
+---
+
 ### 75. Strict Prompt-Driven Zero-Semicolon (;) Syntax Constraint and Flexible CTA Engineering
 - **What was done**:
   - **Symptom / User Requirement**:

@@ -25,13 +25,11 @@ export const isNonTechnicalOrHr = isHRRole;
 
 /**
  * Capitalizes a recruiter or contact name properly into Title Case.
- * e.g. "prabal" -> "Prabal"
- * e.g. "anushree kane" -> "Anushree Kane"
- * e.g. "SHUBHAM KATIYAR" -> "Shubham Katiyar"
- * e.g. "gayatri" -> "Gayatri"
+ * e.g. "john doe" -> "John Doe"
+ * e.g. "ALEXANDER SMITH" -> "Alexander Smith"
  * e.g. "hiring team" -> "Hiring Team"
  * Preserves hyphenated names: "Jean-Luc" -> "Jean-Luc"
- * Preserves initials: "A. Bagarwal" -> "A. Bagarwal", "Manoj K" -> "Manoj K"
+ * Preserves initials: "A. Smith" -> "A. Smith", "David K" -> "David K"
  */
 export const formatRecruiterName = (rawName?: string | null): string => {
   if (!rawName || !rawName.trim()) return '';
@@ -90,10 +88,51 @@ export const cleanSeniorityPrefixes = (roleStr: string | undefined | null): stri
 
 export const sanitizeTargetRole = (role: string | undefined | null, fallback: string = ''): string => {
   if (!role) return fallback;
-  const trimmed = role.trim();
-  if (!trimmed || isHRRole(trimmed) || trimmed.toLowerCase() === 'not provided' || trimmed.toLowerCase() === 'unknown' || trimmed.toLowerCase() === 'no role') {
+  let trimmed = role.trim();
+  if (!trimmed || isHRRole(trimmed) || /^(not provided|unknown|no role|none|null|undefined)$/i.test(trimmed)) {
     return fallback;
   }
+
+  // 1. Strip leading noise, bullet characters, numbers, and structural field prefixes (e.g. "Role: ", "Position - ")
+  trimmed = trimmed
+    .replace(/^[🔹•\*\-\d\.\s📌👉▪️▫️▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—\(\)\[\]]+/u, '')
+    .trim();
+
+  const leadingLabelRegex = /^(?:(?:the\s+)?(?:target\s+)?(?:job\s+)?(?:role|position|title|designation|profile|opening|vacancy|opportunity)(?:\s*(?:is|for))?|hiring\s+for|looking\s+for|opening\s+for|urgent\s+requirement\s+for|requirement\s+for)\s*[\-–—:|]\s*/i;
+  while (leadingLabelRegex.test(trimmed)) {
+    trimmed = trimmed.replace(leadingLabelRegex, '').trim();
+  }
+
+  trimmed = trimmed.replace(/^(?:Role|Position|Job Role|Job Title|Designation)[\s\-–—:|]+/i, '').trim();
+
+  // 2. Strip trailing recruitment metadata annotations and hiring noise (e.g. entry-level tags, joining timelines, vacancy counts)
+  const trailingNoiseRegex = /\s*[\-–—:|]\s*(?:entry\s*level(?:\s*role)?|entry-level(?:\s*role)?|immediate\s*joiner|immediate\s*joining|immediate|freshers?|experienced|0\s*-\s*\d+\s*(?:years?|yrs?)|remote|hybrid|onsite|on-site|in-office|full\s*time(?:\s*role)?|part\s*time(?:\s*role)?|internship|role|position|opening|job|\d+\s*(?:positions?|vacancies|openings?|posts?|seats?|vacant)?)\s*$/i;
+  while (trailingNoiseRegex.test(trimmed)) {
+    trimmed = trimmed.replace(trailingNoiseRegex, '').trim();
+  }
+
+  // Strip trailing bracketed or parenthetical metadata tags
+  trimmed = trimmed.replace(/\s*[\(\[](?:remote|hybrid|onsite|on-site|full-time|part-time|immediate|internship|\d+\s*(?:positions?|vacancies|openings?))[\)\]]\s*$/i, '').trim();
+
+  // 3. Normalize internal track specialization delimiters into clean parentheticals (e.g. "Base Title - Specialization" -> "Base Title (Specialization)")
+  // Ensures outbound subject lines avoid ambiguous double hyphens
+  if (/\s+[\-–—]\s+/.test(trimmed)) {
+    const parts = trimmed.split(/\s+[\-–—]\s+/).map(p => p.trim()).filter(Boolean);
+    if (parts.length === 2) {
+      const [baseRole, track] = parts;
+      if (baseRole && track) {
+        trimmed = `${baseRole} (${track})`;
+      }
+    }
+  }
+
+  // Clean any remaining outer punctuation
+  trimmed = trimmed.replace(/^[^\w\s(]+/, '').replace(/[^\w\s)]+$/, '').trim();
+
+  if (!trimmed || isHRRole(trimmed) || /^(not provided|unknown|no role|none|null|undefined)$/i.test(trimmed)) {
+    return fallback;
+  }
+
   return trimmed;
 };
 
@@ -360,8 +399,8 @@ export const extractRolesFromContext = (context?: string | null): string[] => {
     if (match && match[1]) {
       let candidate = match[1].trim();
 
-      // Clean leading and trailing punctuation and symbols
-      candidate = candidate.replace(/^[^\w\s]+/, '').replace(/[^\w\s)]+$/, '').trim();
+      // Clean leading and trailing punctuation and symbols, prefixes, and noise
+      candidate = sanitizeTargetRole(candidate);
 
       // Validate candidate role: realistic length, professional indicator match, not a header, not an HR recruiter title
       if (
@@ -770,7 +809,7 @@ export const formatOptimalSubject = ({
   const defaultSub = stripPreConjunctionCommas(
     cleanRole
       ? (validCompany
-          ? (nameStr ? `${cleanRole} Role at ${validCompany} - ${nameStr}` : `${cleanRole} Role at ${validCompany}`)
+          ? (nameStr ? `${cleanRole} at ${validCompany} - ${nameStr}` : `${cleanRole} at ${validCompany}`)
           : (nameStr ? `${cleanRole} - ${nameStr}` : cleanRole))
       : (validCompany
           ? (nameStr ? `Opportunity at ${validCompany} - ${nameStr}` : `Opportunity at ${validCompany}`)
@@ -789,29 +828,44 @@ export const formatOptimalSubject = ({
     )
   ).trim();
 
-  // 1. If candidate's profileTargetRole (e.g. "Full Stack & AI Engineer") is in subject and differs from cleanRole, replace it
+  // 1. Strip leading field prefixes e.g. "Role - ", "Role: ", "Position - ", "Job Title: "
+  sub = sub.replace(/^(?:(?:the\s+)?(?:target\s+)?(?:job\s+)?(?:role|position|title|designation|profile|opening|vacancy|opportunity)(?:\s*(?:is|for))?|hiring\s+for|looking\s+for|opening\s+for|urgent\s+requirement\s+for|requirement\s+for)\s*[\-–—:|]\s*/i, '').trim();
+  sub = sub.replace(/^(?:Role|Position|Job Role|Job Title|Designation)[\s\-–—:|]+/i, '').trim();
+
+  // 2. Strip trailing role noise before "at [Company]" or before " - [Name]" (e.g. "- Entry Level Role at [Company]")
+  sub = sub.replace(/\s*[\-–—]\s*(?:entry\s*level(?:\s*role)?|entry-level(?:\s*role)?|immediate\s*joiner|immediate|freshers?|experienced|0\s*-\s*\d+\s*(?:years?|yrs?)|remote|hybrid|onsite|on-site|full\s*time|part\s*time|internship)\s*(?=\s+at\b|\s+-\s+|$)/i, '');
+
+  // 3. If candidate's profileTargetRole (e.g. "Full Stack & AI Engineer") is in subject and differs from cleanRole, replace it
   if (profileTargetRole && profileTargetRole.trim() && profileTargetRole.trim().toLowerCase() !== cleanRole.toLowerCase()) {
     const escapedProfile = profileTargetRole.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     sub = sub.replace(new RegExp(`(^|[^a-zA-Z0-9])${escapedProfile}(?![a-zA-Z0-9])`, 'gi'), `$1${cleanRole}`);
   }
 
-  // 2. Standardize parentheticals e.g. "(SDE)"
-  sub = sub.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  // 4. Clean parenthetical job annotation tags like "(SDE)", "(Remote)"
+  sub = sub.replace(/\s*\((?:sde|swe|remote|hybrid|onsite|contract|full-time|part-time|\d+\s*positions?)\)/gi, ' ').replace(/\s+/g, ' ').trim();
+
+  // 5. Normalize compound role tracks formatted with raw hyphens before company suffix into clean parentheticals:
+  // e.g. "Base Title - Specialization at Company" -> "Base Title (Specialization) at Company"
+  // Ensures clean subject line hierarchy with a single hyphen delimiter before candidate name
+  sub = sub.replace(
+    /^([^–—\-]+?)\s+[\-–—]\s+([^–—\-]+?)\s+(at\s+.+)$/i,
+    '$1 ($2) $3'
+  );
 
   const subLower = sub.toLowerCase();
   const roleLower = cleanRole.toLowerCase();
 
-  // 3. If the subject line still does not contain the target role title, use defaultSub
-  if (!subLower.includes(roleLower)) {
+  // 6. If the subject line still does not contain the clean target role title, use defaultSub
+  if (!subLower.includes(roleLower) && !subLower.includes(roleLower.replace(/\s*\([^)]*\)/g, '').trim())) {
     return defaultSub;
   }
 
-  // 4. Ensure candidate name is present at the end
+  // 7. Ensure candidate name is present at the end
   if (nameStr && !subLower.includes(nameStr.toLowerCase())) {
     sub = `${sub} - ${nameStr}`;
   }
 
-  // 5. Clean up any accidental double hyphens or spacing
+  // 8. Clean up any accidental double hyphens or spacing
   sub = sub.replace(/\s*-\s*-\s*/g, ' - ').replace(/\s+/g, ' ').trim();
 
   return stripPreConjunctionCommas(sub);
