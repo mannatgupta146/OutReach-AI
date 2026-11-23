@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, resolveOptimalTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, resolveOptimalTargetRole, harmonizeClusterExtractedData } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -92,6 +92,9 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
       aiFailed = true;
     }
 
+    // Harmonize company names and target roles across sibling leads from the same posting cluster
+    harmonizeClusterExtractedData(batch, candidateTargetRole);
+
     const contactsCreatedOrUpdated = [];
     for (const data of batch) {
       try {
@@ -129,19 +132,35 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
         });
         const finalRole = optimalRole || sanitizeTargetRole(candidateTargetRole) || '';
 
-        const contact = await Contact.create({
-          email: data.email,
-          name: formatRecruiterName(finalName),
-          company: finalCompany,
-          role: finalRole,
-          rawContext: data.rawContext,
-          status: 'extracted',
-          extractedAt: new Date()
-        });
-        contactsCreatedOrUpdated.push(contact);
+        const escapedEmail = data.email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        let contact = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });
 
-        const sourceTag = aiFailed ? 'Heuristic Rule Fallback' : (nameInferred || companyInferred ? 'AI + Heuristic' : 'AI Extracted');
-        console.log(`[Process-Batch] 💾 Lead saved: ${data.email} | Name: "${finalName}" | Company: "${finalCompany}" | Role: "${finalRole}" [Source: ${sourceTag}]`);
+        if (contact) {
+          if (contact.status === 'extracted' || contact.status === 'failed') {
+            contact.rawContext = data.rawContext || contact.rawContext;
+            if (finalCompany) contact.company = finalCompany;
+            if (finalRole) contact.role = finalRole;
+            if (finalName && finalName !== 'Hiring Team') contact.name = formatRecruiterName(finalName);
+            await contact.save();
+            contactsCreatedOrUpdated.push(contact);
+            console.log(`[Process-Batch] 🔄 Updated existing lead: ${data.email} | Company: "${finalCompany}" | Role: "${finalRole}"`);
+          } else {
+            console.warn(`[Process-Batch] ⏩ Preserving existing contact in '${contact.status}' status: ${data.email}`);
+          }
+        } else {
+          contact = await Contact.create({
+            email: data.email,
+            name: formatRecruiterName(finalName),
+            company: finalCompany,
+            role: finalRole,
+            rawContext: data.rawContext,
+            status: 'extracted',
+            extractedAt: new Date()
+          });
+          contactsCreatedOrUpdated.push(contact);
+          const sourceTag = aiFailed ? 'Heuristic Rule Fallback' : (nameInferred || companyInferred ? 'AI + Heuristic' : 'AI Extracted');
+          console.log(`[Process-Batch] 💾 Lead saved: ${data.email} | Name: "${finalName}" | Company: "${finalCompany}" | Role: "${finalRole}" [Source: ${sourceTag}]`);
+        }
       } catch (err: any) {
         if (err.code === 11000) {
           console.warn(`[Process-Batch] ⏩ Skipping duplicate email already in database: ${data.email}`);

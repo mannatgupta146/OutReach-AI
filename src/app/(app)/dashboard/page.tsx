@@ -765,22 +765,29 @@ export default function Dashboard() {
                       setPasteText(text);
                       const unique = extractEmailsFromText(text);
                       setDetectedEmails(unique);
+                      if (unique.length > 1) {
+                        const domains = unique.map(em => em.split('@')[1]?.toLowerCase().trim()).filter(Boolean);
+                        const isSameOrg = domains.length > 1 && domains.every(d => d === domains[0]);
+                        if (isSameOrg) {
+                          setCombineEmails(true);
+                        }
+                      }
                     }}
                     placeholder="Paste job details, recruiter messages, or any text containing recruiter email addresses here..."
                     className="w-full flex-1 min-h-24 glass-input px-4 py-3 rounded-xl text-xs resize-none font-mono leading-relaxed"
                     required
                   />
                   {detectedEmails.length > 1 && (
-                    <div className="flex items-center gap-2 pt-0.5 shrink-0">
+                    <div className="flex items-center gap-2 pt-0.5 shrink-0 bg-stone-50 border border-stone-200/80 px-3 py-2 rounded-xl">
                       <input
                         type="checkbox"
                         id="combineEmails"
                         checked={combineEmails}
                         onChange={(e) => setCombineEmails(e.target.checked)}
-                        className="w-4 h-4 rounded border-stone-300 text-primary focus:ring-primary cursor-pointer"
+                        className="w-4 h-4 rounded border-stone-300 text-primary focus:ring-primary cursor-pointer shrink-0"
                       />
-                      <label htmlFor="combineEmails" className="text-xs text-stone-600 font-medium cursor-pointer">
-                        Treat as a single job application (combines multiple emails into one contact)
+                      <label htmlFor="combineEmails" className="text-xs text-stone-700 font-medium cursor-pointer select-none">
+                        Combine all emails into a single job application contact
                       </label>
                     </div>
                   )}

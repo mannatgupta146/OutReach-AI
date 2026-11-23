@@ -5,7 +5,7 @@ import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { validateEmailExistence } from '@/lib/validateEmail';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText, resolveOptimalTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText, resolveOptimalTargetRole, partitionEmailContexts, harmonizeClusterExtractedData } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -105,64 +105,41 @@ export async function POST(req: NextRequest) {
 
     // Fast bulk check for duplicate emails already saved in the database (case-insensitive)
     const emailRegexList = validEmails.map(e => new RegExp(`^${e.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'));
-    const existingContacts = await Contact.find({ email: { $in: emailRegexList } }, { email: 1 }).lean();
-    const existingEmails = new Set(existingContacts.map((c: any) => c.email.toLowerCase()));
+    const existingContacts = await Contact.find({ email: { $in: emailRegexList } }, { email: 1, status: 1 }).lean();
     
-    const nonDuplicateEmails = validEmails.filter(e => !existingEmails.has(e.toLowerCase()));
+    // Locked emails (already generated drafts, in-flight sending, or sent) are preserved
+    const lockedEmails = new Set(
+      existingContacts
+        .filter((c: any) => c.status && c.status !== 'extracted' && c.status !== 'failed')
+        .map((c: any) => c.email.toLowerCase())
+    );
+    
+    const nonDuplicateEmails = validEmails.filter(e => !lockedEmails.has(e.toLowerCase()));
     const duplicateCount = validEmails.length - nonDuplicateEmails.length;
 
     if (nonDuplicateEmails.length === 0) {
       return NextResponse.json({
         message: validEmails.length === 1 
-          ? 'This email address already exists in your workspace.'
-          : 'All extracted email addresses already exist in your workspace (skipped duplicates).',
+          ? 'This email address is already in an active draft or sent state.'
+          : 'All extracted email addresses are already in active draft or sent state (skipped duplicates).',
         count: 0,
         contacts: [],
       });
     }
 
-    const lowerText = cleanInputText.toLowerCase();
-    // Map emails to their first index in the text to sort them by appearance
-    const emailOccurrences = nonDuplicateEmails
-      .map(e => ({ email: e, index: lowerText.indexOf(e.toLowerCase()) }))
-      .filter(occ => occ.index !== -1)
-      .sort((a, b) => a.index - b.index);
-
-    const extractionDataArray = [];
+    let extractionDataArray = [];
 
     if (combineEmails && nonDuplicateEmails.length > 1) {
       extractionDataArray.push({
         email: nonDuplicateEmails.join(', '),
         rawContext: cleanInputText.trim(),
+        clusterId: 0,
         name: '',
         company: '',
         role: ''
       });
     } else {
-      for (let i = 0; i < emailOccurrences.length; i++) {
-        const current = emailOccurrences[i];
-        const prev = i > 0 ? emailOccurrences[i - 1] : null;
-        const next = i < emailOccurrences.length - 1 ? emailOccurrences[i + 1] : null;
-
-        let start = prev ? prev.index + prev.email.length : 0;
-        let end = next ? next.index : cleanInputText.length;
-
-        // Bounded window with generous bounds (up to 4000 characters before the email)
-        // so full job descriptions, titles (including "Intern", "Trainee"), and requirements at the top of posts are never cut off.
-        const boundedStart = Math.max(start, current.index - 4000);
-        const boundedEnd = Math.min(end, current.index + current.email.length + 2000);
-
-        let rawContext = cleanInputText.substring(boundedStart, boundedEnd).trim();
-        if (!rawContext) rawContext = cleanInputText.trim();
-
-        extractionDataArray.push({
-          email: current.email,
-          rawContext,
-          name: '',
-          company: '',
-          role: ''
-        });
-      }
+      extractionDataArray = partitionEmailContexts(cleanInputText, nonDuplicateEmails);
     }
 
     if (body.prepareBatch) {
@@ -243,6 +220,9 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
       aiFailed = true;
     }
 
+    // Harmonize company names and target roles across sibling leads from the same posting cluster
+    harmonizeClusterExtractedData(extractionDataArray, candidateTargetRole);
+
     const contactsCreatedOrUpdated = [];
     for (const data of extractionDataArray) {
       try {
@@ -257,17 +237,34 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           profileBio: candidateBio,
           resumeTemplates: profile?.resumeTemplates
         });
-        const contact = await Contact.create({
-          email: data.email,
-          name: formatRecruiterName(data.name),
-          company: finalComp,
-          role: optimalRole,
-          rawContext: data.rawContext,
-          status: 'extracted',
-          extractedAt: new Date()
-        });
-        contactsCreatedOrUpdated.push(contact);
-        console.log(`[Parse-Text] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${optimalRole || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
+        const escapedEmail = data.email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        let contact = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });
+
+        if (contact) {
+          if (contact.status === 'extracted' || contact.status === 'failed') {
+            contact.rawContext = data.rawContext || contact.rawContext;
+            if (finalComp) contact.company = finalComp;
+            if (optimalRole) contact.role = optimalRole;
+            if (data.name && data.name !== 'Hiring Team') contact.name = formatRecruiterName(data.name);
+            await contact.save();
+            contactsCreatedOrUpdated.push(contact);
+            console.log(`[Parse-Text] 🔄 Updated existing lead: ${data.email} | Company: "${finalComp}" | Role: "${optimalRole}"`);
+          } else {
+            console.warn(`[Parse-Text] ⏩ Preserving existing contact in '${contact.status}' status: ${data.email}`);
+          }
+        } else {
+          contact = await Contact.create({
+            email: data.email,
+            name: formatRecruiterName(data.name),
+            company: finalComp,
+            role: optimalRole,
+            rawContext: data.rawContext,
+            status: 'extracted',
+            extractedAt: new Date()
+          });
+          contactsCreatedOrUpdated.push(contact);
+          console.log(`[Parse-Text] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${optimalRole || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
+        }
       } catch (err: any) {
         if (err.code === 11000) {
           console.warn(`[Parse-Text] ⏩ Skipping duplicate email during creation: ${data.email}`);

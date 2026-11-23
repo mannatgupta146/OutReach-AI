@@ -215,7 +215,7 @@ Email: ${candidateEmail}
 Bio / Experience:
 ${effectiveBio}${contactSection}${linksSection}
 ${availableTracks ? `\nCANDIDATE'S PREDEFINED RESUME TRACKS (Reference for relevant background):\n${availableTracks}\n` : ''}
-${matchedTpl ? `\nTARGET ROLE TEMPLATE FOCUS & STYLE GUIDELINE (${matchedTpl.roleCategory || matchedTpl.name}):\n${matchedTpl.template || matchedTpl.bioHook}\n` : ''}
+${matchedTpl ? `\nTARGET ROLE TEMPLATE REFERENCE (Contextual background for ${matchedTpl.roleCategory || matchedTpl.name}):\n${matchedTpl.template || matchedTpl.bioHook}\n(Note: The reference text above provides domain background only. You must strictly follow all negative writing constraints below: ZERO semicolons (;), end statements with a period (.), and flexible CTAs without call or time demands regardless of reference template phrasing.)\n` : ''}
 
 RECRUITER / JOB CONTEXT:
 Target Email(s): ${contact.email}
@@ -243,10 +243,36 @@ WRITING RULES (follow exactly):
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
 - SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
 - STRICT DASH RULE: DO NOT use em dashes (—) or en dashes (–) anywhere in the email or subject line. ONLY use a standard keyboard hyphen (-) or commas. Example subject: "Application - Mannat Gupta", NEVER "Application – Mannat Gupta".
-- STRICT NO-SEMICOLON RULE: NEVER use semicolons (;) anywhere in the subject line or email body. Do not join compound clauses with semicolons. Write clean, separate sentences ending with standard periods (.) or natural commas (,). For example, write "My portfolio shows real-world projects that load fast and scale well. I can bring this expertise to [Company]...", NEVER connect them with a semicolon (;).
+- STRICT NO-SEMICOLON RULE (ZERO SEMICOLONS PERMITTED): NEVER use semicolons (;) anywhere in the subject line or email body. Do not join compound clauses or sentences with semicolons. CRITICAL: You must NEVER join the second paragraph value proposition to the call to action with a semicolon (;).
+  ❌ FORBIDDEN: "...adapts to each visitor; would you be open to a call...?"
+  ❌ FORBIDDEN: "...deliver high-impact features; could we connect...?"
+  ✅ REQUIRED: The value proposition statement MUST end with a standard period (.). The call to action question MUST begin as a separate sentence with a capital letter:
+  "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"
 - STRICT PLAIN ASCII ENGLISH RULE: Write exclusively in standard plain ASCII English. NEVER use accented letters, acute marks, or diacritics anywhere in the subject or body (e.g. write "resume" NEVER "résumé", "role" NEVER "rôle", "facade" NEVER "façade", "naive" NEVER "naïve", "cafe" NEVER "café"). All text must be pure standard ASCII.
 - STRICT NO-COMMA BEFORE "AND" / "BUT" RULE (ZERO OXFORD COMMAS): NEVER put a comma before "and" or "but" anywhere in the email body or subject line. For example, write "Kubernetes and AI/LLM" (NEVER "Kubernetes, and AI/LLM"), write "Python, Go and AWS" (NEVER "Python, Go, and AWS"), write "challenging but exciting" (NEVER "challenging, but exciting"). Strip out any comma before "and" or "but" from candidate bio or context.
-- CALL TO ACTION (NO TIME LIMITS & NO DIRECT CALL DEMANDS): Conclude the second body paragraph with a polite, flexible call to action asking about next steps, mutual fit, or an initial technical assessment/coding test. Do NOT propose rigid meeting durations (NEVER write "15-minute call", "30-minute chat", "quick call", or "meetup"). Do NOT presumptuously demand an immediate interview call, as next steps often start with a technical assessment or portfolio evaluation. Keep it open-ended and professional.
+- CALL TO ACTION (NO TIME LIMITS & NO DIRECT CALL DEMANDS): Conclude the second body paragraph with a polite, flexible call to action asking about next steps, mutual fit, or an initial technical assessment/coding test.
+  CRITICAL: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
+  ❌ FORBIDDEN PHRASES (STRICTLY PROHIBITED):
+  - "15-minute call"
+  - "quick 15-minute call"
+  - "quick call"
+  - "quick chat"
+  - "30-minute call"
+  - "call next week"
+  - "quick 15-minute call next week"
+  - "hop on a call"
+  - "schedule a call"
+  - "meetup"
+  Recruiter outreach often leads to asynchronous reviews, portfolio evaluations, or initial technical assessments before any phone call.
+  ✅ REQUIRED EXAMPLES:
+  - "Would you be open to exploring next steps or completing an initial technical assessment?"
+  - "Would you be open to exploring next steps or discussing how my background fits your team?"
+- PARAGRAPH 2 STRUCTURE & FORMAT (MANDATORY):
+  Paragraph 2 must consist of:
+  1) A concrete value statement tailored to the role/company ending with a period (.).
+  2) Followed by a flexible, low-friction call-to-action question ending with a question mark (?).
+  Example:
+  "At [Company], I can help build responsive interfaces, cut load times and implement scalable features. Would you be open to exploring next steps or completing an initial technical assessment?"
 - Write in first-person, natural, human voice. Not robotic or formal.
 - Pitch the candidate specifically for the Target Job Role (e.g. "I am writing to express my interest in the [Target Role] opening"). When a specific verified company name is present, mention it naturally. If no company name is provided (such as freelance work, contract gigs, or stealth initiatives), reference "your team", "your project", or simply "the [Target Role] role" without awkwardly forcing the phrase "your company".
 - Briefly connect the candidate's background to the opportunity's potential needs.
@@ -274,7 +300,7 @@ Return ONLY valid JSON in this exact format:
         company: { type: "STRING", minLength: 0, description: "Company Name (or empty string if not provided)" },
         role: { type: "STRING", minLength: 1, description: `Target Job Role: ${tplRole}` },
         subject: { type: "STRING", minLength: 1, description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
-        body: { type: "STRING", minLength: 1, description: "Full email body text only with zero commas before 'and' or 'but' (e.g. 'Kubernetes and AI/LLM' never 'Kubernetes, and')" }
+        body: { type: "STRING", minLength: 1, description: "Full email body text only. Strictly ZERO semicolons (;) anywhere in the text (end pitch statements with standard periods (.)). Zero commas before 'and' or 'but'. Flexible call to action without time demands or call requests (never ask for '15-minute call' or 'quick call'; invite next steps or an initial technical assessment)." }
       },
       required: ["name", "company", "role", "subject", "body"]
     };
@@ -405,7 +431,7 @@ Return ONLY valid JSON in this exact format:
       }
 
       if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(bodyText) && !bodyText.includes(candidateName)) {
-        bodyText += `\n\nBest regards,\n${candidateName}${signatureLinks}`;
+        bodyText += `\n\n${signatureBlock}`;
       }
 
       bodyText = deduplicateEmailBody(bodyText);

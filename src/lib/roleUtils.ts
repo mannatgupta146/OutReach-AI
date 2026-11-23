@@ -877,3 +877,239 @@ export const extractEmailsFromText = (raw?: string | null): string[] => {
   }
   return Array.from(uniqueMap.values());
 };
+
+export interface EmailContextItem {
+  email: string;
+  rawContext: string;
+  clusterId: number;
+  name?: string;
+  company?: string;
+  role?: string;
+}
+
+/**
+ * Intelligently partitions raw text among extracted email occurrences.
+ * When multiple emails belong to the same job posting (e.g. same corporate domain,
+ * adjacent placement, or single-post text), they are clustered together so that
+ * ALL emails in the posting receive the complete job description, role requirements,
+ * and company information rather than being truncated or split at the first email address.
+ */
+export const partitionEmailContexts = (
+  cleanInputText: string,
+  emails: string[]
+): EmailContextItem[] => {
+  if (!cleanInputText || !cleanInputText.trim() || !emails || emails.length === 0) {
+    return [];
+  }
+
+  const trimmedText = cleanInputText.trim();
+  const lowerText = cleanInputText.toLowerCase();
+
+  // Map unique emails to their first index in the text to sort them by appearance
+  const emailOccurrences = emails
+    .map(e => ({ email: e, index: lowerText.indexOf(e.toLowerCase()) }))
+    .filter(occ => occ.index !== -1)
+    .sort((a, b) => a.index - b.index);
+
+  if (emailOccurrences.length <= 1) {
+    return emailOccurrences.map(occ => ({
+      email: occ.email,
+      rawContext: trimmedText,
+      clusterId: 0,
+      name: '',
+      company: '',
+      role: ''
+    }));
+  }
+
+  // Detect if the entire text is a single posting (under 5000 characters without multi-job headers)
+  const multiJobHeaderRegex = /(?:^|\n)\s*(?:[-=_*~]{3,}|job\s*#?\s*\d+|opening\s*#?\s*\d+|post\s*#?\s*\d+|vacancy\s*#?\s*\d+)/i;
+  const isOverallSinglePosting = trimmedText.length <= 5000 && !multiJobHeaderRegex.test(trimmedText);
+
+  // Group emails into clusters
+  const clusters: Array<{ clusterId: number; occurrences: typeof emailOccurrences; start: number; end: number }> = [];
+  let currentClusterOccurrences: typeof emailOccurrences = [emailOccurrences[0]];
+  let clusterIdCounter = 0;
+
+  for (let i = 1; i < emailOccurrences.length; i++) {
+    const prev = emailOccurrences[i - 1];
+    const curr = emailOccurrences[i];
+
+    const prevDomain = prev.email.split('@')[1]?.toLowerCase().trim() || '';
+    const currDomain = curr.email.split('@')[1]?.toLowerCase().trim() || '';
+    const basePrevDomain = prevDomain.split('.')[0] || '';
+    const baseCurrDomain = currDomain.split('.')[0] || '';
+
+    const isSameCorporateDomain = Boolean(
+      prevDomain &&
+      currDomain &&
+      prevDomain === currDomain &&
+      !GENERIC_EMAIL_DOMAINS.has(basePrevDomain)
+    );
+
+    const prevEnd = prev.index + prev.email.length;
+    const gap = cleanInputText.substring(prevEnd, curr.index);
+    const gapLength = curr.index - prevEnd;
+    const hasSectionDivider = multiJobHeaderRegex.test(gap);
+
+    // Two emails belong to the SAME posting if:
+    // 1. Overall text is a single posting and no section divider exists between them, OR
+    // 2. They share the same corporate domain, OR
+    // 3. The gap between them is short (< 800 chars) and contains no section divider
+    const isSamePosting = isOverallSinglePosting
+      ? !hasSectionDivider
+      : isSameCorporateDomain || (gapLength < 800 && !hasSectionDivider);
+
+    if (isSamePosting) {
+      currentClusterOccurrences.push(curr);
+    } else {
+      clusters.push({
+        clusterId: clusterIdCounter++,
+        occurrences: currentClusterOccurrences,
+        start: 0,
+        end: 0
+      });
+      currentClusterOccurrences = [curr];
+    }
+  }
+
+  clusters.push({
+    clusterId: clusterIdCounter++,
+    occurrences: currentClusterOccurrences,
+    start: 0,
+    end: 0
+  });
+
+  // Calculate start and end offsets for each cluster
+  for (let c = 0; c < clusters.length; c++) {
+    const cluster = clusters[c];
+    const firstOcc = cluster.occurrences[0];
+    const lastOcc = cluster.occurrences[cluster.occurrences.length - 1];
+
+    if (clusters.length === 1 || isOverallSinglePosting) {
+      cluster.start = 0;
+      cluster.end = cleanInputText.length;
+    } else {
+      // Bounded start: up to 4000 characters before the first email of the cluster,
+      // bounded by the end of the previous cluster's last email.
+      const prevCluster = c > 0 ? clusters[c - 1] : null;
+      const prevBoundary = prevCluster
+        ? prevCluster.occurrences[prevCluster.occurrences.length - 1].index + prevCluster.occurrences[prevCluster.occurrences.length - 1].email.length
+        : 0;
+      cluster.start = Math.max(prevBoundary, firstOcc.index - 4000);
+
+      // Bounded end: up to 2000 characters after the last email of the cluster,
+      // bounded by the start of the next cluster's first email.
+      const nextCluster = c < clusters.length - 1 ? clusters[c + 1] : null;
+      const nextBoundary = nextCluster ? nextCluster.occurrences[0].index : cleanInputText.length;
+      cluster.end = Math.min(nextBoundary, lastOcc.index + lastOcc.email.length + 2000);
+    }
+  }
+
+  // Build the final items array
+  const result: EmailContextItem[] = [];
+  for (const cluster of clusters) {
+    let rawContext = cleanInputText.substring(cluster.start, cluster.end).trim();
+    if (!rawContext) rawContext = trimmedText;
+
+    for (const occ of cluster.occurrences) {
+      result.push({
+        email: occ.email,
+        rawContext,
+        clusterId: cluster.clusterId,
+        name: '',
+        company: '',
+        role: ''
+      });
+    }
+  }
+
+  return result;
+};
+
+/**
+ * Harmonizes company names, target roles, and context across leads that belong
+ * to the exact same job posting cluster. Ensures that sibling leads in a post
+ * receive the identical, canonical company name (e.g. "Codiastic Soft Pvt. Ltd.")
+ * and the vacancy target role (e.g. "MERN Stack Developer Intern") rather than
+ * having one lead fall back to the user's default candidate target role.
+ */
+export const harmonizeClusterExtractedData = <T extends {
+  email: string;
+  company?: string;
+  role?: string;
+  clusterId?: number;
+  rawContext?: string;
+}>(items: T[], candidateTargetRole?: string): T[] => {
+  if (!items || items.length <= 1) return items;
+
+  // Group by clusterId (or fallback to shared non-generic domain / rawContext)
+  const clusterGroups = new Map<string, T[]>();
+
+  for (const item of items) {
+    let key = item.clusterId !== undefined ? `cluster-${item.clusterId}` : '';
+    if (!key) {
+      const domain = item.email.split('@')[1]?.toLowerCase().trim() || '';
+      const baseDomain = domain.split('.')[0] || '';
+      if (domain && !GENERIC_EMAIL_DOMAINS.has(baseDomain)) {
+        key = `domain-${domain}`;
+      } else {
+        key = `context-${(item.rawContext || '').substring(0, 100)}`;
+      }
+    }
+
+    const group = clusterGroups.get(key) || [];
+    group.push(item);
+    clusterGroups.set(key, group);
+  }
+
+  const profileRoleLower = (candidateTargetRole || '').trim().toLowerCase();
+
+  for (const group of clusterGroups.values()) {
+    if (group.length <= 1) continue;
+
+    // 1. Harmonize Company: find the most descriptive, non-generic company name
+    const validCompanies = group
+      .map(it => it.company?.trim())
+      .filter((c): c is string => Boolean(c && !isGenericCompany(c, group[0].email)));
+
+    // Sort by enterprise suffixes (Pvt. Ltd., Inc., LLC, Corp, Soft, Technologies) and length
+    validCompanies.sort((a, b) => {
+      const aCorp = /\b(pvt|ltd|inc|llc|corp|technologies|solutions|soft|software)\b/i.test(a) ? 100 : 0;
+      const bCorp = /\b(pvt|ltd|inc|llc|corp|technologies|solutions|soft|software)\b/i.test(b) ? 100 : 0;
+      return (bCorp + b.length) - (aCorp + a.length);
+    });
+
+    const canonicalCompany = validCompanies[0] || '';
+
+    // 2. Harmonize Target Role: find vacancy role extracted from post
+    // Reject roles that merely equal the candidate's fallback profile role
+    const vacancyRoles = group
+      .map(it => it.role?.trim())
+      .filter((r): r is string => Boolean(r && r.toLowerCase() !== profileRoleLower));
+
+    const canonicalRole = vacancyRoles[0] || group.find(it => it.role?.trim())?.role || '';
+
+    // 3. Harmonize Raw Context: ensure all items share the richest rawContext
+    const richestContext = group.reduce((prev, curr) =>
+      (curr.rawContext && curr.rawContext.length > (prev.rawContext?.length || 0)) ? curr : prev
+    ).rawContext;
+
+    // Apply harmonized values to all leads in the group
+    for (const item of group) {
+      if (canonicalCompany) {
+        if (!item.company || isGenericCompany(item.company, item.email) || canonicalCompany.toLowerCase().includes(item.company.toLowerCase())) {
+          item.company = canonicalCompany;
+        }
+      }
+      if (canonicalRole) {
+        item.role = canonicalRole;
+      }
+      if (richestContext && (!item.rawContext || item.rawContext.length < richestContext.length)) {
+        item.rawContext = richestContext;
+      }
+    }
+  }
+
+  return items;
+};

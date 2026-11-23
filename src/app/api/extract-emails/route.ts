@@ -5,7 +5,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText, resolveOptimalTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText, resolveOptimalTargetRole, partitionEmailContexts, harmonizeClusterExtractedData } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -63,39 +63,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const lowerText = cleanInputText.toLowerCase();
-    // Map emails to their first index in the text to sort them by appearance
-    const emailOccurrences = nonDuplicateEmails
-      .map(e => ({ email: e, index: lowerText.indexOf(e.toLowerCase()) }))
-      .filter(occ => occ.index !== -1)
-      .sort((a, b) => a.index - b.index);
-
-    const extractionDataArray = [];
-
-    for (let i = 0; i < emailOccurrences.length; i++) {
-      const current = emailOccurrences[i];
-      const prev = i > 0 ? emailOccurrences[i - 1] : null;
-      const next = i < emailOccurrences.length - 1 ? emailOccurrences[i + 1] : null;
-
-      let start = prev ? prev.index + prev.email.length : 0;
-      let end = next ? next.index : cleanInputText.length;
-
-      // Bounded window with generous bounds (up to 4000 characters before the email)
-      // so full job descriptions, titles (including "Intern", "Trainee"), and requirements at the top of posts are never cut off.
-      const boundedStart = Math.max(start, current.index - 4000);
-      const boundedEnd = Math.min(end, current.index + current.email.length + 2000);
-
-      let rawContext = cleanInputText.substring(boundedStart, boundedEnd).trim();
-      if (!rawContext) rawContext = cleanInputText.trim();
-
-      extractionDataArray.push({
-        email: current.email,
-        rawContext,
-        name: '',
-        company: '',
-        role: ''
-      });
-    }
+    const extractionDataArray = partitionEmailContexts(cleanInputText, nonDuplicateEmails);
 
     const prepareBatch = formData.get('prepareBatch') === 'true';
 
@@ -170,6 +138,9 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
       console.error(`[PDF-Extractor] ⚠️ AI bulk extraction failed during PDF upload (${e.message}). Falling back to heuristic email domain parsing.`);
       aiFailed = true;
     }
+
+    // Harmonize company names and target roles across sibling leads from the same posting cluster
+    harmonizeClusterExtractedData(extractionDataArray, candidateTargetRole);
 
     const contactsCreatedOrUpdated = [];
     for (const data of extractionDataArray) {

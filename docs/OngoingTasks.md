@@ -12,6 +12,50 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 75. Strict Prompt-Driven Zero-Semicolon (;) Syntax Constraint and Flexible CTA Engineering
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. AI generation occasionally produced cold outreach text joining the paragraph 2 pitch to the call to action with a semicolon (`;`) and requesting a rigid meeting time (e.g. `"...adapts to each visitor; would you be open to a quick 15-minute call next week to discuss how I can contribute?"`).
+    2. Per permanent workspace rules ([`AGENTS.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/AGENTS.md)), post-processing regex replacements (`str.replace`) are prohibited. All syntax, punctuation and tone constraints must be resolved strictly through AI prompt engineering.
+  - **Resolution**:
+    1. **Strict Zero-Semicolon (;) Negative Prompt Engineering ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts) and [`src/app/api/generate-default-template/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-default-template/route.ts))**:
+       - Reinforced `STRICT NO-SEMICOLON RULE (ZERO SEMICOLONS PERMITTED)` with explicit negative forbidden patterns (`❌ FORBIDDEN: "...adapts to each visitor; would you be open to a call...?"`).
+       - Enforced that value propositions must end with a standard period (`.`) and the CTA question must begin as an independent sentence with a capital letter (`✅ REQUIRED: "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"`).
+    2. **Anti-Rigid CTA Constraint and Explicit Negative Prohibitions**:
+       - Explicitly banned common training data cold email cliches (`15-minute call`, `quick 15-minute call`, `quick call`, `quick chat`, `30-minute call`, `call next week`, `schedule a call`, `meetup`).
+       - Mandated low-friction, professional inquiries focusing on next steps and technical assessments (`Would you be open to exploring next steps or completing an initial technical assessment?`).
+    3. **JSON Schema-Level Constraint Enforcement**:
+       - Updated `emailSchema.properties.body.description` in `generate-email/route.ts` to enforce zero semicolons and flexible CTAs at the token decoding layer during structured output generation.
+    4. **Reference Template Context Isolation**:
+       - Re-labeled injected resume template snippets from `STYLE GUIDELINE` to `TARGET ROLE TEMPLATE REFERENCE (Contextual background)`, explicitly instructing the LLM that reference templates provide technical domain context only and that negative constraints (zero semicolons, period sentence terminations and flexible CTAs) strictly supersede reference template phrasing.
+    5. **Signature Fallback Identifier Healing**:
+       - Fixed TypeScript reference error `Cannot find name 'signatureLinks'` at line 434 of [`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts), replacing the stale variable with `${signatureBlock}` containing formatted name, contact number and profile links.
+- **Tech Stack**: Next.js App Router, Prompt Engineering, Structured JSON Schema, TypeScript.
+
+---
+
+### 74. Multi-Email Posting Cluster Partitioning and Metadata Harmonization
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. When pasting a job announcement containing multiple email addresses (e.g. `hrteam@codiasticsoft.com` and `Hr.recruiter@codiasticsoft.com`), the ingestion pipeline previously sliced the text window strictly at the boundary of the first email.
+    2. As a result, the second email received only the text after the first email address, completely truncating the preceding job description, requirements, company name ("Codiastic Soft Pvt. Ltd.") and target vacancy role ("MERN Stack Developer Intern").
+    3. The second contact then fell back to an inferred domain company ("Codiastic Soft") and the candidate's fallback profile role ("Full Stack & AI Engineer"), producing conflicting roles and company names for the same job announcement.
+  - **Resolution**:
+    1. **Intelligent Cluster Partitioning (`partitionEmailContexts` in [`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Analyzes corporate email domains, text gaps, and delimiter headers to group emails belonging to the same posting into single clusters.
+       - Guarantees that ALL emails in a posting cluster receive the full context of that job post rather than being split in half at the first email address.
+    2. **Cluster Metadata Harmonization (`harmonizeClusterExtractedData` in [`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+       - Automatically harmonizes extracted company names and target roles across sibling leads from the same posting cluster.
+       - Ensures the canonical, verified company name (e.g. "Codiastic Soft Pvt. Ltd.") and the extracted vacancy role (e.g. "MERN Stack Developer Intern") are shared universally across all sibling contacts.
+    3. **Pipeline Ingestion Integration**:
+       - Integrated cluster partitioning and harmonization into [`src/app/api/parse-text/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/parse-text/route.ts), [`src/app/api/process-batch/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/process-batch/route.ts) and [`src/app/api/extract-emails/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-emails/route.ts).
+       - Allows re-parsing to update existing leads in `extracted` or `failed` status rather than rejecting them as unmodifiable duplicates.
+    4. **Smart Organization Combination in Dashboard UI ([`src/app/(app)/dashboard/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/dashboard/page.tsx))**:
+       - Automatically selects the "Combine all emails into a single job application contact" option when all detected emails share the same organization domain, while keeping separate contact creation clean and harmonized if unchecked.
+- **Tech Stack**: Next.js App Router, TypeScript, Clustering Heuristics, MongoDB, Mongoose.
+
+---
+
 ### 73. Unified Modular Card Architecture across All Settings Wizard Steps
 - **What was done**:
   - **Symptom / User Requirement**:

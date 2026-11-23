@@ -111,8 +111,18 @@ INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
 3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
-4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment. Do NOT specify meeting durations (e.g. no "15-minute call" or "quick chat") and do NOT demand an immediate interview call.
-5. Use standard hyphens (-) only. STRICT NO-SEMICOLON RULE: NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses with semicolons, write separate sentences with periods (.) instead. STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
+4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
+   CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
+   ❌ FORBIDDEN: "15-minute call", "quick 15-minute call", "quick call", "quick chat", "30-minute call", "call next week", "schedule a call", "meetup".
+   ✅ REQUIRED: "Would you be open to exploring next steps or completing an initial technical assessment?"
+5. Use standard hyphens (-) only.
+   STRICT NO-SEMICOLON RULE (ZERO SEMICOLONS PERMITTED): NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses or sentences with semicolons.
+   CRITICAL: You must NEVER join the second paragraph value proposition to the call to action with a semicolon (;).
+   ❌ FORBIDDEN: "...adapts to each visitor; would you be open to a call...?"
+   ❌ FORBIDDEN: "...deliver high-impact features; could we connect...?"
+   ✅ REQUIRED: The value proposition statement MUST end with a standard period (.). The call to action question MUST begin as a separate sentence with a capital letter:
+   "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"
+   STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
 6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
 7. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
@@ -193,9 +203,20 @@ INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
 3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
-4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment. Do NOT specify meeting durations (e.g. no "15-minute call" or "quick chat") and do NOT demand an immediate interview call.
-5. Use standard hyphens (-) only. STRICT NO-SEMICOLON RULE: NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses with semicolons, write separate sentences with periods (.) instead. Do not use Oxford commas.
-6. Your response MUST start directly with "Subject: ${targetRoleName} Opportunity - ${signatureName}" followed by the email. Do not output any notes or commentary.
+4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
+   CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
+   ❌ FORBIDDEN: "15-minute call", "quick 15-minute call", "quick call", "quick chat", "30-minute call", "call next week", "schedule a call", "meetup".
+   ✅ REQUIRED: "Would you be open to exploring next steps or completing an initial technical assessment?"
+5. Use standard hyphens (-) only.
+   STRICT NO-SEMICOLON RULE (ZERO SEMICOLONS PERMITTED): NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses or sentences with semicolons.
+   CRITICAL: You must NEVER join the second paragraph value proposition to the call to action with a semicolon (;).
+   ❌ FORBIDDEN: "...adapts to each visitor; would you be open to a call...?"
+   ❌ FORBIDDEN: "...deliver high-impact features; could we connect...?"
+   ✅ REQUIRED: The value proposition statement MUST end with a standard period (.). The call to action question MUST begin as a separate sentence with a capital letter:
+   "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"
+   STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
+6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
+7. Your response MUST start directly with "Subject: ${targetRoleName} Opportunity - ${signatureName}" followed by the email. Do not output any notes or commentary.
 
 Example Output Format:
 
