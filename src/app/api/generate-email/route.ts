@@ -246,11 +246,13 @@ WRITING RULES (follow exactly):
   The "body" JSON string value MUST contain escaped double newlines ("\\n\\n") separating each section cleanly:
   1) Greeting line (e.g. "${hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,'}")
   \\n\\n
-  2) Paragraph 1: Direct hook and relevant technical proof.
+  2) Direct hook and relevant technical proof.
   \\n\\n
-  3) Paragraph 2: Concrete value proposition and flexible call to action.
+  3) Concrete value proposition and flexible call to action.
   \\n\\n
-  4) Signature block: Exact signature block with clean line breaks.
+  4) Exact candidate signature block with clean line breaks.
+  ❌ STRICTLY FORBIDDEN: Outputting labels or section headers like "Paragraph 1:", "Paragraph 2:", "Hook:", "Value Prop:", "Body:", or "Subject:" inside the email body. Output pure, natural email text only.
+  ❌ STRICTLY FORBIDDEN: Writing in any language other than English. Strictly no Chinese (CJK), Cyrillic, or non-English characters or apologies.
   ❌ STRICTLY FORBIDDEN: Writing the entire email as a single continuous block of text or merging paragraphs without "\\n\\n".
   ❌ STRICTLY FORBIDDEN: Squashing the signature lines together into one line (NEVER write "Best regards, Name +91... GitHub: ...").
 - STRONG HOOK & NO DEGREE/STUDENT RECITAL OPENINGS:
@@ -273,7 +275,7 @@ WRITING RULES (follow exactly):
   ❌ FORBIDDEN: "...deliver high-impact features; could we connect...?"
   ✅ REQUIRED: The value proposition statement MUST end with a standard period (.). The call to action question MUST begin as a separate sentence with a capital letter:
   "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"
-- STRICT PLAIN ASCII ENGLISH RULE: Write exclusively in standard plain ASCII English. NEVER use accented letters, acute marks, or diacritics anywhere in the subject or body (e.g. write "resume" NEVER "résumé", "role" NEVER "rôle", "facade" NEVER "façade", "naive" NEVER "naïve", "cafe" NEVER "café"). All text must be pure standard ASCII.
+- STRICT PLAIN ASCII ENGLISH RULE: Write exclusively in standard plain ASCII English. Strictly no foreign characters, Cyrillic, Chinese, CJK or non-English text anywhere in the subject or body. NEVER use accented letters, acute marks, or diacritics anywhere in the subject or body (e.g. write "resume" NEVER "résumé", "role" NEVER "rôle", "facade" NEVER "façade", "naive" NEVER "naïve", "cafe" NEVER "café"). All text must be pure standard ASCII English.
 - STRICT NO-COMMA BEFORE "AND" / "BUT" RULE (ZERO OXFORD COMMAS): NEVER put a comma before "and" or "but" anywhere in the email body or subject line. For example, write "Kubernetes and AI/LLM" (NEVER "Kubernetes, and AI/LLM"), write "Python, Go and AWS" (NEVER "Python, Go, and AWS"), write "challenging but exciting" (NEVER "challenging, but exciting"). Strip out any comma before "and" or "but" from candidate bio or context.
 - CALL TO ACTION (NO TIME LIMITS & NO DIRECT CALL DEMANDS): Conclude the second body paragraph with a polite, flexible call to action asking about next steps, mutual fit, or an initial technical assessment/coding test.
   CRITICAL: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
@@ -326,7 +328,7 @@ Return ONLY valid JSON matching the schema below.`;
         company: { type: "STRING", minLength: 0, description: "Company Name (or empty string if not provided)" },
         role: { type: "STRING", minLength: 1, description: `Target Job Role: ${tplRole}` },
         subject: { type: "STRING", minLength: 1, description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
-        body: { type: "STRING", minLength: 1, description: "Full email body text. MUST use double newlines (\\n\\n) between salutation, paragraph 1, paragraph 2, and signature block. Strictly ZERO semicolons (;). No commas before 'and' or 'but'. Never start with degree or student bio; open with direct hook for target role. Flexible call to action without time demands." }
+        body: { type: "STRING", minLength: 60, description: "Full email body text. MUST use double newlines (\\n\\n) between salutation, paragraph 1, paragraph 2, and signature block. Strictly ZERO semicolons (;). No commas before 'and' or 'but'. Never start with degree or student bio; open with direct hook for target role. Flexible call to action without time demands." }
       },
       required: ["name", "company", "role", "subject", "body"]
     };
@@ -346,28 +348,40 @@ Return ONLY valid JSON matching the schema below.`;
       cleaned = stripDiacriticsAndAccents(cleaned);
       // 4. Strip any comma preceding 'and', 'but', or '&' (e.g. "Kubernetes, and AI/LLM" -> "Kubernetes and AI/LLM")
       cleaned = stripPreConjunctionCommas(cleaned);
+      // 5. Strip any foreign scripts (CJK, Cyrillic, etc.) that may be leaked by multilingual models as meta-chatter
+      cleaned = cleaned.replace(/[\u0400-\u04FF\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]+/g, '').trim();
       const lines = cleaned.split('\n');
-      const filtered = lines.filter(line => {
-        const trimmed = line.trim().toLowerCase();
-        if (!trimmed) return true;
-        if (
-          trimmed.startsWith('/-') ||
-          trimmed.startsWith('*-') ||
-          trimmed.includes('em/en dashes') ||
-          trimmed.includes('standard hyphen used') ||
-          trimmed.includes('paragraph 1') ||
-          trimmed.includes('paragraph 2') ||
-          trimmed.includes('value prop') ||
-          trimmed.includes('must tailor to') ||
-          trimmed.includes('strict dash rule') ||
-          trimmed.includes('rules:')
-        ) {
-          return false;
-        }
-        return true;
-      });
+      const filtered = lines
+        .map(line => line.replace(/^(?:paragraph\s*[12]|hook|value\s*prop(?:osition)?|pitch|call\s*to\s*action|cta)\s*:\s*/i, ''))
+        .filter(line => {
+          const trimmed = line.trim().toLowerCase();
+          if (!trimmed) return true;
+          if (
+            trimmed.startsWith('/-') ||
+            trimmed.startsWith('*-') ||
+            trimmed.includes('em/en dashes') ||
+            trimmed.includes('standard hyphen used') ||
+            trimmed === 'paragraph 1' ||
+            trimmed === 'paragraph 2' ||
+            trimmed === 'value prop' ||
+            trimmed.includes('must tailor to') ||
+            trimmed.includes('strict dash rule') ||
+            trimmed.includes('rules:')
+          ) {
+            return false;
+          }
+          return true;
+        });
       const filteredText = filtered.join('\n').trim();
       let finalBody = deduplicateEmailBody(filteredText);
+      // Strip accidental meta conversational chatter
+      finalBody = finalBody.replace(/(?:thanks for using this template[!.]?\s*)/gi, '');
+      // Ensure salutation is cleanly separated from paragraph 1 by double newline
+      finalBody = finalBody.replace(/^((?:Hi|Dear|Hello|Hey)\s+[^\n,]+,?)\s*(?!\n\n)/i, '$1\n\n');
+      // Ensure signature block is cleanly separated by double newline and properly multiline
+      if (/(?:Best regards|Sincerely|Warm regards|Regards)[,\s]+[A-Za-z\s]+(?:\+?\d|https?:)/i.test(finalBody)) {
+        finalBody = finalBody.replace(/(?:Best regards|Sincerely|Warm regards|Regards)[\s\S]*$/i, signatureBlock);
+      }
       // Ensure salutations capitalize recipient name (e.g. "Hi prabal," -> "Hi Prabal,") while preserving "Hi there,"
       finalBody = finalBody.replace(
         /(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g,
@@ -487,8 +501,10 @@ Return ONLY valid JSON matching the schema below.`;
     } else {
       // Role did not match 100% exactly (e.g. hybrid/custom role like "mobile and full stack") -> USE AI!
       console.log(`[Generate-Email] 🤖 Dynamic/Hybrid role detected ("${contact.role || 'Unspecified'}"). Invoking AI copywriter with Primary AI: ${(primaryAI || 'gemini').toUpperCase()}...`);
+      console.log('[Generate-Email] PROMPT SENT TO AI:\n', prompt);
       try {
         aiResult = await generateStructuredData(prompt, true, emailSchema, primaryAI);
+        console.log('[Generate-Email] RAW AI RESULT:', JSON.stringify(aiResult, null, 2));
         if (aiResult) {
           if (aiResult.subject) {
             aiResult.subject = formatOptimalSubject({
@@ -499,9 +515,23 @@ Return ONLY valid JSON matching the schema below.`;
               profileTargetRole: profile?.targetRole
             });
           }
-          if (aiResult.body) aiResult.body = cleanText(aiResult.body);
-          if (contact.role) aiResult.role = contact.role;
-          console.log(`[Generate-Email] ✅ AI pitch generated successfully for ${contact.email} | Role: "${aiResult.role || tplRole}" | Subject: "${aiResult.subject}"`);
+          if (aiResult.body) {
+            aiResult.body = cleanText(aiResult.body);
+            // Ensure candidate signature block is present
+            if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(aiResult.body) && !aiResult.body.includes(candidateName)) {
+              aiResult.body = `${aiResult.body.trim()}\n\n${signatureBlock}`;
+            }
+            // Guard against incomplete stub generation or empty body
+            const cleanBodyWithoutWhitespace = aiResult.body.replace(/\s+/g, ' ');
+            if (cleanBodyWithoutWhitespace.length < 60) {
+              console.warn(`[Generate-Email] ⚠️ AI generated incomplete stub body ("${aiResult.body.substring(0, 50)}..."). Triggering template fallback.`);
+              aiResult = null;
+            }
+          }
+          if (aiResult && contact.role) aiResult.role = contact.role;
+          if (aiResult) {
+            console.log(`[Generate-Email] ✅ AI pitch generated successfully for ${contact.email} | Role: "${aiResult.role || tplRole}" | Subject: "${aiResult.subject}"`);
+          }
         }
       } catch (aiError: any) {
         console.error(`[Generate-Email] ⚠️ AI generation failed (${aiError.message}). Falling back to candidate role template.`);

@@ -11,7 +11,7 @@ import { deduplicateEmailBody, stripDiacriticsAndAccents, stripPreConjunctionCom
 function cleanGeneratedEmailText(text: string): string {
   if (!text) return '';
 
-  // 1. Unescape any literal \r\n or \n characters, standardize all dashes (—, –, ‑) to standard '-', strip all diacritics, and strip commas before and/but
+  // 1. Unescape any literal \r\n or \n characters, standardize all dashes (—, –, ‑) to standard '-', strip all diacritics, strip commas before and/but, and strip foreign CJK/Cyrillic scripts
   let cleaned = stripPreConjunctionCommas(
     stripDiacriticsAndAccents(
       text
@@ -20,6 +20,7 @@ function cleanGeneratedEmailText(text: string): string {
         .replace(/\\r/g, '')
         .replace(/\\t/g, ' ')
         .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
+        .replace(/[\u0400-\u04FF\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]+/g, '')
     )
   );
 

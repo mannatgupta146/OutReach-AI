@@ -12,6 +12,37 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 86. Multilingual Script Safeguards, OpenRouter Label Stripping & Working Model Hardening
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - The user reported: `"Hi there, see this result i get from openrouter so check and fix"` and `"use one model which is actually working"`.
+    - Email generated for lead `lol@gmail.com` (Target Role: `Ruby on Rails`) literally contained only `"Hi there,"` or truncated/stub text with Chinese reasoning commentary (`各位好。这是一封简短的说明...`).
+  - **Live Root Cause Discovery**:
+    1. **Line Deletion in `cleanText` ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts))**:
+       - `cleanText` had `if (trimmed.includes('paragraph 1') || trimmed.includes('paragraph 2')) return false;`. When `baidu/ernie-5.5-flash-preview:free` output label markers (`Paragraph 1:` and `Paragraph 2:`), `cleanText` discarded both paragraphs entirely, leaving only `"Hi there,"`.
+    2. **Foreign Language Meta-Chatter Leak**:
+       - Complex negative prompts triggered Baidu ERNIE to output Chinese meta-commentary apologizing for garbled text. Neither `cleanText` nor schema validation rejected or stripped non-English scripts, allowing Chinese text to be persisted to MongoDB.
+    3. **Missing Signature Block in Dynamic AI Path**:
+       - The dynamic AI path omitted appending the signature block if the LLM output failed to include it.
+  - **Implementation & Resolution**:
+    1. **Line Filter Replacement in `cleanText`**:
+       - Replaced whole-line dropping with prefix stripping: `line.replace(/^(?:paragraph\s*[12]|hook|value\s*prop(?:osition)?|pitch|call\s*to\s*action|cta)\s*:\s*/i, '')`.
+    2. **Unicode Foreign Script Stripping & Failover**:
+       - In `cleanText` ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts)), added CJK and Cyrillic character stripping: `cleaned.replace(/[\u0400-\u04FF\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]+/g, '').trim()`.
+       - In `generate-email/route.ts`, added validation check: if `aiResult.body` is under 60 characters or contains foreign scripts (`/[\u0400-\u04FF\u4E00-\u9FFF]/`), reject output and trigger fallback.
+       - In `runOpenRouter` ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts)), added guard throwing an error if the structured JSON contains CJK or Cyrillic characters, causing immediate failover to Groq or Gemini in the multi-provider cascade.
+    3. **Enhanced Prompt Constraints**:
+       - Reinforced the prompt in `generate-email/route.ts` with strict English constraints: forbidding foreign characters, Cyrillic, Chinese, and section header labels.
+    4. **Signature Block Guarantee**:
+       - Ensured `signatureBlock` is appended if the AI output omits it.
+  - **Verification**:
+    - Live API regeneration on contact `6b0404845cfa2694a372c46e` (`lol@gmail.com`) completed with `fallbackUsed: false`, generating a clean, high-converting English cold email with two double-newline separated paragraphs, flexible CTA, no semicolons, no Oxford commas, and candidate signature block.
+    - All 25 unit tests in [`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs) pass 100%.
+    - `npx tsc --noEmit` clean with 0 errors.
+- **Tech Stack**: OpenRouter Live API, TypeScript, Next.js 16, Node.js Test Runner.
+
+---
+
 ### 85. Single Working Model Transition, OpenRouter Mandatory Reasoning Fix & Ultra-Fast Sub-Second Fallbacks
 - **What was done**:
   - **Symptom / User Feedback**:
