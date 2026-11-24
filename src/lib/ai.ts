@@ -10,6 +10,8 @@ function resolveGroqModel(rawModel?: string): string {
   const trimmed = (rawModel || process.env.GROQ_MODEL || '').trim();
   if (
     !trimmed ||
+    trimmed === 'openai/gpt-oss-120b' ||
+    trimmed.includes('120b') ||
     trimmed === 'llama-3.1-8b-instant' ||
     trimmed === 'llama-3.3-70b-versatile' ||
     trimmed.includes('llama') ||
@@ -22,23 +24,125 @@ function resolveGroqModel(rawModel?: string): string {
   return trimmed;
 }
 
-function resolveOpenRouterModel(rawModel?: string): string {
-  const trimmed = (rawModel || process.env.OPENROUTER_MODEL || '').trim();
+export function resolveOpenRouterModels(
+  taskType: 'text' | 'structured' | 'vision' = 'text',
+  rawModel?: string
+): string[] {
+  const customModel = (rawModel || process.env.OPENROUTER_MODEL || '').trim();
+  const envFallbacks = (process.env.OPENROUTER_FALLBACK_MODELS || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter((m) => Boolean(m) && m !== 'openrouter/free');
+
+  let primary = customModel;
+  // Normalize deprecated or inactive free model slugs to active default
   if (
-    !trimmed ||
-    trimmed === 'openrouter/free' ||
-    trimmed === 'meta-llama/llama-3.3-70b-instruct:free' ||
-    trimmed === 'meta-llama/llama-3.1-8b-instruct:free' ||
-    trimmed === 'meta-llama/llama-3-8b-instruct:free' ||
-    (trimmed.endsWith(':free') && (trimmed.includes('llama-3.3') || trimmed.includes('llama-3.1')))
+    !primary ||
+    primary === 'openrouter/free' ||
+    primary === 'meta-llama/llama-3.3-70b-instruct:free' ||
+    primary === 'qwen/qwen-2.5-coder-32b-instruct:free' ||
+    primary === 'meta-llama/llama-3.2-11b-vision-instruct:free' ||
+    primary === 'meta-llama/llama-3.1-8b-instruct:free' ||
+    primary === 'meta-llama/llama-3-8b-instruct:free' ||
+    primary.includes('llama-3.1')
   ) {
-    return 'inclusionai/ling-3.2-flash:free';
+    primary = taskType === 'vision'
+      ? 'nvidia/nemotron-3.5-super-vl:free'
+      : 'baidu/ernie-5.5-flash-preview:free';
   }
-  return trimmed;
+
+  let defaultFallbacks: string[];
+  if (taskType === 'vision') {
+    defaultFallbacks = [
+      'nvidia/nemotron-3.5-super-vl:free',
+      'inclusionai/ling-3.2-flash:free'
+    ];
+  } else {
+    // Text and structured extraction fallbacks: fast Flash models first, Nemotron as resilient backup
+    defaultFallbacks = [
+      'baidu/ernie-5.5-flash-preview:free',
+      'inclusionai/ling-3.2-flash:free',
+      'nvidia/nemotron-3.5-super-vl:free'
+    ];
+  }
+
+  const combined = [primary, ...envFallbacks, ...defaultFallbacks];
+  // Deduplicate while preserving order, strip openrouter/free, and enforce MAX 3 models strictly per OpenRouter API constraints
+  const filtered = Array.from(new Set(combined.filter((m) => Boolean(m) && m !== 'openrouter/free')));
+  return filtered.slice(0, 3);
+}
+
+export function resolveOpenRouterModel(rawModel?: string): string {
+  return resolveOpenRouterModels('text', rawModel)[0];
+}
+
+export function getOpenRouterConcurrencyState() {
+  return {
+    active: openRouterActiveRequests,
+    queued: openRouterWaitQueue.length
+  };
 }
 
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-const OPENROUTER_TIMEOUT_MS = 9000;
+const OPENROUTER_TIMEOUT_MS = Number(process.env.OPENROUTER_TIMEOUT_MS) || 30000;
+const DEFAULT_OPENROUTER_MAX_CONCURRENCY = 2;
+let openRouterActiveRequests = 0;
+const openRouterWaitQueue: (() => void)[] = [];
+
+async function acquireOpenRouterSlot(timeoutMs: number): Promise<() => void> {
+  const maxConcurrency = Math.max(
+    1,
+    Number(process.env.OPENROUTER_MAX_CONCURRENT) || DEFAULT_OPENROUTER_MAX_CONCURRENCY
+  );
+
+  if (openRouterActiveRequests < maxConcurrency) {
+    openRouterActiveRequests++;
+    let released = false;
+    return () => {
+      if (!released) {
+        released = true;
+        openRouterActiveRequests--;
+        const next = openRouterWaitQueue.shift();
+        if (next) next();
+      }
+    };
+  }
+
+  return new Promise<() => void>((resolve, reject) => {
+    let released = false;
+    const releaseFn = () => {
+      if (!released) {
+        released = true;
+        openRouterActiveRequests--;
+        const next = openRouterWaitQueue.shift();
+        if (next) next();
+      }
+    };
+
+    const timer = setTimeout(() => {
+      const idx = openRouterWaitQueue.indexOf(onSlotAvailable);
+      if (idx !== -1) openRouterWaitQueue.splice(idx, 1);
+      reject(new Error(`OpenRouter concurrency queue timeout after waiting ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    function onSlotAvailable() {
+      clearTimeout(timer);
+      openRouterActiveRequests++;
+      resolve(releaseFn);
+    }
+
+    openRouterWaitQueue.push(onSlotAvailable);
+  });
+}
+
+function sanitizeErrorDetail(val: unknown): string {
+  if (!val) return '';
+  const text = typeof val === 'object' ? JSON.stringify(val) : String(val);
+  return text
+    .replace(/Bearer\s+[A-Za-z0-9_\-\.]+/gi, 'Bearer [redacted]')
+    .replace(/(?:api[-_ ]?key|token|secret|password)[=:\s]+[A-Za-z0-9_\-\.]+/gi, '$1=[redacted]');
+}
+
 type JsonSchema = Record<string, unknown>;
 type OpenRouterMessage = { role: string; content: string | Array<Record<string, unknown>> };
 
@@ -216,85 +320,196 @@ function validateStructuredResult(result: unknown, schema?: JsonSchema): void {
 
 async function requestOpenRouter(
   apiKey: string,
-  model: string,
+  modelOrModels: string | string[],
   messages: OpenRouterMessage[],
   maxTokens: number,
   schema?: JsonSchema,
   timeoutMs = OPENROUTER_TIMEOUT_MS,
-  jsonMode = true
+  jsonMode = true,
+  taskType: 'text' | 'structured' | 'vision' = 'text'
 ): Promise<string> {
+  const rawList = Array.isArray(modelOrModels)
+    ? Array.from(new Set(modelOrModels.filter((m) => Boolean(m) && m !== 'openrouter/free')))
+    : [modelOrModels].filter((m) => Boolean(m) && m !== 'openrouter/free');
+  const modelsList = rawList.slice(0, 3);
+
   const responseFormat = schema
     ? {
-        type: 'json_schema',
-        json_schema: {
-          name: 'jobreach_response',
-          strict: true,
-          schema: toJsonSchema(schema)
-        }
+      type: 'json_schema',
+      json_schema: {
+        name: 'jobreach_response',
+        strict: true,
+        schema: toJsonSchema(schema)
       }
+    }
     : jsonMode ? { type: 'json_object' } : undefined;
+
   const startedAt = Date.now();
   const deadline = startedAt + timeoutMs;
   let response: Response;
   let payload: Record<string, unknown> = {};
   let attempts = 0;
-  while (true) {
-    const attempt = attempts + 1;
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) {
-      throw new Error(`OpenRouter request timed out before attempt ${attempt} (total budget: ${timeoutMs}ms)`);
-    }
-    try {
-      response = await fetch(OPENROUTER_ENDPOINT, {
-        method: 'POST',
-        headers: openRouterHeaders(apiKey),
-        body: JSON.stringify({ model, messages, response_format: responseFormat, max_tokens: maxTokens }),
-        signal: AbortSignal.timeout(Math.min(timeoutMs, remainingMs))
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const elapsed = Date.now() - startedAt;
-      const isTimeout = error instanceof DOMException
-        && (error.name === 'TimeoutError' || error.name === 'AbortError');
-      const failureType = isTimeout ? 'timed out' : 'network failure';
-      console.warn(`[OpenRouter] Attempt ${attempt} ${failureType} after ${elapsed}ms (budget: ${timeoutMs}ms).`);
-      throw new Error(`OpenRouter request failed on attempt ${attempt} after ${elapsed}ms: ${message}`, { cause: error });
-    }
-    const rawBody = await response.text();
-    try {
-      payload = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
-    } catch {
-      throw new Error(`OpenRouter returned invalid response JSON (HTTP ${response.status})`);
-    }
+  let currentModels = [...modelsList];
 
-    if (response.status !== 429 || attempts > 0) break;
-    const retryAfterHeader = response.headers.get('retry-after');
-    const resetHeader = response.headers.get('x-ratelimit-reset');
-    const retryAfterSeconds = retryAfterHeader
-      ? Number(retryAfterHeader)
-      : resetHeader
-        ? Math.max(0, (Number(resetHeader) * 1000 - Date.now()) / 1000)
-        : NaN;
-    if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds > 1.5) break;
+  const releaseSlot = await acquireOpenRouterSlot(Math.min(timeoutMs, 5000));
 
-    const delayMs = Math.max(250, Math.min(1500, Math.ceil(retryAfterSeconds * 1000)));
-    if (Date.now() + delayMs >= deadline) break;
-    console.warn(`[OpenRouter] HTTP 429 received. Retrying once after ${delayMs}ms based on provider rate-limit hint.`);
-    await new Promise((resolve) => setTimeout(resolve, delayMs));
-    attempts++;
+  try {
+    while (true) {
+      const attempt = attempts + 1;
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        throw new Error(`OpenRouter request timed out before attempt ${attempt} (total budget: ${timeoutMs}ms)`);
+      }
+
+      const providerConfig: Record<string, unknown> = {
+        require_parameters: Boolean(responseFormat),
+        allow_fallbacks: true
+      };
+
+      const providerOrder = (process.env.OPENROUTER_PROVIDER_ORDER || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (providerOrder.length > 0) {
+        providerConfig.order = providerOrder;
+      }
+
+      const providerIgnore = (process.env.OPENROUTER_PROVIDER_IGNORE || '')
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean);
+      if (providerIgnore.length > 0) {
+        providerConfig.ignore = providerIgnore;
+      }
+
+      const requestBody: Record<string, unknown> = {
+        models: modelsList,
+        messages,
+        max_tokens: maxTokens,
+        provider: providerConfig,
+        reasoning: {
+          effort: 'none',
+          exclude: true
+        }
+      };
+      if (responseFormat) {
+        requestBody.response_format = responseFormat;
+      }
+
+      try {
+        response = await fetch(OPENROUTER_ENDPOINT, {
+          method: 'POST',
+          headers: openRouterHeaders(apiKey),
+          body: JSON.stringify(requestBody),
+          signal: AbortSignal.timeout(Math.min(timeoutMs, remainingMs))
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const elapsed = Date.now() - startedAt;
+        const isTimeout = error instanceof DOMException
+          && (error.name === 'TimeoutError' || error.name === 'AbortError');
+        const failureType = isTimeout ? 'timed out' : 'network failure';
+        console.warn(`[OpenRouter] Attempt ${attempt} ${failureType} after ${elapsed}ms (budget: ${timeoutMs}ms).`);
+        throw new Error(`OpenRouter request failed on attempt ${attempt} after ${elapsed}ms: ${message}`, { cause: error });
+      }
+
+      const rawBody = await response.text();
+      try {
+        payload = rawBody ? JSON.parse(rawBody) as Record<string, unknown> : {};
+      } catch {
+        throw new Error(`OpenRouter returned invalid response JSON (HTTP ${response.status})`);
+      }
+
+      // Permanent errors: never retry 400, 401, 402, 403, 404
+      if ([400, 401, 402, 403, 404].includes(response.status)) {
+        break;
+      }
+
+      // Intelligent 429 rate limit & upstream error handling
+      if (response.status === 429 && attempts === 0) {
+        const retryAfterHeader = response.headers.get('retry-after');
+        const resetHeader = response.headers.get('x-ratelimit-reset');
+        const errorPayload = payload.error && typeof payload.error === 'object'
+          ? payload.error as Record<string, unknown>
+          : {};
+        const errorMsg = String(errorPayload.message || '').toLowerCase();
+
+        // Check if free-tier daily/monthly quota or credits are completely exhausted
+        const isQuotaExhausted = errorMsg.includes('free-tier') ||
+          errorMsg.includes('daily limit') ||
+          errorMsg.includes('monthly limit') ||
+          errorMsg.includes('credits') ||
+          errorPayload.code === 'insufficient_credits';
+
+        if (!isQuotaExhausted) {
+          let delayMs = 0;
+          let retrySource = '';
+
+          if (retryAfterHeader) {
+            const parsedSec = Number(retryAfterHeader);
+            if (Number.isFinite(parsedSec) && parsedSec <= 3.0) {
+              delayMs = Math.max(250, Math.ceil(parsedSec * 1000)) + Math.floor(Math.random() * 200);
+              retrySource = `Retry-After (${parsedSec}s)`;
+            }
+          } else if (resetHeader) {
+            const resetSec = (Number(resetHeader) * 1000 - Date.now()) / 1000;
+            if (Number.isFinite(resetSec) && resetSec > 0 && resetSec <= 3.0) {
+              delayMs = Math.max(250, Math.ceil(resetSec * 1000)) + Math.floor(Math.random() * 200);
+              retrySource = `x-ratelimit-reset (${resetSec.toFixed(2)}s)`;
+            }
+          } else if (errorMsg.includes('provider returned error')) {
+            // Transient upstream provider throttle - apply short jittered retry if within budget
+            delayMs = 350 + Math.floor(Math.random() * 200);
+            retrySource = 'upstream provider transient throttle';
+          }
+
+          if (delayMs > 0 && Date.now() + delayMs + 500 < deadline) {
+            console.warn(`[OpenRouter] HTTP 429 received (${retrySource}). Retrying once after ${delayMs}ms (budget remaining: ${deadline - Date.now()}ms)...`);
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+            attempts++;
+            continue;
+          }
+        }
+      }
+
+      break;
+    }
+  } finally {
+    releaseSlot();
   }
+
   const latency = Date.now() - startedAt;
   if (!response.ok) {
     const errorPayload = payload.error && typeof payload.error === 'object'
       ? payload.error as Record<string, unknown>
       : {};
-    const providerMessage = String(errorPayload.message || 'Unknown provider error')
-      .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
-      .replace(/(?:api[-_ ]?key|token|secret)[=: ]+\S+/gi, '$1 [redacted]');
-    const providerCode = typeof errorPayload.code === 'string' ? ` code=${errorPayload.code}` : '';
+    const providerMessage = sanitizeErrorDetail(errorPayload.message || 'Unknown provider error');
+    const providerCode = sanitizeErrorDetail(errorPayload.code);
     const retryAfter = response.headers.get('retry-after');
-    const retryHint = retryAfter ? ` retry-after=${retryAfter}` : '';
-    throw new Error(`OpenRouter API Error: ${response.status}${providerCode}${retryHint} ${providerMessage}`);
+    const xProvider = response.headers.get('x-provider');
+    const xModel = response.headers.get('x-model');
+    const errorMetadata = errorPayload.metadata;
+
+    const providerName = sanitizeErrorDetail(
+      xProvider ||
+      (typeof errorMetadata === 'object' && errorMetadata ? (errorMetadata as any).provider_name : undefined) ||
+      'unknown'
+    );
+    const metadataStr = sanitizeErrorDetail(errorMetadata);
+
+    console.error(`[OpenRouter] ❌ API Error HTTP ${response.status}:
+  - Models Requested: [${currentModels.join(', ')}]
+  - Model Actually Used: ${xModel || 'none'}
+  - Upstream Provider: ${providerName}
+  - Error Message: ${providerMessage}
+  - Error Code: ${providerCode || 'none'}
+  - Metadata: ${metadataStr || 'none'}
+  - Retry-After: ${retryAfter || 'none'}
+  - Latency: ${latency}ms`);
+
+    const codeStr = providerCode ? ` code=${providerCode}` : '';
+    const retryStr = retryAfter ? ` retry-after=${retryAfter}` : '';
+    throw new Error(`OpenRouter API Error: ${response.status}${codeStr}${retryStr} ${providerMessage}`);
   }
 
   const choices = Array.isArray(payload.choices) ? payload.choices : [];
@@ -312,12 +527,14 @@ async function requestOpenRouter(
     : response.headers.get('x-model') || 'unknown';
   const provider = providerPayload.name || providerPayload.id || response.headers.get('x-provider') || 'unknown';
   const finishReason = typeof choice.finish_reason === 'string' ? choice.finish_reason : 'unknown';
-  console.log(`[OpenRouter] Selected model: ${model}`);
+
+  console.log(`[OpenRouter] Requested models: [${currentModels.join(', ')}]`);
   console.log(`[OpenRouter] Actual model used: ${actualModel}`);
   console.log(`[OpenRouter] Provider: ${provider}`);
   console.log(`[OpenRouter] Response latency: ${latency}ms`);
   console.log(`[OpenRouter] Finish reason: ${finishReason}`);
   console.log(`[OpenRouter] Response shape: keys=${Object.keys(payload).join(',')}, choices=${choices.length}, messageKeys=${Object.keys(message).join(',')}`);
+
   const content = extractOpenRouterContent(message);
   if (!content) {
     if (finishReason !== 'unknown') {
@@ -326,7 +543,11 @@ async function requestOpenRouter(
     throw new Error('OpenRouter returned no usable message content');
   }
   if (finishReason !== 'unknown' && finishReason !== 'stop') {
-    throw new Error(`OpenRouter returned non-STOP finish reason: ${finishReason}`);
+    if (taskType === 'structured' && finishReason === 'length' && content) {
+      console.warn(`[OpenRouter] ⚠️ Structured response finished with reason "length". Attempting schema validation...`);
+    } else {
+      throw new Error(`OpenRouter returned non-STOP finish reason: ${finishReason}`);
+    }
   }
   return content;
 }
@@ -346,13 +567,22 @@ export async function generateText(
   const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModel = resolveOpenRouterModel();
+  const openrouterModels = resolveOpenRouterModels('text');
+  const openrouterModel = openrouterModels[0];
 
   let lastError: Error | null = null;
 
   const runOpenRouter = async () => {
-    return requestOpenRouter(openrouterKey, openrouterModel, [{ role: 'user', content: prompt }], 400, undefined, OPENROUTER_TIMEOUT_MS, false);
-
+    return requestOpenRouter(
+      openrouterKey,
+      openrouterModels,
+      [{ role: 'user', content: prompt }],
+      2048,
+      undefined,
+      OPENROUTER_TIMEOUT_MS,
+      false,
+      'text'
+    );
   };
 
   const runMistral = async () => {
@@ -392,7 +622,8 @@ export async function generateText(
       signal: AbortSignal.timeout(6000)
     });
     if (!response.ok && (response.status === 404 || response.status === 400)) {
-      console.warn(`[AI Engine: generateText] ⚠️ Groq model returned ${response.status}. Retrying with production model openai/gpt-oss-20b...`);
+      const errText = await response.text().catch(() => '');
+      console.warn(`[AI Engine: generateText] ⚠️ Groq model (${groqModel}) returned ${response.status}: ${errText}. Retrying with production model openai/gpt-oss-20b...`);
       await new Promise((resolve) => setTimeout(resolve, 400));
       response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -453,31 +684,31 @@ export async function generateText(
 
   const attemptOrder = primaryAI === 'openrouter'
     ? [
-        { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
+      { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+      { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+      { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+      { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
+    ]
+    : primaryAI === 'groq'
+      ? [
         { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+        { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
         { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
         { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
       ]
-    : primaryAI === 'groq'
-      ? [
-          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
-        ]
       : primaryAI === 'mistral'
         ? [
-            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
-            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel }
-          ]
+          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
+          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
+        ]
         : [
-            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
-            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
-          ];
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
+        ];
 
   console.log(`[AI Engine: generateText] 🚀 Starting generation. Primary: ${primaryAI.toUpperCase()}. Pipeline: ${attemptOrder.map(a => a.name).join(' -> ')}`);
 
@@ -570,7 +801,8 @@ export async function generateStructuredData(
   const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModel = resolveOpenRouterModel();
+  const openrouterModels = resolveOpenRouterModels('structured');
+  const openrouterModel = openrouterModels[0];
 
   let lastError: Error | null = null;
 
@@ -673,6 +905,7 @@ export async function generateStructuredData(
 
   const runGroq = async () => {
     console.log(`[AI Engine: generateStructuredData] ⏳ Querying Groq (${groqModel}, Timeout: 6s)...`);
+    const groqPrompt = /json/i.test(prompt) ? prompt : `${prompt}\nRespond in valid JSON format.`;
     let response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -681,7 +914,7 @@ export async function generateStructuredData(
       },
       body: JSON.stringify({
         model: groqModel,
-        messages: [{ role: 'user', content: prompt }],
+        messages: [{ role: 'user', content: groqPrompt }],
         response_format: { type: 'json_object' },
         max_tokens: 800
       }),
@@ -689,7 +922,8 @@ export async function generateStructuredData(
     });
 
     if (!response.ok && (response.status === 404 || response.status === 400)) {
-      console.warn(`[AI Engine: generateStructuredData] ⚠️ Groq model returned ${response.status}. Retrying with production model openai/gpt-oss-20b...`);
+      const errText = await response.text().catch(() => '');
+      console.warn(`[AI Engine: generateStructuredData] ⚠️ Groq model (${groqModel}) returned ${response.status}: ${errText}. Retrying with production model openai/gpt-oss-20b...`);
       await new Promise((resolve) => setTimeout(resolve, 400));
       response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
@@ -699,7 +933,7 @@ export async function generateStructuredData(
         },
         body: JSON.stringify({
           model: 'openai/gpt-oss-20b',
-          messages: [{ role: 'user', content: prompt }],
+          messages: [{ role: 'user', content: groqPrompt }],
           response_format: { type: 'json_object' },
           max_tokens: 800
         }),
@@ -714,7 +948,7 @@ export async function generateStructuredData(
           },
           body: JSON.stringify({
             model: 'qwen/qwen3.8-27b',
-            messages: [{ role: 'user', content: prompt }],
+            messages: [{ role: 'user', content: groqPrompt }],
             response_format: { type: 'json_object' },
             max_tokens: 800
           }),
@@ -737,45 +971,47 @@ export async function generateStructuredData(
   const runOpenRouter = async () => {
     const content = await requestOpenRouter(
       openrouterKey,
-      openrouterModel,
+      openrouterModels,
       [{ role: 'user', content: prompt }],
-      1200,
-      schema
+      4096,
+      schema,
+      OPENROUTER_TIMEOUT_MS,
+      true,
+      'structured'
     );
     const result = cleanAndParseJSON(content);
     validateStructuredResult(result, schema);
     console.log('[OpenRouter] JSON validation: passed');
     return result;
-
   };
 
   const attemptOrder = primaryAI === 'openrouter'
     ? [
-        { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
+      { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+      { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+      { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+      { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
+    ]
+    : primaryAI === 'groq'
+      ? [
         { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+        { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
         { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
         { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
       ]
-    : primaryAI === 'groq'
-      ? [
-          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
-        ]
       : primaryAI === 'mistral'
         ? [
-            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
-            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel }
-          ]
+          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
+          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
+        ]
         : [
-            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
-            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
-          ];
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
+        ];
 
   console.log(`[AI Engine: generateStructuredData] 🚀 Starting structured JSON extraction. Primary: ${primaryAI.toUpperCase()}. Pipeline: ${attemptOrder.map(a => a.name).join(' -> ')}`);
 
@@ -825,7 +1061,8 @@ export async function extractFromImage(
   const groqModel = (process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b').trim();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModel = resolveOpenRouterModel();
+  const openrouterModels = resolveOpenRouterModels('vision');
+  const openrouterModel = openrouterModels[0];
 
   let lastError: Error | null = null;
 
@@ -999,7 +1236,7 @@ export async function extractFromImage(
   const runOpenRouter = async () => {
     const content = await requestOpenRouter(
       openrouterKey,
-      openrouterModel,
+      openrouterModels,
       [{
         role: 'user',
         content: [
@@ -1007,39 +1244,42 @@ export async function extractFromImage(
           { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
         ]
       }],
-      700
+      2048,
+      undefined,
+      OPENROUTER_TIMEOUT_MS,
+      true,
+      'vision'
     );
     return cleanAndParseJSON(content);
-
   };
 
   const attemptOrder = primaryAI === 'openrouter'
     ? [
-        { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
+      { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+      { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+      { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+      { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
+    ]
+    : primaryAI === 'groq'
+      ? [
         { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+        { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
         { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
         { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
       ]
-    : primaryAI === 'groq'
-      ? [
-          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
-        ]
       : primaryAI === 'mistral'
         ? [
-            { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' },
-            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel }
-          ]
+          { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' },
+          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
+        ]
         : [
-            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModel },
-            { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
-          ];
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+          { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
+        ];
 
   console.log(`[AI Engine: extractFromImage] 🚀 Image Vision extraction initiated. Primary: ${primaryAI.toUpperCase()}. Pipeline: ${attemptOrder.map(a => a.name).join(' -> ')}`);
 

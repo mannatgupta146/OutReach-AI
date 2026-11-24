@@ -110,8 +110,8 @@ Write a clean, high-converting cold email pitching a recruiter for a ${category}
 INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
-3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
-4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
+3. Open paragraph 1 with direct interest in the target role at [Company]. Do NOT open with degree recitals or generic student bios (NEVER write "I am a B.E. CSE graduate..."). Frame candidate technical strengths directly around what they build.
+4. Write exactly TWO short paragraphs with clear double line breaks (\n\n) between greeting, paragraph 1, paragraph 2, and signature block. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
    CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
    ❌ FORBIDDEN: "15-minute call", "quick 15-minute call", "quick call", "quick chat", "30-minute call", "call next week", "schedule a call", "meetup".
    ✅ REQUIRED: "Would you be open to exploring next steps or completing an initial technical assessment?"
@@ -202,8 +202,8 @@ Write a clean, professional default cold email template for this candidate pitch
 INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
-3. Incorporate candidate's degree, skills, and background naturally into paragraph 1.
-4. Write exactly TWO short paragraphs. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
+3. Open paragraph 1 with direct interest in the target role at [Company]. Do NOT open with degree recitals or generic student bios (NEVER write "I am a B.E. CSE graduate..."). Frame candidate technical strengths directly around what they build.
+4. Write exactly TWO short paragraphs with clear double line breaks (\n\n) between greeting, paragraph 1, paragraph 2, and signature block. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
    CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
    ❌ FORBIDDEN: "15-minute call", "quick 15-minute call", "quick call", "quick chat", "30-minute call", "call next week", "schedule a call", "meetup".
    ✅ REQUIRED: "Would you be open to exploring next steps or completing an initial technical assessment?"

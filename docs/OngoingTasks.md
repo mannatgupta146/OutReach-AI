@@ -12,6 +12,183 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 84. OpenRouter Official Free-Model Catalogue Benchmark & Telemetry Investigation (November 2026)
+- **What was done**:
+  - **Investigation Scope**:
+    - Performed comprehensive live audit of the 8 candidates from OpenRouter's official Free Models collection (`https://openrouter.ai/collections/free-models` and `https://openrouter.ai/api/v1/models`):
+      1. `baidu/ernie-5.5-flash-preview:free`
+      2. `nvidia/nemotron-3-ultra-550b-a55b:free`
+      3. `nvidia/nemotron-3.5-super-vl:free`
+      4. `nvidia/nemotron-3.5-lightning:free`
+      5. `particle-ai/particle-1:free`
+      6. `dots-studio/dots-3-note-preview:free`
+      7. `liquid/lfm-3-1.7b:free`
+      8. `inclusionai/ling-3.2-flash:free`
+  - **Live Findings & Exact API Telemetry**:
+    1. **Exact Slug & Capability Verification**:
+       - Verified exact model IDs, context windows (from 262k up to 1,048,576 tokens), modalities, and parameter support via `/api/v1/models` and `/api/v1/models/<id>/endpoints`.
+       - `baidu/ernie-5.5-flash-preview:free`: 1,024,000 context, provider: Baidu (`baidu`), 100% 1-day uptime, p50 latency 2,530ms, 81 tps, 77k requests/30m. Officially supports `structured_outputs` and `response_format`.
+       - `nvidia/nemotron-3.5-super-vl:free`: 1,000,000 context, provider: Nvidia, 100% uptime, p50 latency 1,442ms, 85 tps, 106k requests/30m. Multimodal (`text+image+video->text`). Officially supports `structured_outputs` and `response_format`.
+       - `inclusionai/ling-3.2-flash:free`: 1,048,576 context, provider: Ant Digital (`antdigital/fp8`), 99.6% uptime, p50 latency 2,105ms, 58 tps, 2.6k requests/30m. Supports `structured_outputs`.
+       - `nvidia/nemotron-3.5-lightning:free`: 1,000,000 context, provider: Nvidia (`nvidia/nvfp4`), 450ms p50 latency, 119 tps. Note: Does NOT support native `structured_outputs` or `response_format` parameters in API schema.
+       - `nvidia/nemotron-3-ultra-550b-a55b:free`: 1,000,000 context, 92.8% uptime, 1,537ms p50 latency. Does NOT support native `structured_outputs`.
+       - `particle-ai/particle-1:free`: 1,048,576 context, provider: Particle AI, supports `structured_outputs`, single provider with higher error variance.
+       - `dots-studio/dots-3-note-preview:free`: 512,000 context, provider: AtlasCloud, slated for retirement on Dec 31, 2026.
+       - `liquid/lfm-3-1.7b:free`: 262,144 context, 1.7B ultra-lightweight, 450ms latency, lower complexity capacity.
+    2. **Account-Level Free Tier Limits**:
+       - Empirically confirmed OpenRouter's free-tier account rate limit: unpaid accounts have an account-wide cap of 20 requests per minute and 50 requests per day across all free models (`limit_source: openrouter_free_tier_daily`, `X-RateLimit-Limit: 50`). Adding $10 in credits raises this to 1,000 requests/day.
+       - Updated `requestOpenRouter` in [`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts) to identify `openrouter_free_tier_daily` and `free-models-per-day` immediately as `isQuotaExhausted: true`, failing fast (< 200ms) to allow seamless fallback cascade to Groq, Gemini, and Mistral without blocking user actions.
+    3. **Groq & Gemini Resilience**:
+       - Adjusted Groq max tokens to 2,048 to prevent reasoning cutoff in `openai/gpt-oss-20b`, with instant retry path to `qwen/qwen3.8-27b` (833ms latency).
+       - In Gemini, routed to `gemini-3-flash-preview` (2,521ms latency) on 503 high-demand errors from `gemini-3.8-flash`.
+    4. **Cold Email Generation Prompt Tuning**:
+       - Stripped academic/degree recital from prompt context and few-shot examples so models do not mimic negative patterns. Enforced direct value hook, technical proof, two crisp paragraphs with `\n\n`, and flexible CTA.
+  - **Test Suite Verification**:
+    - All 24 unit tests in [`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs) pass 100%.
+    - `npx tsc --noEmit` clean with 0 errors.
+    - Preserved production model configuration in [`.env.local`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/.env.local) and preserved the entire OpenRouter → Groq → Gemini → Mistral fallback pipeline.
+- **Tech Stack**: OpenRouter Live API Telemetry, Next.js 16, TypeScript, Node.js Test Runner.
+
+---
+
+### 83. OpenRouter Reasoning Suppression, Ultra-Fast Flash Model Priority, and Lead Selection Anchor Stabilization
+- **What was done**:
+  - **Symptom / User Feedback**:
+    1. Cold email generation via OpenRouter took 25-40 seconds (`Response latency: 24984ms`).
+    2. OpenRouter failed with `OpenRouter returned non-STOP finish reason: length` because the model exhausted its 3,072 max token budget on internal reasoning tokens, triggering an unnecessary fallback to Groq (`4565ms`).
+    3. In the UI, the generated email was not immediately visible or the view switched away ("see took long and next time not able to see").
+  - **Root Cause Analysis**:
+    1. **Hidden Chain-of-Thought Bloat in Multimodal Reasoning Models**:
+       - `nvidia/nemotron-3.5-super-vl:free` is a heavy reasoning vision-language model. Without explicit reasoning suppression, it emitted thousands of hidden chain-of-thought tokens under `reasoning` and `reasoning_details`, taking 25 seconds per request and exceeding the 3,072 token budget (`finish_reason: length`).
+    2. **Model Priority for Structured & Text Operations**:
+       - Using a 100B+ reasoning model as the primary for 100-word cold emails caused excessive latency when lightweight, non-reasoning foundation models (`baidu/ernie-5.5-flash-preview:free` and `inclusionai/ling-3.2-flash:free`) can complete structured JSON tasks in 1-2 seconds.
+    3. **UI Selection Inversion Bug in Contacts Workspace**:
+       - In [`src/app/(app)/contacts/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/contacts/page.tsx), line 614 contained an inverted condition: `if (savedInFilter && latestCandidate && savedInFilter._id === latestCandidate._id) { toOpen = savedInFilter; } else { toOpen = latestCandidate; }`. Whenever the user selected or generated a lead that wasn't `latestCandidate`, this condition discarded `savedInFilter` and forced the composer to jump to `latestCandidate`.
+       - When the last lead in `extracted` was generated, an auto-tab switch effect also re-selected `latestGenerated` instead of anchoring on the current active lead.
+  - **Resolution**:
+    1. **OpenRouter Reasoning Suppression ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts))**:
+       - Configured `reasoning: { effort: 'none', exclude: true }` in `requestOpenRouter`, explicitly instructing OpenRouter models to bypass chain-of-thought tokens, eliminating reasoning bloat and token exhaustion.
+       - Raised structured generation `max_tokens` to 4,096.
+       - If `taskType === 'structured'` and `finish_reason === 'length'`, defensively warned and allowed schema validation to verify the JSON payload rather than crashing immediately.
+    2. **Fast Flash Model Priority ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts) & [`.env.local`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/.env.local))**:
+       - Updated text/structured fallback chain to prioritize high-speed foundation models: `baidu/ernie-5.5-flash-preview:free` (primary), `inclusionai/ling-3.2-flash:free` (backup 1), and `nvidia/nemotron-3.5-super-vl:free` (backup 2).
+       - Vision operations (`extractFromImage`) continue to route to `nvidia/nemotron-3.5-super-vl:free` and `inclusionai/ling-3.2-flash:free`.
+    3. **Contacts Workspace Selection Anchor Stabilization ([`src/app/(app)/contacts/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/(app)/contacts/page.tsx))**:
+       - Fixed line 614: `toOpen = savedInFilter || latestCandidate;`, ensuring the user's active/saved lead is always preserved and never stomped over.
+       - Synchronously updated `selectedContactRef.current = data.contact` in `handleGenerateEmail` and synchronized `jobreach_contacts_status` in `localStorage`.
+       - Prevented the auto-tab switch from jumping away when a valid contact is already active in `selectedContactRef.current`.
+    4. **Groq Diagnostic Logging**:
+       - Captured and logged `response.text()` from Groq on 400/404 responses before retrying.
+    5. **Verification**:
+       - All 24 unit test suites in [`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs) passing.
+       - TypeScript check clean (`npx tsc --noEmit`).
+       - Live verified email generation on lead `lol@gmail.com` via OpenRouter: generated full, beautifully formatted email body and subject directly with `fallbackUsed: false`.
+- **Tech Stack**: Next.js App Router, OpenRouter API, TypeScript, React 19, Node.js Test Runner.
+
+---
+
+### 82. Cold Email Prompt Architecture: Structural Paragraph Breaks, Hook Optimization & Multi-Line Signature Formatting
+- **What was done**:
+  - **Symptom / User Feedback**:
+    1. The generated cold outreach email for target leads was squashed into a single continuous block of text without paragraph breaks or signature line breaks.
+    2. The email body opened with a robotic education credential recital (`"I am a B.E. CSE graduate and backend engineer experienced in building scalable REST APIs..."`) instead of leading with a compelling, tailored value hook.
+    3. The candidate signature block (`"Best regards, Mannat Gupta +91 9541343049 GitHub: ... LinkedIn: ... Portfolio: ..."`) was flattened onto a single line without newlines.
+  - **Root Cause Analysis**:
+    1. **JSON Escape Reluctance in Reasoning LLMs**:
+       - Advanced reasoning models like `nvidia/nemotron-3.5-super-vl:free` frequently output single-line space separators in JSON string values unless explicitly instructed to include escaped `\n\n` double newline tokens.
+       - Without explicit few-shot JSON representations showing `\n\n` inside the string, the model treats newlines as literal line breaks that might break JSON syntax, opting for spaces.
+    2. **Default Degree Opener Training Bias**:
+       - Standard LLM training data contains many student cover letters that begin with degree recitals (`"I am a [Degree] graduate..."`). Without an explicit negative constraint, models default to this pattern.
+  - **Resolution (100% Prompt-Driven, Zero Hardcoded String Replacements)**:
+    1. **Strict Paragraph Separation via Escaped Newlines ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts) & [`src/app/api/generate-default-template/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-default-template/route.ts))**:
+       - System prompts instruct the LLM that the email body MUST contain clean paragraph breaks and a multi-line signature separated by explicit `\n\n` double newline sequences in the JSON `body` string.
+       - Enforced standard schema property description: `"The complete cold email body with crisp paragraphs and signature block separated by escaped double newlines (\\n\\n). Must never be squashed into a single continuous block."`.
+    2. **Negative Constraint Against Degree & Student Recitations**:
+       - Added explicit negative instruction: `"NEVER open the email with education credentials or degree recitations (e.g. NEVER write 'I am a B.E. CSE graduate', 'As a computer science graduate', or student bios). Lead immediately with a direct opportunity hook and relevant technical proof."`.
+    3. **Concrete Few-Shot Demonstration in System Prompt**:
+       - Included an explicit few-shot JSON format example demonstrating how `\n\n` separates greeting, pitch, CTA, signoff, name, phone, and links in the output JSON.
+    4. **Resolved Scope Ordering**:
+       - Relocated `hasPersonalRecruiterName` and `displayRecruiterName` declarations before `const prompt` interpolation in `src/app/api/generate-email/route.ts`.
+    5. **End-to-End Verification**:
+       - Triggered email generation for contact `6b041bd065946fb930c2fc8c` (Python Developer at PyScale Dynamics).
+       - Successfully produced crisp, beautifully formatted output with greeting (`"Hi there,"`), hook and technical pitch, flexible evaluation CTA, and multi-line signature block with full `\n\n` paragraph separation.
+- **Tech Stack**: Next.js App Router, OpenRouter API (`nvidia/nemotron-3.5-super-vl:free`), Prompt Engineering, TypeScript.
+
+---
+
+### 81. OpenRouter Live Catalog Discovery, Verified Multi-Model Edge Fallback, and Groq 400 Resolution
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. OpenRouter requests continued failing with `HTTP 429` on `inclusionai/ling-3.2-flash:free` (`provider_name: Ant Digital`, `limit_source: upstream_provider_shared_pool`), even after client-side rotation placed Llama 3.3 in position 1.
+    2. Groq took ~6 seconds to respond because structured requests failed with `HTTP 400` on the initial attempt before succeeding on retry.
+  - **Live Investigation & Root Cause Discovery**:
+    1. **OpenRouter 404 Cascade on Inactive Free Slugs**:
+       - Live catalog queries to OpenRouter `/api/v1/models` revealed that `meta-llama/llama-3.3-70b-instruct:free`, `qwen/qwen-2.5-coder-32b-instruct:free`, and `meta-llama/llama-3.2-11b-vision-instruct:free` were discontinued from OpenRouter's free tier, returning `HTTP 404: "This model is unavailable for free"`.
+       - Because OpenRouter evaluates models sequentially, it skipped past the inactive 404 models and fell through to `inclusionai/ling-3.2-flash:free` (the only valid model remaining in the array), which returned the 429 rate limit from Ant Digital.
+    2. **Active Verified Free Models Identified**:
+       - Verified live active models with zero downtime: `nvidia/nemotron-3.5-super-vl:free` (multimodal vision, text, and structured extraction) and `baidu/ernie-5.5-flash-preview:free` (text and structured data).
+       - Live testing confirmed that when `inclusionai/ling-3.2-flash:free` encounters rate limits, OpenRouter's edge router automatically cascades to `nvidia/nemotron-3.5-super-vl:free` and returns `HTTP 200` without requiring client-side array manipulation.
+       - Prioritized `nvidia/nemotron-3.5-super-vl:free` as primary model in `.env.local` with fallbacks `baidu/ernie-5.5-flash-preview:free,inclusionai/ling-3.2-flash:free`.
+       - Allocated 3,072 max tokens and 30s timeout budget to accommodate Nemotron's deep reasoning chain before JSON emission.
+    3. **Groq 400 JSON Prompt Constraint**:
+       - Groq strictly enforces the OpenAI specification that messages must contain the word "json" when using `response_format: { type: 'json_object' }`. Structured prompts omitting the token triggered `HTTP 400: "'messages' must contain the word 'json' in some form"`.
+  - **Resolution**:
+    1. **Active Model Catalog Fallbacks ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts))**:
+       - Updated fallback chains in `resolveOpenRouterModels()` to verified active models: `nvidia/nemotron-3.5-super-vl:free` as primary, and `baidu/ernie-5.5-flash-preview:free` and `inclusionai/ling-3.2-flash:free` as backups.
+       - Normalized deprecated free slugs (`llama-3.3:free`, `qwen-2.5:free`, `llama-3.2:free`) automatically to active defaults.
+    2. **Restored Default Reliability-Aware Provider Routing**:
+       - Removed `sort: 'throughput'` to let OpenRouter select providers using its native uptime and reliability metrics while maintaining `allow_fallbacks: true`.
+       - Removed speculative client-side rotation logic, letting OpenRouter's native edge router manage model cascades across active models.
+    3. **Groq JSON Prompt Injection & Model Normalization**:
+       - Structured extraction automatically ensures the prompt contains the word "json" before invoking Groq (`groqPrompt = /json/i.test(prompt) ? prompt : `${prompt}\nRespond in valid JSON format.``), completely eliminating Groq 400 errors.
+       - Normalized `openai/gpt-oss-120b` directly to production endpoint `openai/gpt-oss-20b` in `resolveGroqModel()`.
+    4. **Live End-to-End Verification**:
+       - Restarted Next.js dev server, uploaded dynamic Python Developer lead, and triggered cold email generation.
+       - Verified directly in server logs that OpenRouter and `nvidia/nemotron-3.5-super-vl:free` generated the email pitch end-to-end (`[AI Engine: generateStructuredData] ✅ [1/4] OpenRouter SUCCEEDED in 26922ms!`), with 0 fallbacks to Groq, Gemini or Mistral.
+- **Tech Stack**: Next.js App Router, OpenRouter Edge Multi-Model Fallback, Groq API, TypeScript, Node.js Test Runner.
+
+---
+
+### 80. OpenRouter Multi-Model Fallback Architecture, Concurrency Limiter, and Resilient HTTP 429 Handling
+- **What was done**:
+  - **Symptom / User Requirement**:
+    1. OpenRouter integration was repeatedly failing with `HTTP 429 - Provider returned error` on the single-provider free model (`inclusionai/ling-3.2-flash:free`).
+    2. When upstream host throttled requests, the system stopped immediately because `Retry-After` headers were missing or evaluated to `NaN`, preventing recovery.
+    3. Live testing revealed `HTTP 400: 'models' array must have 3 items or fewer` when passing 4 models. OpenRouter's API strictly enforces a maximum of 3 models in the `models` array.
+    4. Burst operations triggered concurrent requests without rate protection, increasing upstream 429 rejections.
+  - **Resolution**:
+    1. **Strict 3-Model Maximum & Central Capping ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts))**:
+       - Centrally enforced `.slice(0, 3)` inside `resolveOpenRouterModels()` and defensively in `requestOpenRouter()`.
+       - Primary: `inclusionai/ling-3.2-flash:free`.
+       - Fallbacks for text and structured data: `meta-llama/llama-3.3-70b-instruct:free` and `qwen/qwen-2.5-coder-32b-instruct:free`.
+       - Fallback for vision: `meta-llama/llama-3.2-11b-vision-instruct:free`.
+       - Stripped `openrouter/free` from fallback chains to comply with the 3-model boundary.
+    2. **Task-Specific Dynamic Multi-Model Resolution**:
+       - Implemented `resolveOpenRouterModels(taskType, rawModel)` resolving distinct, task-specialized fallback chains for `text`, `structured`, and `vision` operations.
+       - Supported optional user environment overrides via `OPENROUTER_FALLBACK_MODELS`.
+    3. **Native OpenRouter Edge Fallback Payload**:
+       - Updated `requestOpenRouter` to pass `models: modelsList` array ($\le 3$ items) and `provider: { require_parameters: Boolean(responseFormat), allow_fallbacks: true }`.
+       - Enables OpenRouter's edge router to transparently cascade to backup models when an upstream provider errors or rate limits.
+       - Guarantees strict parameter routing so models lacking JSON mode or schema capability are never routed structured prompts.
+    4. **Intelligent HTTP 429 & Upstream Provider Error Recovery**:
+       - Differentiates OpenRouter rate limits from upstream provider errors (`"Provider returned error"`).
+       - Automatically applies short jittered backoff (350ms - 600ms) within the bounded request timeout deadline for transient provider throttles.
+       - Respects `Retry-After` and `x-ratelimit-reset` headers when $\le 3.0$s.
+       - Fails fast without retrying for permanent errors (400, 401, 402, 403, 404) or exhausted quotas.
+    5. **In-Process Request Concurrency Limiter**:
+       - Implemented `acquireOpenRouterSlot(timeoutMs)` with FIFO wait queue, protecting against burst requests and upstream rate throttling.
+       - Defaults to 2 concurrent requests, configurable via `OPENROUTER_MAX_CONCURRENT`.
+       - Guaranteed slot release via `try ... finally { releaseSlot(); }`.
+    6. **Comprehensive Structured Error Logging**:
+       - Structured diagnostic logger outputs requested models, model actually used, upstream provider name, error message, error code, metadata, retry-after, and latency while sanitizing credentials and auth headers.
+    7. **Multimodal Vision Isolation**:
+       - Specialized `extractFromImage` to route strictly to multimodal vision-capable models, preventing 400 Bad Request errors from text-only models.
+    8. **Comprehensive Unit Test Suite ([`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs))**:
+       - Tested 22 comprehensive scenarios covering all 15 required architecture verification cases, strict 3-model ceiling tests, and model resolution suites, 100% passing without making live API calls.
+- **Tech Stack**: Next.js App Router, OpenRouter API, TypeScript, Node.js Test Runner (`node:test`), Concurrency Control.
+
+---
+
 ### 79. Settings Wizard Active Tab State Persistence Across Page Reloads
 - **What was done**:
   - **Symptom / User Requirement**:

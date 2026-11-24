@@ -463,11 +463,13 @@ function ContactsWorkspaceContent() {
     if (statusFilter === 'extracted' && extractedCount === 0 && generatedCount > 0) {
       setStatusFilter('generated');
       localStorage.setItem('jobreach_contacts_status', 'generated');
-      const latestGenerated = [...contacts]
-        .filter(c => c.status === 'generated')
-        .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a))[0];
-      if (latestGenerated) {
-        handleSelectContact(latestGenerated);
+      if (!selectedContactRef.current || !contacts.some(c => c._id === selectedContactRef.current?._id)) {
+        const latestGenerated = [...contacts]
+          .filter(c => c.status === 'generated')
+          .sort((a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a))[0];
+        if (latestGenerated) {
+          handleSelectContact(latestGenerated);
+        }
       }
     }
   }, [contactsLoaded, contacts, statusFilter]);
@@ -611,11 +613,7 @@ function ContactsWorkspaceContent() {
 
         const latestCandidate = sortedCandidates[0];
         const savedInFilter = savedId ? sortedCandidates.find(c => c._id === savedId) : null;
-        if (savedInFilter && latestCandidate && savedInFilter._id === latestCandidate._id) {
-          toOpen = savedInFilter;
-        } else {
-          toOpen = latestCandidate || (savedInFilter as Contact | undefined);
-        }
+        toOpen = savedInFilter || latestCandidate;
       }
 
       if (toOpen) {
@@ -812,6 +810,7 @@ function ContactsWorkspaceContent() {
       const data = await res.json();
       if (res.ok && data.contact) {
         // 1. Update side panel instantly with the newly generated contact & email fields
+        selectedContactRef.current = data.contact;
         setSelectedContact(data.contact);
         localStorage.setItem('jobreach_contacts_selected', data.contact._id);
         setEmailFields({
@@ -827,6 +826,7 @@ function ContactsWorkspaceContent() {
         // so the contact does NOT abruptly disappear from their left table view!
         if (statusFilter === 'extracted') {
           setStatusFilter('generated');
+          localStorage.setItem('jobreach_contacts_status', 'generated');
         }
 
         // 4. Set clear, reassuring message (differentiating generated vs regenerated)

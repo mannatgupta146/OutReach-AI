@@ -88,7 +88,7 @@ export const useAppStore = create<AppState>()(
       profileLoaded: false,
       contacts: [],
       contactsLoaded: false,
-      primaryAI: 'gemini',
+      primaryAI: 'openrouter',
 
       // ── Setters ────────────────────────────────────────────────────────────────
       setPrimaryAI: (ai) => set({ primaryAI: ai }),

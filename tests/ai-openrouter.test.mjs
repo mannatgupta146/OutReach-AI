@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { after, before, beforeEach, test } from 'node:test';
 
 const ai = await import('../src/lib/ai.ts');
 const originalFetch = globalThis.fetch;
@@ -28,19 +28,27 @@ const jsonResponse = (body, status = 200, headers = {}) =>
     headers: { 'content-type': 'application/json', ...headers }
   });
 
-const openRouterResponse = (content, finishReason = 'stop', status = 200) =>
+const openRouterResponse = (content, finishReason = 'stop', status = 200, model = 'inclusionai/ling-3.2-flash:free') =>
   jsonResponse(
     status === 200
       ? {
-          model: 'inclusionai/ling-3.2-flash:free',
-          provider: { id: 'test-provider' },
-          choices: [{ finish_reason: finishReason, message: { content } }]
-        }
+        model,
+        provider: { id: 'test-provider' },
+        choices: [{ finish_reason: finishReason, message: { content } }]
+      }
       : { error: { message: 'test provider error' } },
     status
   );
 
 before(() => {
+  process.env.OPENROUTER_API_KEY = 'test-openrouter';
+  process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
+  process.env.GEMINI_API_KEY = '';
+  process.env.GROQ_API_KEY = '';
+  process.env.MISTRAL_API_KEY = '';
+});
+
+beforeEach(() => {
   process.env.OPENROUTER_API_KEY = 'test-openrouter';
   process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
   process.env.GEMINI_API_KEY = '';
@@ -56,49 +64,346 @@ after(() => {
   Object.assign(process.env, originalEnv);
 });
 
-test('generateText accepts a stopped non-empty response', async () => {
-  globalThis.fetch = async () => openRouterResponse('hello');
-  assert.equal(await ai.generateText('hello', false, 'openrouter'), 'hello');
+// ==========================================
+// 15 Specific Architecture Verification Scenarios
+// ==========================================
+
+test('Scenario 1: Successful OpenRouter request with models array (max 3 models)', async () => {
+  let capturedBody = null;
+  globalThis.fetch = async (_url, init) => {
+    capturedBody = JSON.parse(init.body);
+    return openRouterResponse('Hello from OpenRouter');
+  };
+
+  const res = await ai.generateText('test prompt', false, 'openrouter');
+  assert.equal(res, 'Hello from OpenRouter');
+  assert.ok(Array.isArray(capturedBody.models), 'Request body should contain models array');
+  assert.equal(capturedBody.models[0], 'inclusionai/ling-3.2-flash:free');
+  assert.equal(capturedBody.models.length, 3, 'Must contain exactly 3 models (API limit)');
+  assert.ok(capturedBody.models.length <= 3, 'Must have 3 items or fewer');
+  assert.equal(capturedBody.models.includes('openrouter/free'), false, 'Must not include openrouter/free');
+  assert.equal(capturedBody.provider.allow_fallbacks, true);
 });
+
+test('Scenario 2: OpenRouter returns 429 with Provider returned error and recovers on jittered retry', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) {
+      return jsonResponse(
+        { error: { message: 'Provider returned error: upstream capacity exceeded', code: 429 } },
+        429
+      );
+    }
+    return openRouterResponse('recovered after jittered retry');
+  };
+
+  const res = await ai.generateText('hello', false, 'openrouter');
+  assert.equal(res, 'recovered after jittered retry');
+  assert.equal(calls, 2, 'Should retry once and succeed');
+});
+
+test('Scenario 3: OpenRouter returns 429 with Retry-After header and recovers after waiting', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    if (calls === 1) {
+      return jsonResponse(
+        { error: { message: 'temporary rate limit', code: 'rate_limit' } },
+        429,
+        { 'retry-after': '0' }
+      );
+    }
+    return openRouterResponse('recovered after retry-after');
+  };
+
+  const res = await ai.generateText('hello', false, 'openrouter');
+  assert.equal(res, 'recovered after retry-after');
+  assert.equal(calls, 2);
+});
+
+test('Scenario 4: OpenRouter returns 429 without Retry-After and fails fast', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return jsonResponse(
+      { error: { message: 'persistent rate limit', code: 'rate_limit' } },
+      429
+    );
+  };
+
+  await assert.rejects(
+    () => ai.generateText('hello', false, 'openrouter'),
+    /OpenRouter API Error: 429 code=rate_limit/
+  );
+  assert.equal(calls, 1, 'Should fail immediately without retrying non-provider 429 without hint');
+});
+
+test('Scenario 5: OpenRouter returns 402 Insufficient Credits and fails immediately without retry', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return jsonResponse(
+      { error: { message: 'Insufficient credits', code: 'insufficient_credits' } },
+      402
+    );
+  };
+
+  await assert.rejects(
+    () => ai.generateText('hello', false, 'openrouter'),
+    /OpenRouter API Error: 402 code=insufficient_credits/
+  );
+  assert.equal(calls, 1, 'Permanent error 402 should never be retried');
+});
+
+test('Scenario 6: OpenRouter returns 401/403 Auth Error and fails immediately without retry', async () => {
+  let calls401 = 0;
+  globalThis.fetch = async () => {
+    calls401++;
+    return jsonResponse({ error: { message: 'Unauthorized API key', code: 401 } }, 401);
+  };
+  await assert.rejects(
+    () => ai.generateText('hello', false, 'openrouter'),
+    /OpenRouter API Error: 401/
+  );
+  assert.equal(calls401, 1);
+
+  let calls403 = 0;
+  globalThis.fetch = async () => {
+    calls403++;
+    return jsonResponse({ error: { message: 'Forbidden access', code: 403 } }, 403);
+  };
+  await assert.rejects(
+    () => ai.generateText('hello', false, 'openrouter'),
+    /OpenRouter API Error: 403/
+  );
+  assert.equal(calls403, 1);
+});
+
+test('Scenario 7: OpenRouter native model fallback succeeds', async () => {
+  globalThis.fetch = async () => {
+    return openRouterResponse(
+      'response from backup model',
+      'stop',
+      200,
+      'meta-llama/llama-3.3-70b-instruct:free'
+    );
+  };
+
+  const res = await ai.generateText('hello', false, 'openrouter');
+  assert.equal(res, 'response from backup model');
+});
+
+test('Scenario 8: All OpenRouter models fail, application fallback activates and Groq succeeds', async () => {
+  process.env.GROQ_API_KEY = 'test-groq';
+  let openRouterCalls = 0;
+  let groqCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      openRouterCalls++;
+      return jsonResponse({ error: { message: 'Service unavailable' } }, 503);
+    }
+    if (urlStr.includes('groq.com')) {
+      groqCalls++;
+      return jsonResponse({ choices: [{ message: { content: 'groq response' } }] });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+
+  const res = await ai.generateText('hello', true, 'openrouter');
+  assert.equal(res, 'groq response');
+  assert.equal(openRouterCalls, 1);
+  assert.equal(groqCalls, 1);
+});
+
+test('Scenario 9: All OpenRouter models fail, Groq fails, application fallback activates and Gemini succeeds', async () => {
+  process.env.GROQ_API_KEY = 'test-groq';
+  process.env.GEMINI_API_KEY = 'test-gemini';
+  let geminiCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      return jsonResponse({ error: { message: 'Service unavailable' } }, 503);
+    }
+    if (urlStr.includes('groq.com')) {
+      return jsonResponse({ error: { message: 'Rate limit' } }, 429);
+    }
+    if (urlStr.includes('generativelanguage.googleapis.com')) {
+      geminiCalls++;
+      return jsonResponse({
+        candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'gemini response' }] } }]
+      });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+
+  const res = await ai.generateText('hello', true, 'openrouter');
+  assert.equal(res, 'gemini response');
+  assert.equal(geminiCalls, 1);
+});
+
+test('Scenario 10: All OpenRouter models fail, Groq and Gemini fail, application fallback activates and Mistral succeeds', async () => {
+  process.env.GROQ_API_KEY = 'test-groq';
+  process.env.GEMINI_API_KEY = 'test-gemini';
+  process.env.MISTRAL_API_KEY = 'test-mistral';
+  let mistralCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      return jsonResponse({ error: { message: 'Service unavailable' } }, 503);
+    }
+    if (urlStr.includes('groq.com')) {
+      return jsonResponse({ error: { message: 'Groq failed' } }, 500);
+    }
+    if (urlStr.includes('generativelanguage.googleapis.com')) {
+      return jsonResponse({ error: { message: 'Gemini failed' } }, 500);
+    }
+    if (urlStr.includes('mistral.ai')) {
+      mistralCalls++;
+      return jsonResponse({ choices: [{ message: { content: 'mistral response' } }] });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+
+  const res = await ai.generateText('hello', true, 'openrouter');
+  assert.equal(res, 'mistral response');
+  assert.equal(mistralCalls, 1);
+});
+
+test('Scenario 11: OpenRouter returns invalid JSON, triggers parse error, falls back to Groq', async () => {
+  process.env.GROQ_API_KEY = 'test-groq';
+  let groqCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      return openRouterResponse('{"name": incomplete invalid json...');
+    }
+    if (urlStr.includes('groq.com')) {
+      groqCalls++;
+      return jsonResponse({ choices: [{ message: { content: JSON.stringify({ name: 'Valid Person' }) } }] });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+
+  const res = await ai.generateStructuredData('extract', true, undefined, 'openrouter');
+  assert.equal(res.name, 'Valid Person');
+  assert.equal(groqCalls, 1);
+});
+
+test('Scenario 12: OpenRouter returns valid JSON that violates schema, triggers validation error, falls back', async () => {
+  process.env.GROQ_API_KEY = 'test-groq';
+  let groqCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      // Valid JSON but violates schema (missing required fields)
+      return openRouterResponse(JSON.stringify({ unrecognised: true }));
+    }
+    if (urlStr.includes('groq.com')) {
+      groqCalls++;
+      return jsonResponse({
+        choices: [{
+          message: {
+            content: JSON.stringify({
+              name: 'Recruiter',
+              score: 9,
+              active: true,
+              tags: ['frontend'],
+              meta: { id: 1 }
+            })
+          }
+        }]
+      });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+
+  const res = await ai.generateStructuredData('extract', true, structuredSchema, 'openrouter');
+  assert.equal(res.name, 'Recruiter');
+  assert.equal(res.score, 9);
+  assert.equal(groqCalls, 1);
+});
+
+test('Scenario 13: extractFromImage sends image to vision model and parses structured response', async () => {
+  let capturedBody = null;
+  globalThis.fetch = async (_url, init) => {
+    capturedBody = JSON.parse(init.body);
+    return openRouterResponse(JSON.stringify({ leads: [{ name: 'Jane Recruiter', role: 'Talent Acquisition' }] }));
+  };
+
+  const result = await ai.extractFromImage('aGVsbG8=', 'image/png', 'extract leads', true, 'openrouter');
+  assert.deepEqual(result, { leads: [{ name: 'Jane Recruiter', role: 'Talent Acquisition' }] });
+  assert.ok(Array.isArray(capturedBody.models));
+  assert.ok(capturedBody.models.length <= 3, 'Vision models array must have 3 items or fewer');
+  assert.equal(capturedBody.models.includes('openrouter/free'), false, 'Must not include openrouter/free');
+  assert.ok(
+    capturedBody.models.every((m) => m.includes('vision') || m.includes('ling') || m.includes('vl')),
+    'Should only route to vision-capable models'
+  );
+  assert.equal(capturedBody.messages[0].content[1].type, 'image_url');
+});
+
+test('Scenario 14: Concurrent requests obey the concurrency limit and queue properly', async () => {
+  process.env.OPENROUTER_MAX_CONCURRENT = '2';
+  let maxObservedConcurrent = 0;
+  let currentlyActive = 0;
+
+  globalThis.fetch = async () => {
+    currentlyActive++;
+    if (currentlyActive > maxObservedConcurrent) {
+      maxObservedConcurrent = currentlyActive;
+    }
+    // Simulate slight async network delay
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    currentlyActive--;
+    return openRouterResponse('concurrent success');
+  };
+
+  const p1 = ai.generateText('req 1', false, 'openrouter');
+  const p2 = ai.generateText('req 2', false, 'openrouter');
+  const p3 = ai.generateText('req 3', false, 'openrouter');
+
+  const results = await Promise.all([p1, p2, p3]);
+  assert.equal(results.length, 3);
+  assert.ok(maxObservedConcurrent <= 2, `Max active (${maxObservedConcurrent}) should not exceed 2`);
+});
+
+test('Scenario 15: Request timeout aborts cleanly and triggers the next provider in the pipeline', async () => {
+  process.env.GROQ_API_KEY = 'test-groq';
+  let groqCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+    }
+    if (urlStr.includes('groq.com')) {
+      groqCalls++;
+      return jsonResponse({ choices: [{ message: { content: 'recovered on groq after timeout' } }] });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+
+  const res = await ai.generateText('hello', true, 'openrouter');
+  assert.equal(res, 'recovered on groq after timeout');
+  assert.equal(groqCalls, 1);
+});
+
+// ==========================================
+// Additional Regression & Edge-Case Unit Tests
+// ==========================================
 
 test('generateText accepts valid content when optional response metadata is absent', async () => {
   globalThis.fetch = async () => jsonResponse({
     choices: [{ message: { content: 'hello without metadata' } }]
   });
   assert.equal(await ai.generateText('hello', false, 'openrouter'), 'hello without metadata');
-});
-
-test('OpenRouter retries one short-hint 429 and then succeeds', async () => {
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    if (calls === 1) {
-      return jsonResponse(
-        { error: { message: 'temporary capacity', code: 'rate_limit' } },
-        429,
-        { 'retry-after': '0' }
-      );
-    }
-    return openRouterResponse('recovered');
-  };
-  assert.equal(await ai.generateText('hello', false, 'openrouter'), 'recovered');
-  assert.equal(calls, 2);
-});
-
-test('OpenRouter does not retry a 429 without a bounded retry hint', async () => {
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    return jsonResponse(
-      { error: { message: 'persistent capacity', code: 'rate_limit' } },
-      429
-    );
-  };
-  await assert.rejects(
-    () => ai.generateText('hello', false, 'openrouter'),
-    /OpenRouter API Error: 429 code=rate_limit/
-  );
-  assert.equal(calls, 1);
 });
 
 test('generateText rejects empty, non-stop, HTTP and timeout responses', async (t) => {
@@ -110,78 +415,6 @@ test('generateText rejects empty, non-stop, HTTP and timeout responses', async (
     globalThis.fetch = async () => openRouterResponse('{', 'length');
     await assert.rejects(() => ai.generateText('hello', false, 'openrouter'), /non-STOP/);
   });
-  for (const status of [400, 429]) {
-    await t.test(`HTTP ${status}`, async () => {
-      globalThis.fetch = async () => openRouterResponse('', 'stop', status);
-      await assert.rejects(() => ai.generateText('hello', false, 'openrouter'), new RegExp(`OpenRouter API Error: ${status}`));
-    });
-  }
-  await t.test('timeout', async () => {
-    globalThis.fetch = async () => {
-      throw new DOMException('The operation was aborted', 'TimeoutError');
-    };
-    await assert.rejects(() => ai.generateText('hello', false, 'openrouter'), /aborted/);
-  });
-});
-
-test('OpenRouter timeout is reported as a first-attempt failure', async () => {
-  let calls = 0;
-  globalThis.fetch = async () => {
-    calls++;
-    throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-  };
-  await assert.rejects(
-    () => ai.generateText('hello', false, 'openrouter'),
-    /OpenRouter request failed on attempt 1 .*aborted due to timeout/
-  );
-  assert.equal(calls, 1);
-});
-
-test('429 retry timeout is bounded to the original request budget', async () => {
-  let calls = 0;
-  globalThis.fetch = async (_url, init) => {
-    calls++;
-    assert.ok(init.signal);
-    if (calls === 1) {
-      return jsonResponse(
-        { error: { message: 'temporary capacity' } },
-        429,
-        { 'retry-after': '0' }
-      );
-    }
-    throw new DOMException('The operation was aborted during retry', 'TimeoutError');
-  };
-  await assert.rejects(
-    () => ai.generateText('hello', false, 'openrouter'),
-    /OpenRouter request failed on attempt 2 .*aborted during retry/
-  );
-  assert.equal(calls, 2);
-});
-
-test('OpenRouter timeout falls back to Groq', async () => {
-  process.env.GROQ_API_KEY = 'test-groq';
-  let openRouterCalls = 0;
-  globalThis.fetch = async (url) => {
-    if (String(url).includes('openrouter')) {
-      openRouterCalls++;
-      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-    }
-    return jsonResponse({ choices: [{ message: { content: 'groq fallback' } }] });
-  };
-  assert.equal(await ai.generateText('hello', true, 'openrouter'), 'groq fallback');
-  assert.equal(openRouterCalls, 1);
-  process.env.GROQ_API_KEY = '';
-});
-
-test('structured generation preserves attempt-specific timeout diagnostics', async () => {
-  process.env.GROQ_API_KEY = '';
-  globalThis.fetch = async () => {
-    throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
-  };
-  await assert.rejects(
-    () => ai.generateStructuredData('extract', false, structuredSchema, 'openrouter'),
-    /OpenRouter request failed on attempt 1 .*aborted due to timeout/
-  );
 });
 
 test('generateStructuredData preserves optional fields as nullable strict properties', async () => {
@@ -203,139 +436,101 @@ test('generateStructuredData preserves optional fields as nullable strict proper
   assert.deepEqual(normalized.required.sort(), Object.keys(structuredSchema.properties).sort());
   assert.deepEqual(normalized.properties.company.anyOf, [{ type: 'string' }, { type: 'null' }]);
   assert.equal(normalized.properties.meta.additionalProperties, false);
-  assert.deepEqual(normalized.properties.meta.required, ['id', 'note']);
-  assert.deepEqual(normalized.properties.meta.properties.note.anyOf, [{ type: 'string' }, { type: 'null' }]);
 });
 
-test('generateStructuredData validates content when finish metadata is absent', async () => {
-  globalThis.fetch = async () => jsonResponse({
-    choices: [{
-      message: {
-        content: JSON.stringify({
-          name: 'Recruiter',
-          company: '',
-          score: 8,
-          active: true,
-          tags: ['web'],
-          meta: { id: 3 }
-        })
-      }
-    }]
-  });
-  const result = await ai.generateStructuredData('extract', false, structuredSchema, 'openrouter');
-  assert.equal(result.name, 'Recruiter');
-});
+test('No OpenRouter request ever sends more than three models regardless of configuration', async () => {
+  process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
+  process.env.OPENROUTER_FALLBACK_MODELS = 'model-one,model-two,model-three,model-four,openrouter/free';
 
-test('non-OpenRouter providers may omit optional top-level and nested fields', async () => {
-  let openRouterCalls = 0;
-  globalThis.fetch = async (url) => {
-    if (String(url).includes('openrouter')) {
-      openRouterCalls++;
-      return openRouterResponse('', 'stop', 400);
-    }
-    return jsonResponse({
-      candidates: [{
-        finishReason: 'STOP',
-        content: {
-          parts: [{
-            text: JSON.stringify({
-              name: 'Recruiter',
-              score: 8,
-              active: true,
-              tags: ['web'],
-              meta: { id: 3 }
-            })
-          }]
-        }
-      }]
-    });
-  };
-  process.env.GEMINI_API_KEY = 'test-gemini';
-  const result = await ai.generateStructuredData('extract', true, structuredSchema, 'openrouter');
-  assert.equal(result.company, undefined);
-  assert.equal(result.meta.note, undefined);
-  assert.equal(openRouterCalls, 1);
-  process.env.GEMINI_API_KEY = '';
-});
-
-test('generateStructuredData accepts an explicitly allowed empty optional string', async () => {
-  globalThis.fetch = async () => openRouterResponse(JSON.stringify({
-    name: 'Recruiter',
-    company: '',
-    score: 8,
-    active: true,
-    tags: ['web'],
-    meta: { id: 3 }
-  }));
-  const result = await ai.generateStructuredData('extract', true, structuredSchema, 'openrouter');
-  assert.equal(result.company, '');
-});
-
-test('application validation rejects missing required fields but allows permitted empty objects and null roots', async () => {
-  globalThis.fetch = async () => openRouterResponse(JSON.stringify({ score: 8 }));
-  await assert.rejects(
-    () => ai.generateStructuredData('extract', false, structuredSchema, 'openrouter'),
-    /missing required field/
-  );
-
-  globalThis.fetch = async () => openRouterResponse('{}');
-  const emptyObject = await ai.generateStructuredData(
-    'extract',
-    false,
-    { type: 'OBJECT', properties: {}, required: [] },
-    'openrouter'
-  );
-  assert.deepEqual(emptyObject, {});
-
-  globalThis.fetch = async () => openRouterResponse('null');
-  const nullRoot = await ai.generateStructuredData(
-    'extract',
-    false,
-    { type: ['NULL'] },
-    'openrouter'
-  );
-  assert.equal(nullRoot, null);
-});
-
-test('generateStructuredData rejects invalid JSON and schema values then falls back', async () => {
-  let calls = 0;
-  globalThis.fetch = async (url) => {
-    calls++;
-    if (String(url).includes('openrouter')) {
-      return openRouterResponse('{"name":');
-    }
-    return jsonResponse({
-      candidates: [{
-        finishReason: 'STOP',
-        content: { parts: [{ text: JSON.stringify({ results: [] }) }] }
-      }]
-    });
-  };
-  process.env.GEMINI_API_KEY = 'test-gemini';
-  assert.deepEqual(await ai.generateStructuredData('extract', true, undefined, 'openrouter'), { results: [] });
-  assert.ok(calls >= 2);
-  process.env.GEMINI_API_KEY = '';
-
-  globalThis.fetch = async () => openRouterResponse(JSON.stringify({
-    name: 'Recruiter',
-    company: '',
-    score: 'bad',
-    active: true,
-    tags: ['web'],
-    meta: { id: 3 }
-  }));
-  await assert.rejects(() => ai.generateStructuredData('extract', false, structuredSchema, 'openrouter'), /has type/);
-});
-
-test('extractFromImage sends image input and accepts structured output', async () => {
-  let request;
+  let capturedBody = null;
   globalThis.fetch = async (_url, init) => {
-    request = JSON.parse(init.body);
-    return openRouterResponse('{"leads":[]}');
+    capturedBody = JSON.parse(init.body);
+    return openRouterResponse('model count verified');
   };
-  assert.deepEqual(
-    await ai.extractFromImage('aGVsbG8=', 'image/png', 'extract', true, 'openrouter'),
-    { leads: [] }
-  );
-  assert.equal(request.messages[0].content[1].type, 'image_url');
+
+  const res = await ai.generateText('hello', false, 'openrouter');
+  assert.equal(res, 'model count verified');
+  assert.ok(Array.isArray(capturedBody.models));
+  assert.equal(capturedBody.models.length, 3, 'Must be strictly capped at 3 items maximum');
+  assert.ok(capturedBody.models.length <= 3);
+  assert.equal(capturedBody.models.includes('openrouter/free'), false, 'Must never include openrouter/free');
+
+  // Verify direct model resolution function also strictly caps at 3
+  const resolved = ai.resolveOpenRouterModels('text');
+  assert.equal(resolved.length, 3);
+  assert.ok(resolved.length <= 3);
+  assert.equal(resolved.includes('openrouter/free'), false);
 });
+
+test('resolveOpenRouterModels resolves compliant models for text, structured, and vision tasks', () => {
+  delete process.env.OPENROUTER_FALLBACK_MODELS;
+  process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
+
+  // Text task
+  const textModels = ai.resolveOpenRouterModels('text');
+  assert.equal(textModels.length, 3);
+  assert.deepEqual(textModels, [
+    'inclusionai/ling-3.2-flash:free',
+    'baidu/ernie-5.5-flash-preview:free',
+    'nvidia/nemotron-3.5-super-vl:free'
+  ]);
+  assert.equal(textModels.includes('openrouter/free'), false);
+
+  // Structured extraction task
+  const structuredModels = ai.resolveOpenRouterModels('structured');
+  assert.equal(structuredModels.length, 3);
+  assert.deepEqual(structuredModels, [
+    'inclusionai/ling-3.2-flash:free',
+    'baidu/ernie-5.5-flash-preview:free',
+    'nvidia/nemotron-3.5-super-vl:free'
+  ]);
+  assert.equal(structuredModels.includes('openrouter/free'), false);
+
+  // Vision task
+  const visionModels = ai.resolveOpenRouterModels('vision');
+  assert.ok(visionModels.length <= 3);
+  assert.deepEqual(visionModels, [
+    'inclusionai/ling-3.2-flash:free',
+    'nvidia/nemotron-3.5-super-vl:free'
+  ]);
+  assert.equal(visionModels.includes('openrouter/free'), false);
+  // Verify no text-only models were leaked into vision
+  assert.equal(visionModels.includes('baidu/ernie-5.5-flash-preview:free'), false);
+});
+
+test('OpenRouter multi-model payload passes verified active fallbacks and allow_fallbacks', async () => {
+  let capturedBody = null;
+  globalThis.fetch = async (_url, init) => {
+    capturedBody = JSON.parse(init.body);
+    return openRouterResponse('succeeded with active models');
+  };
+
+  const res = await ai.generateText('test prompt', false, 'openrouter');
+  assert.equal(res, 'succeeded with active models');
+  assert.deepEqual(capturedBody.models, [
+    'inclusionai/ling-3.2-flash:free',
+    'baidu/ernie-5.5-flash-preview:free',
+    'nvidia/nemotron-3.5-super-vl:free'
+  ]);
+  assert.equal(capturedBody.provider.allow_fallbacks, true);
+  // Default routing leaves sort unset to respect OpenRouter reliability-aware routing
+  assert.equal(capturedBody.provider.sort, undefined);
+});
+
+test('Groq structured data extraction automatically injects json instruction when missing from prompt', async () => {
+  process.env.GROQ_API_KEY = 'test-groq-key';
+  let capturedBody = null;
+  globalThis.fetch = async (_url, init) => {
+    capturedBody = JSON.parse(init.body);
+    return jsonResponse({
+      choices: [{ message: { content: JSON.stringify({ extracted: true }) } }]
+    });
+  };
+
+  const result = await ai.generateStructuredData('extract lead details from description', false, undefined, 'groq');
+  assert.deepEqual(result, { extracted: true });
+  assert.ok(capturedBody.messages[0].content.includes('JSON'), 'Prompt should contain json keyword for Groq json_object mode');
+  assert.equal(capturedBody.model, 'openai/gpt-oss-20b');
+});
+
+

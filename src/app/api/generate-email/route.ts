@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
   try {
     await connectDB();
     const body = await req.json();
-    const { contactId, primaryAI = 'gemini' } = body;
+    const { contactId, primaryAI = 'openrouter' } = body;
 
     if (!contactId) {
       return NextResponse.json({ error: 'Contact ID is required' }, { status: 400 });
@@ -190,6 +190,8 @@ export async function POST(req: NextRequest) {
     }
 
     const tplName = formatRecruiterName(contact.name) || 'Hiring Team';
+    const hasPersonalRecruiterName = contact.name && !/^(hiring\s*team|hiring\s*manager|unknown|not provided|n\/a|none)$/i.test(contact.name.trim());
+    const displayRecruiterName = hasPersonalRecruiterName ? formatRecruiterName(contact.name) : '';
     const cleanContactRole = sanitizeTargetRole(contact.role);
     if (cleanContactRole && cleanContactRole !== contact.role) {
       contact.role = cleanContactRole;
@@ -236,11 +238,25 @@ YOUR TASKS:
    - IF NO COMPANY IS PROVIDED (e.g. freelance work, contract gigs, stealth projects, or leads using public @gmail.com addresses): NEVER use the phrase "your company" or "at your company". Instead, write naturally referring to "your team", "your project", or refer directly to the role/opportunity (e.g. "I noticed you are looking for a [Role]", "I would welcome the opportunity to contribute to your team as a [Role]", "I am reaching out regarding the [Role] opening").
    - Lead Name vs Email Greeting:
      - In the JSON output "name" field, if the recruiter's personal name is missing, use "Hiring Team".
-     - CRITICAL SALUTATION CONSTRAINT: NEVER start the email body with "Hi Hiring Team," or "Dear Hiring Team,". If a recruiter's personal name is available (e.g. "Prabal", "Aqsa"), greet them by first name ("Hi [Name],"). If NO personal recruiter name is known (or if Lead Name is "Hiring Team" or "Not provided"), open the email body naturally with "Hi there," or "Hello,". Cold emails must NEVER say "Hi Hiring Team," as it sounds robotic and automated.
+     - CRITICAL SALUTATION CONSTRAINT: NEVER start the email body with "Hi Hiring Team," or "Dear Hiring Team,". If a recruiter's personal name is available (e.g. "Prabal", "Aqsa"), greet them by first name ("Hi [Name],"). If NO personal recruiter name is known (or if Lead Name is "Hiring Team" or "Not provided"), open the email body naturally with "Hi there," or "Hello,". Cold emails must NEVER say "Hi Hiring Team," or "Hi [Company] Hiring Team," as it sounds robotic and automated.
 2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role with these strict rules:
 
 WRITING RULES (follow exactly):
-- STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM"): When a recruiter's personal name is known, address them warmly (e.g. "Hi Prabal," or "Hi Jean-Luc,"). When NO personal recruiter name is provided or if the recipient is unknown, you MUST greet them with "Hi there," or "Hello,". NEVER write "Hi Hiring Team," "Dear Hiring Team," "Hello Hiring Team," or "Hi Hiring Manager," anywhere in the email body.
+- MANDATORY PARAGRAPH BREAKS WITH DOUBLE NEWLINES (\\n\\n):
+  The "body" JSON string value MUST contain escaped double newlines ("\\n\\n") separating each section cleanly:
+  1) Greeting line (e.g. "${hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,'}")
+  \\n\\n
+  2) Paragraph 1: Direct hook and relevant technical proof.
+  \\n\\n
+  3) Paragraph 2: Concrete value proposition and flexible call to action.
+  \\n\\n
+  4) Signature block: Exact signature block with clean line breaks.
+  ❌ STRICTLY FORBIDDEN: Writing the entire email as a single continuous block of text or merging paragraphs without "\\n\\n".
+  ❌ STRICTLY FORBIDDEN: Squashing the signature lines together into one line (NEVER write "Best regards, Name +91... GitHub: ...").
+- STRONG HOOK & NO DEGREE/STUDENT RECITAL OPENINGS:
+  ❌ STRICTLY FORBIDDEN: NEVER start the email by reciting candidate degrees, academic credentials, or generic student bios (e.g. NEVER write "I am a B.E. CSE graduate and...", "I am a student at...", or "My name is...").
+  ✅ REQUIRED: Open immediately with enthusiasm for the specific opportunity and target role (e.g. "I noticed ${effectiveCompany || 'your team'} is looking for a ${tplRole}, and I am writing to express my interest in the opening." or "I came across ${effectiveCompany || 'your team'}'s focus on scalable systems and wanted to reach out regarding the ${tplRole} opening."). Connect candidate technical strengths directly to the role requirements.
+- STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM"): When a recruiter's personal name is known, address them warmly (e.g. "Hi Prabal," or "Hi Jean-Luc,"). When NO personal recruiter name is provided or if the recipient is unknown or "Hiring Team", you MUST greet them with "Hi there," or "Hello,". NEVER write "Hi Hiring Team," "Dear Hiring Team," "Hello Hiring Team," "Hi [Company] Hiring Team," or "Hi Hiring Manager," anywhere in the email body.
 - STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the clean Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, format as "${tplRole} - ${candidateName}".
   CRITICAL SUBJECT LINE CONSTRAINTS:
   - NEVER prepend field labels like "Role - ", "Role: ", "Position - ", "Job Title: " (NEVER write "Role - Software Engineer", write "Software Engineer").
@@ -286,21 +302,22 @@ WRITING RULES (follow exactly):
 - Pitch the candidate specifically for the Target Job Role (e.g. "I am writing to express my interest in the [Target Role] opening"). When a specific verified company name is present, mention it naturally. If no company name is provided (such as freelance work, contract gigs, or stealth initiatives), reference "your team", "your project", or simply "the [Target Role] role" without awkwardly forcing the phrase "your company".
 - Briefly connect the candidate's background to the opportunity's potential needs.
 - State that the resume is attached.
-- Keep it extremely brief and skimmable. STRICT STRUCTURE: The email MUST follow this exact format: 1) A greeting ("Hi [Name]," if personal name known, or "Hi there," if no name), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use proper double line breaks between all these sections. Do NOT write a long essay.
+- Keep it extremely brief and skimmable (50-80 words). STRICT STRUCTURE: 1) Greeting ("Hi [Name]," or "Hi there,"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use double line breaks (\\n\\n) between all sections.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
-- STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body with no modifications. Ensure it is plain text (no HTML tags like <div>, <br>, etc.):
+- STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body separated by a double line break (\\n\\n). Ensure it is plain text with clean line breaks:
 
 ${signatureBlock}
 
-Return ONLY valid JSON in this exact format:
+EXAMPLE OF DESIRED JSON FORMATTING (Observe the escaped \\n\\n double newlines in "body"):
 {
-  "name": "Recruiter Name (or Hiring Team)",
-  "company": "Company Name (or empty string \"\" if not provided or freelance/public email)",
+  "name": "${tplName}",
+  "company": "${effectiveCompany || ''}",
   "role": "${tplRole}",
   "subject": "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}",
-  "body": "Full email body text only with clean paragraph breaks."
+  "body": "${hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,'}\\n\\nI noticed ${effectiveCompany || 'your team'} is looking for a ${tplRole}, and I am writing to express my interest in the opening. In my recent work, I have built scalable backend systems and high-throughput APIs using Python.\\n\\nAt ${effectiveCompany || 'your team'}, I can help design reliable data services and reduce endpoint latency. My resume is attached for your review. Would you be open to exploring next steps or completing an initial technical assessment?\\n\\n${signatureBlock.replace(/\r?\n/g, '\\n')}"
 }
-`;
+
+Return ONLY valid JSON matching the schema below.`;
 
     const emailSchema = {
       type: "OBJECT",
@@ -309,7 +326,7 @@ Return ONLY valid JSON in this exact format:
         company: { type: "STRING", minLength: 0, description: "Company Name (or empty string if not provided)" },
         role: { type: "STRING", minLength: 1, description: `Target Job Role: ${tplRole}` },
         subject: { type: "STRING", minLength: 1, description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
-        body: { type: "STRING", minLength: 1, description: "Full email body text only. Strictly ZERO semicolons (;) anywhere in the text (end pitch statements with standard periods (.)). Zero commas before 'and' or 'but'. Flexible call to action without time demands or call requests (never ask for '15-minute call' or 'quick call'; invite next steps or an initial technical assessment)." }
+        body: { type: "STRING", minLength: 1, description: "Full email body text. MUST use double newlines (\\n\\n) between salutation, paragraph 1, paragraph 2, and signature block. Strictly ZERO semicolons (;). No commas before 'and' or 'but'. Never start with degree or student bio; open with direct hook for target role. Flexible call to action without time demands." }
       },
       required: ["name", "company", "role", "subject", "body"]
     };
@@ -364,9 +381,6 @@ Return ONLY valid JSON in this exact format:
       );
       return finalBody;
     };
-
-    const hasPersonalRecruiterName = contact.name && !/^(hiring\s*team|hiring\s*manager|unknown|not provided|n\/a|none)$/i.test(contact.name.trim());
-    const displayRecruiterName = hasPersonalRecruiterName ? formatRecruiterName(contact.name) : '';
 
     const replacePlaceholders = (textStr: string) => {
       if (!textStr) return '';

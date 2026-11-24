@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
       .join(', ');
     let aiFailed = false;
 
-    console.log(`[Parse-Text] 🤖 Invoking AI text extraction for ${extractionDataArray.length} candidate leads. Primary AI: ${(primaryAI || 'gemini').toUpperCase()}...`);
+    console.log(`[Parse-Text] 🤖 Invoking AI text extraction for ${extractionDataArray.length} candidate leads. Primary AI: ${(primaryAI || 'openrouter').toUpperCase()}...`);
 
     try {
       const prompt = `You are a data extraction assistant. Extract the recruiter's Name, the Company Name, and the primary Target Job Role the candidate is applying for from their text context.
