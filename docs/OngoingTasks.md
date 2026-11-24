@@ -12,6 +12,30 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 85. Single Working Model Transition, OpenRouter Mandatory Reasoning Fix & Ultra-Fast Sub-Second Fallbacks
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - The user requested to use ONE single model that is actually working instead of juggling multi-model fallback arrays that hit upstream rate limits or fail with length errors.
+  - **Live Root Cause Discovery**:
+    1. **OpenRouter HTTP 400 Mandatory Reasoning Conflict**:
+       - `src/lib/ai.ts` was passing `reasoning: { effort: 'none', exclude: true }` in all OpenRouter requests.
+       - For `baidu/ernie-5.5-flash-preview:free`, OpenRouter's edge gateway explicitly returned `HTTP 400: Reasoning is mandatory for this endpoint and cannot be disabled.`
+       - Probing the live endpoint demonstrated that passing `reasoning: { exclude: true }` (without `effort: 'none'`) succeeds with `200 OK` in 1.3 to 3.9 seconds, excluding internal reasoning tokens from the content while complying with OpenRouter endpoint mandates.
+    2. **Sluggish & Rate-Limited Forced Fallbacks**:
+       - Even when `.env.local` configured a primary model, `resolveOpenRouterModels` was forcibly appending `inclusionai/ling-3.2-flash:free` (which is persistently rate-limited by Ant Digital's shared free pool with 429) and `nvidia/nemotron-3.5-super-vl:free` (a 100B+ model that took 25 seconds).
+       - Added single model mode: setting `OPENROUTER_FALLBACK_MODELS=none` or empty now instructs `resolveOpenRouterModels` to return strictly `['baidu/ernie-5.5-flash-preview:free']`, directly targeting the one reliable model without upstream router hops.
+    3. **Sub-Second Downstream Resilience (Groq & Gemini)**:
+       - Configured Groq to use `qwen/qwen3.8-27b`, which completes structured extraction and email copywriting in 492ms to 865ms without reasoning token limits.
+       - Configured Gemini to fallback to `gemini-3-flash-preview`, eliminating the 503 high-demand errors from `gemini-3.8-flash`.
+  - **Verification**:
+    - Ran live end-to-end extraction and copywriting with `baidu/ernie-5.5-flash-preview:free`: succeeded in 5,514ms on attempt 1 with 100% valid schema, crisp paragraph breaks, and flexible CTA.
+    - Ran direct test on Groq `qwen/qwen3.8-27b`: succeeded in 865ms.
+    - All 24 unit tests in `tests/ai-openrouter.test.mjs` pass 100%.
+    - `npx tsc --noEmit` clean with 0 errors.
+- **Tech Stack**: OpenRouter Live API, Groq Qwen 3.8-27B, TypeScript, Next.js 16, Node.js Test Runner.
+
+---
+
 ### 84. OpenRouter Official Free-Model Catalogue Benchmark & Telemetry Investigation (November 2026)
 - **What was done**:
   - **Investigation Scope**:

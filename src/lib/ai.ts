@@ -29,10 +29,8 @@ export function resolveOpenRouterModels(
   rawModel?: string
 ): string[] {
   const customModel = (rawModel || process.env.OPENROUTER_MODEL || '').trim();
-  const envFallbacks = (process.env.OPENROUTER_FALLBACK_MODELS || '')
-    .split(',')
-    .map((m) => m.trim())
-    .filter((m) => Boolean(m) && m !== 'openrouter/free');
+  const rawFallbackEnv = process.env.OPENROUTER_FALLBACK_MODELS;
+  const isExplicitlySingle = rawFallbackEnv !== undefined && (rawFallbackEnv.trim() === '' || rawFallbackEnv.trim().toLowerCase() === 'none');
 
   let primary = customModel;
   // Normalize deprecated or inactive free model slugs to active default
@@ -51,6 +49,15 @@ export function resolveOpenRouterModels(
       : 'baidu/ernie-5.5-flash-preview:free';
   }
 
+  if (isExplicitlySingle) {
+    return [primary];
+  }
+
+  const envFallbacks = (rawFallbackEnv || '')
+    .split(',')
+    .map((m) => m.trim())
+    .filter((m) => Boolean(m) && m !== 'openrouter/free' && m !== 'none');
+
   let defaultFallbacks: string[];
   if (taskType === 'vision') {
     defaultFallbacks = [
@@ -61,8 +68,8 @@ export function resolveOpenRouterModels(
     // Text and structured extraction fallbacks: fast Flash models first, Nemotron as resilient backup
     defaultFallbacks = [
       'baidu/ernie-5.5-flash-preview:free',
-      'inclusionai/ling-3.2-flash:free',
-      'nvidia/nemotron-3.5-super-vl:free'
+      'nvidia/nemotron-3.5-super-vl:free',
+      'inclusionai/ling-3.2-flash:free'
     ];
   }
 
@@ -388,10 +395,12 @@ async function requestOpenRouter(
         max_tokens: maxTokens,
         provider: providerConfig,
         reasoning: {
-          effort: 'none',
           exclude: true
         }
       };
+      if (modelsList.length === 1) {
+        requestBody.model = modelsList[0];
+      }
       if (responseFormat) {
         requestBody.response_format = responseFormat;
       }
@@ -823,9 +832,9 @@ export async function generateStructuredData(
     });
 
     if (!response.ok && (response.status === 503 || response.status === 429 || response.status === 404)) {
-      console.warn(`[AI Engine: generateStructuredData] ⚠️ Gemini returned ${response.status}. Retrying with gemini-3.8-flash...`);
+      console.warn(`[AI Engine: generateStructuredData] ⚠️ Gemini returned ${response.status}. Retrying with gemini-3-flash-preview...`);
       await new Promise((resolve) => setTimeout(resolve, 600));
-      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${geminiKey}`, {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${geminiKey}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -935,7 +944,7 @@ export async function generateStructuredData(
           model: 'openai/gpt-oss-20b',
           messages: [{ role: 'user', content: groqPrompt }],
           response_format: { type: 'json_object' },
-          max_tokens: 800
+          max_tokens: 2048
         }),
         signal: AbortSignal.timeout(6000)
       });
@@ -950,7 +959,7 @@ export async function generateStructuredData(
             model: 'qwen/qwen3.8-27b',
             messages: [{ role: 'user', content: groqPrompt }],
             response_format: { type: 'json_object' },
-            max_tokens: 800
+            max_tokens: 2048
           }),
           signal: AbortSignal.timeout(6000)
         });
