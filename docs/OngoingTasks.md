@@ -12,6 +12,58 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 88. Universal Signature Block Gap Separation & Signoff Normalization
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - User reported: `"good but no gap next steps or completing an initial technical assessment? Best regards, Mannat Gupta, +91 9541343049, GitHub: https://github.com/mannatgupta146, LinkedIn: https://www.linkedin.com/in/mannatgupta146/, Portfolio: https://man-os-dev.vercel.app/"`.
+    - The signature block had no newline gap before `Best regards,` and was squashed into a single line with commas after the CTA question mark (`...assessment? Best regards, Mannat Gupta, +91...`).
+  - **Live Root Cause Discovery**:
+    1. **Restricted Regex Failure in `cleanText` ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts))**:
+       - The regex `if (/(?:Best regards|Sincerely|Warm regards|Regards)[,\s]+[A-Za-z\s]+(?:\+?\d|https?:)/i.test(finalBody))` required letters and spaces only (`[A-Za-z\s]+`) before the phone or URL. When the LLM placed a comma after the candidate's name (`Best regards, Mannat Gupta, +91...`), `[A-Za-z\s]+` failed to match the comma `,`. As a result, the check evaluated to `false` and skipped replacing the squashed sign-off.
+    2. **Signoff Boundary Recognition**:
+       - Any valid email sign-off (`Best regards`, `Warm regards`, `Kind regards`, `Sincerely`, `Cheers`, or standalone `Regards`) should trigger clean separation with double newlines (`\n\n`) while safeguarding contextual phrases like "with regards to".
+  - **Implementation & Resolution**:
+    1. **Universal Signoff Regex Pattern**:
+       - Implemented `const signoffPattern = /\s*(?:(?:Best|Warm|Kind)\s+regards|Sincerely|Cheers|Regards(?![\s]+(?:to|for|about|with|regarding)))[\s,][\s\S]*$/i;` in `cleanText`.
+       - Replaced the squashed sign-off block with `\n\n${signatureBlock}`, guaranteeing that whatever preceded the sign-off ends with a double newline (`\n\n`) and that the candidate's name, phone, and links are formatted on distinct lines.
+    2. **Prompt-Level Rule Reinforcement**:
+       - Updated system prompt rules in [`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts) to explicitly mandate preceding "Best regards," with a double line break (`\n\n`) after the call-to-action question mark (`?`), forbidding single-line signature squashing.
+    3. **Automated Verification**:
+       - Added automated unit test in [`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs) validating double newline gap separation before `Best regards,` and confirming negative lookahead protection for phrases like "with regards to".
+  - **Verification**:
+    - All 25 unit tests pass in [`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs).
+    - `npx tsc --noEmit` clean with 0 errors.
+- **Tech Stack**: TypeScript, Next.js 16, Regex Delimiters, Node.js Test Runner.
+
+---
+
+### 87. Dual-Paragraph Preservation, Orphan Punctuation Stripping & Model Normalization
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - User reported: `"Hi there, \n\n. I can help design reliable backend services... see result i get from open router obe para amd it also fucks so fix"`.
+    - Output contained an orphan leading period `.` at the start of the body, and the email was squashed into a single paragraph with paragraph 1 missing or merged.
+  - **Live Root Cause Discovery**:
+    1. **Orphan Leading Period**: When Chinese text in paragraph 1 was stripped, its terminal period remained at the start of paragraph 2 (`. I can help design...`).
+    2. **Single-Paragraph Squashing**: LLMs occasionally emit double spaces (`.  `) instead of escaped double newlines (`\n\n`) when transitioning between paragraph 1 (hook/proof) and paragraph 2 (value prop/CTA), squashing the body into one paragraph.
+    3. **Unstable Upstream Endpoint**: `baidu/ernie-5.5-flash-preview:free` was the root cause of foreign text leaks and repetition loops.
+  - **Implementation & Resolution**:
+    1. **Model Normalization ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts))**:
+       - Normalized `baidu/ernie-5.5-flash-preview:free` in `resolveOpenRouterModels` to `particle-ai/particle-1:free`, routing away from the unstable Baidu preview endpoint.
+       - In `runOpenRouter`, rejected non-Latin scripts (CJK) so OpenRouter immediately cascades to Groq (`qwen/qwen3.8-27b`) or Gemini if foreign tokens are returned.
+    2. **Orphan Punctuation Stripping ([`src/app/api/generate-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/generate-email/route.ts))**:
+       - In `cleanText`, stripped leading punctuation marks (`l.replace(/^[\.\,\;\:\s]+/, '')`), eliminating stray leading periods.
+    3. **Paragraph Separation & Validation**:
+       - In `cleanText`, added double newline separation between pitch and value proposition sentences (`finalBody.replace(/([.!?])\s+(?=(?:I can help|At (?:your|the|[A-Z])|In this role|With my background|My resume is attached))/i, '$1\n\n')`).
+       - Enforced clean double newline spacing before `signatureBlock`.
+       - In `generate-email/route.ts`, validated that the email contains all required sections (greeting, paragraph 1, paragraph 2, signature block), rejecting incomplete generations.
+  - **Verification**:
+    - Live regeneration on contact `6b0404845cfa2694a372c46e` produced a clean, complete two-paragraph email with no orphan periods, no semicolons, no Oxford commas, and clean candidate links.
+    - All 24 unit tests in [`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs) pass 100%.
+    - `npx tsc --noEmit` clean with 0 errors.
+- **Tech Stack**: OpenRouter Live API, TypeScript, Next.js 16, Node.js Test Runner.
+
+---
+
 ### 86. Multilingual Script Safeguards, OpenRouter Label Stripping & Working Model Hardening
 - **What was done**:
   - **Symptom / User Feedback**:

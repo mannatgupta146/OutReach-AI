@@ -254,7 +254,7 @@ WRITING RULES (follow exactly):
   ❌ STRICTLY FORBIDDEN: Outputting labels or section headers like "Paragraph 1:", "Paragraph 2:", "Hook:", "Value Prop:", "Body:", or "Subject:" inside the email body. Output pure, natural email text only.
   ❌ STRICTLY FORBIDDEN: Writing in any language other than English. Strictly no Chinese (CJK), Cyrillic, or non-English characters or apologies.
   ❌ STRICTLY FORBIDDEN: Writing the entire email as a single continuous block of text or merging paragraphs without "\\n\\n".
-  ❌ STRICTLY FORBIDDEN: Squashing the signature lines together into one line (NEVER write "Best regards, Name +91... GitHub: ...").
+  ❌ STRICTLY FORBIDDEN: Squashing the signature lines together into one line (NEVER write "Best regards, Name +91... GitHub: ..."). You MUST always precede "Best regards," with a double line break ("\n\n") after the call-to-action question mark (?).
 - STRONG HOOK & NO DEGREE/STUDENT RECITAL OPENINGS:
   ❌ STRICTLY FORBIDDEN: NEVER start the email by reciting candidate degrees, academic credentials, or generic student bios (e.g. NEVER write "I am a B.E. CSE graduate and...", "I am a student at...", or "My name is...").
   ✅ REQUIRED: Open immediately with enthusiasm for the specific opportunity and target role (e.g. "I noticed ${effectiveCompany || 'your team'} is looking for a ${tplRole}, and I am writing to express my interest in the opening." or "I came across ${effectiveCompany || 'your team'}'s focus on scalable systems and wanted to reach out regarding the ${tplRole} opening."). Connect candidate technical strengths directly to the role requirements.
@@ -306,7 +306,7 @@ WRITING RULES (follow exactly):
 - State that the resume is attached.
 - Keep it extremely brief and skimmable (50-80 words). STRICT STRUCTURE: 1) Greeting ("Hi [Name]," or "Hi there,"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use double line breaks (\\n\\n) between all sections.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
-- STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body separated by a double line break (\\n\\n). Ensure it is plain text with clean line breaks:
+- STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body separated by a double line break (\\n\\n) after the question mark (?). Ensure it is plain text with clean line breaks:
 
 ${signatureBlock}
 
@@ -352,7 +352,12 @@ Return ONLY valid JSON matching the schema below.`;
       cleaned = cleaned.replace(/[\u0400-\u04FF\u4E00-\u9FFF\u3000-\u303F\uFF00-\uFFEF]+/g, '').trim();
       const lines = cleaned.split('\n');
       const filtered = lines
-        .map(line => line.replace(/^(?:paragraph\s*[12]|hook|value\s*prop(?:osition)?|pitch|call\s*to\s*action|cta)\s*:\s*/i, ''))
+        .map(line => {
+          let l = line.replace(/^(?:paragraph\s*[12]|hook|value\s*prop(?:osition)?|pitch|call\s*to\s*action|cta)\s*:\s*/i, '');
+          // Strip any orphan leading punctuation at the start of a paragraph (e.g. ". I can help...")
+          l = l.replace(/^[\.\,\;\:\s]+/, '');
+          return l;
+        })
         .filter(line => {
           const trimmed = line.trim().toLowerCase();
           if (!trimmed) return true;
@@ -379,9 +384,12 @@ Return ONLY valid JSON matching the schema below.`;
       // Ensure salutation is cleanly separated from paragraph 1 by double newline
       finalBody = finalBody.replace(/^((?:Hi|Dear|Hello|Hey)\s+[^\n,]+,?)\s*(?!\n\n)/i, '$1\n\n');
       // Ensure signature block is cleanly separated by double newline and properly multiline
-      if (/(?:Best regards|Sincerely|Warm regards|Regards)[,\s]+[A-Za-z\s]+(?:\+?\d|https?:)/i.test(finalBody)) {
-        finalBody = finalBody.replace(/(?:Best regards|Sincerely|Warm regards|Regards)[\s\S]*$/i, signatureBlock);
+      const signoffPattern = /\s*(?:(?:Best|Warm|Kind)\s+regards|Sincerely|Cheers|Regards(?![\s]+(?:to|for|about|with|regarding)))[\s,][\s\S]*$/i;
+      if (signoffPattern.test(finalBody)) {
+        finalBody = finalBody.replace(signoffPattern, `\n\n${signatureBlock}`);
       }
+      // If the two body paragraphs were squashed together without double newlines, split them cleanly
+      finalBody = finalBody.replace(/([.!?])\s+(?=(?:I can help|At (?:your|the|[A-Z])|In this role|With my background|My resume is attached))/i, '$1\n\n');
       // Ensure salutations capitalize recipient name (e.g. "Hi prabal," -> "Hi Prabal,") while preserving "Hi there,"
       finalBody = finalBody.replace(
         /(^|\n)(Hi|Dear|Hello|Hey)\s+([a-zA-Z]+)(,\s*)/g,
@@ -467,7 +475,7 @@ Return ONLY valid JSON matching the schema below.`;
         bodyText = `Hi ${tplName},\n\n${bodyText.trim()}`;
       }
 
-      if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(bodyText) && !bodyText.includes(candidateName)) {
+      if (!/(?:(?:Best|Warm|Kind)\s+regards|Sincerely|Cheers|Regards(?![\s]+(?:to|for|about|with|regarding)))[\s,]/i.test(bodyText)) {
         bodyText += `\n\n${signatureBlock}`;
       }
 
@@ -518,13 +526,16 @@ Return ONLY valid JSON matching the schema below.`;
           if (aiResult.body) {
             aiResult.body = cleanText(aiResult.body);
             // Ensure candidate signature block is present
-            if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(aiResult.body) && !aiResult.body.includes(candidateName)) {
+            if (!/(?:(?:Best|Warm|Kind)\s+regards|Sincerely|Cheers|Regards(?![\s]+(?:to|for|about|with|regarding)))[\s,]/i.test(aiResult.body)) {
               aiResult.body = `${aiResult.body.trim()}\n\n${signatureBlock}`;
             }
-            // Guard against incomplete stub generation or empty body
+            // Guard against incomplete stub generation or missing paragraphs
             const cleanBodyWithoutWhitespace = aiResult.body.replace(/\s+/g, ' ');
-            if (cleanBodyWithoutWhitespace.length < 60) {
-              console.warn(`[Generate-Email] ⚠️ AI generated incomplete stub body ("${aiResult.body.substring(0, 50)}..."). Triggering template fallback.`);
+            const sections = aiResult.body.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+            // Cold email must have at least greeting, hook paragraph, value/CTA paragraph, and signature (>= 3 sections)
+            const hasMultipleParagraphs = sections.length >= 3;
+            if (cleanBodyWithoutWhitespace.length < 80 || !hasMultipleParagraphs) {
+              console.warn(`[Generate-Email] ⚠️ AI generated incomplete stub body with missing paragraphs (${sections.length} sections found). Triggering template fallback.`);
               aiResult = null;
             }
           }
@@ -558,7 +569,7 @@ Return ONLY valid JSON matching the schema below.`;
         if (!/^(Hi|Dear|Hello|Hey)\b/i.test(text.trim())) {
           text = `${fallbackGreeting}\n\n${text.trim()}`;
         }
-        if (!/(Best regards|Sincerely|Thanks|Warm regards|Regards)[\s,]/i.test(text) && !text.includes(candidateName)) {
+        if (!/(?:(?:Best|Warm|Kind)\s+regards|Sincerely|Cheers|Regards(?![\s]+(?:to|for|about|with|regarding)))[\s,]/i.test(text)) {
           text = `${text.trim()}\n\nPlease find my resume attached for your review. I look forward to hearing from you.\n\n${signatureBlock}`;
         }
         fallbackBody = text;

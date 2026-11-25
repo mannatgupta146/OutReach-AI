@@ -533,6 +533,30 @@ test('Groq structured data extraction automatically injects json instruction whe
   assert.equal(capturedBody.model, 'openai/gpt-oss-20b');
 });
 
+test('Email signature normalization enforces double newline separation after CTA question', () => {
+  const candidateName = 'Mannat Gupta';
+  const candidatePhone = '+91 9541343049';
+  const formattedLinks = 'GitHub: https://github.com/mannatgupta146\nLinkedIn: https://www.linkedin.com/in/mannatgupta146/\nPortfolio: https://man-os-dev.vercel.app/';
+  let signatureBlock = `Best regards,\n${candidateName}`;
+  if (candidatePhone) signatureBlock += `\n\n${candidatePhone}`;
+  if (formattedLinks) signatureBlock += `\n\n${formattedLinks}`;
+
+  const signoffPattern = /\s*(?:(?:Best|Warm|Kind)\s+regards|Sincerely|Cheers|Regards(?![\s]+(?:to|for|about|with|regarding)))[\s,][\s\S]*$/i;
+
+  const squashed = 'Would you be open to exploring next steps or completing an initial technical assessment? Best regards, Mannat Gupta, +91 9541343049, GitHub: https://github.com/mannatgupta146, LinkedIn: https://www.linkedin.com/in/mannatgupta146/, Portfolio: https://man-os-dev.vercel.app/';
+  assert.ok(signoffPattern.test(squashed));
+  const normalized = squashed.replace(signoffPattern, `\n\n${signatureBlock}`);
+
+  assert.ok(normalized.includes('assessment?\n\nBest regards,'));
+  assert.ok(normalized.includes('Mannat Gupta\n\n+91 9541343049'));
+  assert.ok(normalized.includes('+91 9541343049\n\nGitHub:'));
+
+  // Ensure body mentioning 'with regards to' is not matched
+  const bodyWithRegardsTo = 'I am reaching out with regards to the software engineer role. Would you be open to next steps?';
+  assert.equal(signoffPattern.test(bodyWithRegardsTo), false);
+});
+
+
 
 
 

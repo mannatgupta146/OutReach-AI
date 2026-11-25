@@ -37,6 +37,7 @@ export function resolveOpenRouterModels(
   if (
     !primary ||
     primary === 'openrouter/free' ||
+    primary === 'baidu/ernie-5.5-flash-preview:free' ||
     primary === 'meta-llama/llama-3.3-70b-instruct:free' ||
     primary === 'qwen/qwen-2.5-coder-32b-instruct:free' ||
     primary === 'meta-llama/llama-3.2-11b-vision-instruct:free' ||
@@ -46,7 +47,7 @@ export function resolveOpenRouterModels(
   ) {
     primary = taskType === 'vision'
       ? 'nvidia/nemotron-3.5-super-vl:free'
-      : 'baidu/ernie-5.5-flash-preview:free';
+      : 'particle-ai/particle-1:free';
   }
 
   if (isExplicitlySingle) {
@@ -990,6 +991,10 @@ export async function generateStructuredData(
     );
     const result = cleanAndParseJSON(content);
     validateStructuredResult(result, schema);
+    // If output contains non-Latin scripts (e.g. CJK Chinese), fail OpenRouter so it falls back to Groq/Gemini
+    if (/[\u4E00-\u9FFF]/.test(JSON.stringify(result))) {
+      throw new Error('OpenRouter response contained non-English script');
+    }
     console.log('[OpenRouter] JSON validation: passed');
     return result;
   };
