@@ -23,6 +23,7 @@ This document is the active task tracker for current and ongoing implementations
     2. **Core AI Engine Integration ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts))**:
        - Implemented `resolveCohereModel` supporting task-specific defaults: `command-a-plus-05-2026` for text and structured data, and `command-a-vision-07-2025` for image vision extraction.
        - Implemented `requestCohere` and `extractCohereContent` targeting the Cohere V2 Chat API (`https://api.cohere.com/v2/chat`), with thinking token filtering, native `json_object` schema validation, and abort signal timeouts.
+       - Resolved Cohere HTTP 400 schema constraint rejections by introducing `toCohereJsonSchema`, which recursively strips unsupported keywords (`minLength`, `maxLength`, `pattern`, `minimum`, `maximum`, etc.) from schema payloads while preserving strict structural validation in application code.
        - Integrated Cohere into `generateText`, `generateStructuredData`, and `extractFromImage` across all pipeline cascades (`Cohere -> OpenRouter -> Groq -> Gemini -> Mistral`).
     3. **Application State & UI Selection ([`src/store/appStore.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/store/appStore.ts) & [`src/components/AISelector.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/AISelector.tsx))**:
        - Updated `primaryAI` store types to include `'cohere'`.

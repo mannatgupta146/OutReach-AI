@@ -595,6 +595,9 @@ test('Cohere text and structured generation correctly queries Cohere V2 chat end
   assert.equal(capturedBody.model, 'command-a-plus-05-2026');
   assert.equal(capturedBody.response_format.type, 'json_object');
   assert.ok(capturedBody.response_format.schema, 'Schema should be provided to Cohere');
+  // Verify Cohere-incompatible constraint keywords (minLength, maximum, etc.) were stripped
+  assert.equal(capturedBody.response_format.schema.properties.name.minLength, undefined);
+  assert.equal(capturedBody.response_format.schema.properties.score.maximum, undefined);
   assert.deepEqual(result, { name: 'Alice', score: 9, active: true, tags: ['a'], meta: { id: 1 } });
 });
 

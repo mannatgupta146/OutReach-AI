@@ -596,6 +596,34 @@ function extractCohereContent(message: unknown): string {
   return '';
 }
 
+function toCohereJsonSchema(schema: unknown): JsonSchema | undefined {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return undefined;
+  const unsupportedKeys = new Set([
+    'minLength', 'maxLength', 'pattern', 'minimum', 'maximum',
+    'minItems', 'maxItems', 'minProperties', 'maxProperties',
+    'exclusiveMinimum', 'exclusiveMaximum'
+  ]);
+
+  const converted: JsonSchema = {};
+  for (const [k, v] of Object.entries(schema as Record<string, unknown>)) {
+    if (unsupportedKeys.has(k)) continue;
+    if (k === 'type' && typeof v === 'string') {
+      converted[k] = v.toLowerCase();
+    } else if (k === 'properties' && v && typeof v === 'object' && !Array.isArray(v)) {
+      converted[k] = Object.fromEntries(
+        Object.entries(v as Record<string, unknown>).map(([propKey, propVal]) => [propKey, toCohereJsonSchema(propVal) || {}])
+      );
+    } else if (k === 'items' && v && typeof v === 'object') {
+      converted[k] = toCohereJsonSchema(v) || v;
+    } else if (Array.isArray(v) && (k === 'anyOf' || k === 'oneOf')) {
+      converted[k] = v.map((item) => toCohereJsonSchema(item) || item);
+    } else {
+      converted[k] = v;
+    }
+  }
+  return converted;
+}
+
 async function requestCohere(
   apiKey: string,
   model: string,
@@ -608,7 +636,7 @@ async function requestCohere(
   const responseFormat = schema
     ? {
       type: 'json_object',
-      schema: toJsonSchema(schema)
+      schema: toCohereJsonSchema(schema)
     }
     : jsonMode ? { type: 'json_object' } : undefined;
 
