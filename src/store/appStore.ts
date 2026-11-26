@@ -63,8 +63,8 @@ interface AppState {
   contactsLoaded: boolean;
 
   // Setters (for after mutations)
-  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter';
-  setPrimaryAI: (ai: 'gemini' | 'mistral' | 'groq' | 'openrouter') => void;
+  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' | 'cohere';
+  setPrimaryAI: (ai: 'gemini' | 'mistral' | 'groq' | 'openrouter' | 'cohere') => void;
   setProfile: (profile: Profile) => void;
   setContacts: (contacts: Contact[]) => void;
   invalidateContacts: () => void;

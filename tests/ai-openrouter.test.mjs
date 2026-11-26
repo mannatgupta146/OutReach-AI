@@ -46,6 +46,7 @@ before(() => {
   process.env.GEMINI_API_KEY = '';
   process.env.GROQ_API_KEY = '';
   process.env.MISTRAL_API_KEY = '';
+  process.env.COHERE_API_KEY = '';
 });
 
 beforeEach(() => {
@@ -54,6 +55,7 @@ beforeEach(() => {
   process.env.GEMINI_API_KEY = '';
   process.env.GROQ_API_KEY = '';
   process.env.MISTRAL_API_KEY = '';
+  process.env.COHERE_API_KEY = '';
 });
 
 after(() => {
@@ -555,6 +557,47 @@ test('Email signature normalization enforces double newline separation after CTA
   const bodyWithRegardsTo = 'I am reaching out with regards to the software engineer role. Would you be open to next steps?';
   assert.equal(signoffPattern.test(bodyWithRegardsTo), false);
 });
+
+test('resolveCohereModel resolves default flagship models for text, structured, and vision tasks', () => {
+  assert.equal(ai.resolveCohereModel('text'), 'command-a-plus-05-2026');
+  assert.equal(ai.resolveCohereModel('structured'), 'command-a-plus-05-2026');
+  assert.equal(ai.resolveCohereModel('vision'), 'command-a-vision-07-2025');
+  assert.equal(ai.resolveCohereModel('text', 'command-a-03-2025'), 'command-a-03-2025');
+  assert.equal(ai.resolveCohereModel('vision', 'c4ai-aya-vision-32b'), 'c4ai-aya-vision-32b');
+});
+
+test('Cohere text and structured generation correctly queries Cohere V2 chat endpoint', async () => {
+  process.env.COHERE_API_KEY = 'test-cohere-key';
+  let capturedUrl = null;
+  let capturedBody = null;
+  let capturedHeaders = null;
+
+  globalThis.fetch = async (url, init) => {
+    capturedUrl = url;
+    capturedBody = JSON.parse(init.body);
+    capturedHeaders = init.headers;
+    return jsonResponse({
+      id: 'cohere-test-id',
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 'Internal reasoning...' },
+          { type: 'text', text: JSON.stringify({ name: 'Alice', score: 9, active: true, tags: ['a'], meta: { id: 1 } }) }
+        ]
+      },
+      finish_reason: 'COMPLETE'
+    });
+  };
+
+  const result = await ai.generateStructuredData('extract Alice', false, structuredSchema, 'cohere');
+  assert.equal(capturedUrl, 'https://api.cohere.com/v2/chat');
+  assert.equal(capturedHeaders.Authorization, 'Bearer test-cohere-key');
+  assert.equal(capturedBody.model, 'command-a-plus-05-2026');
+  assert.equal(capturedBody.response_format.type, 'json_object');
+  assert.ok(capturedBody.response_format.schema, 'Schema should be provided to Cohere');
+  assert.deepEqual(result, { name: 'Alice', score: 9, active: true, tags: ['a'], meta: { id: 1 } });
+});
+
 
 
 

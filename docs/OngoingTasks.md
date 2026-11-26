@@ -12,6 +12,32 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 89. Cohere V2 AI Provider Integration & Flagship Model Expansion
+- **What was done**:
+  - **Symptom / User Request**:
+    - The user requested integration of Cohere AI with their API key, baseline models (`command-a-plus-05-2026`, `command-a-03-2025`, `command-a-vision-07-2025`, `command-r-08-2024`), TypeScript SDK (`cohere-ai`), and environment variables to expand AI capacity and give users more model choices.
+  - **Implementation & Architecture**:
+    1. **Environment Configuration ([`.env.local`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/.env.local) & [`.env.example`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/.env.example))**:
+       - Added `COHERE_API_KEY` and configured `COHERE_MODEL=command-a-plus-05-2026`.
+       - Installed `cohere-ai` SDK (`npm i -s cohere-ai`).
+    2. **Core AI Engine Integration ([`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts))**:
+       - Implemented `resolveCohereModel` supporting task-specific defaults: `command-a-plus-05-2026` for text and structured data, and `command-a-vision-07-2025` for image vision extraction.
+       - Implemented `requestCohere` and `extractCohereContent` targeting the Cohere V2 Chat API (`https://api.cohere.com/v2/chat`), with thinking token filtering, native `json_object` schema validation, and abort signal timeouts.
+       - Integrated Cohere into `generateText`, `generateStructuredData`, and `extractFromImage` across all pipeline cascades (`Cohere -> OpenRouter -> Groq -> Gemini -> Mistral`).
+    3. **Application State & UI Selection ([`src/store/appStore.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/store/appStore.ts) & [`src/components/AISelector.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/AISelector.tsx))**:
+       - Updated `primaryAI` store types to include `'cohere'`.
+       - Added Cohere option to `AISelector` dropdown with icon.
+       - Updated API routes (`extract-emails`, `extract-image`, `generate-email`, `parse-text`, `process-batch`, `generate-default-template`).
+    4. **Automated Unit Testing ([`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs))**:
+       - Added model resolution and endpoint payload tests for Cohere.
+  - **Verification**:
+    - Live generation test on contact `6b03e6d45cfa2694a372c12e` with `primaryAI: "cohere"` succeeded on attempt 1 with `fallbackUsed: false`, generating a high-converting, tailored pitch with zero semicolons, zero Oxford commas, and double newline signature spacing.
+    - All 27 unit tests pass 100%.
+    - `npx tsc --noEmit` clean with 0 errors.
+- **Tech Stack**: Cohere V2 API, TypeScript, Next.js 16, Zustand, Node.js Test Runner.
+
+---
+
 ### 88. Universal Signature Block Gap Separation & Signoff Normalization
 - **What was done**:
   - **Symptom / User Feedback**:

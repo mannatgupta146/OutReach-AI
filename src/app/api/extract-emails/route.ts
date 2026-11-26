@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const file = formData.get('file') as File;
-    const primaryAI = (formData.get('primaryAI') as 'gemini' | 'mistral' | 'groq' | 'openrouter') || 'gemini';
+    const primaryAI = (formData.get('primaryAI') as 'gemini' | 'mistral' | 'groq' | 'openrouter' | 'cohere') || 'gemini';
 
     if (!file) {
       return NextResponse.json({ error: 'No file uploaded' }, { status: 400 });

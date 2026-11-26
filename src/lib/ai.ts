@@ -24,6 +24,22 @@ function resolveGroqModel(rawModel?: string): string {
   return trimmed;
 }
 
+export function resolveCohereModel(
+  taskType: 'text' | 'structured' | 'vision' = 'text',
+  rawModel?: string
+): string {
+  const custom = (rawModel || process.env.COHERE_MODEL || '').trim();
+  if (taskType === 'vision') {
+    return custom && (custom.includes('vision') || custom.includes('aya-vision'))
+      ? custom
+      : 'command-a-vision-07-2025';
+  }
+  if (!custom || custom === 'command-r' || custom === 'command-light') {
+    return 'command-a-plus-05-2026';
+  }
+  return custom;
+}
+
 export function resolveOpenRouterModels(
   taskType: 'text' | 'structured' | 'vision' = 'text',
   rawModel?: string
@@ -562,10 +578,82 @@ async function requestOpenRouter(
   return content;
 }
 
+export type PrimaryAIProvider = 'gemini' | 'mistral' | 'groq' | 'openrouter' | 'cohere';
+
+function extractCohereContent(message: unknown): string {
+  if (!message || typeof message !== 'object') return '';
+  const msg = message as Record<string, unknown>;
+  if (typeof msg.content === 'string') return msg.content.trim();
+  if (Array.isArray(msg.content)) {
+    return msg.content
+      .filter((part): part is { text: string } =>
+        Boolean(part && typeof part === 'object' && typeof (part as any).text === 'string' && (part as any).type !== 'thinking')
+      )
+      .map((part) => part.text)
+      .join('')
+      .trim();
+  }
+  return '';
+}
+
+async function requestCohere(
+  apiKey: string,
+  model: string,
+  messages: Array<{ role: string; content: string | Array<{ type: string; text?: string; image_url?: { url: string } }> }>,
+  maxTokens = 2048,
+  schema?: JsonSchema,
+  timeoutMs = 15000,
+  jsonMode = false
+): Promise<string> {
+  const responseFormat = schema
+    ? {
+      type: 'json_object',
+      schema: toJsonSchema(schema)
+    }
+    : jsonMode ? { type: 'json_object' } : undefined;
+
+  const startedAt = Date.now();
+  const requestBody: Record<string, unknown> = {
+    model,
+    messages,
+    max_tokens: maxTokens,
+    ...(responseFormat ? { response_format: responseFormat } : {})
+  };
+
+  const response = await fetch('https://api.cohere.com/v2/chat', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(requestBody),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+
+  const latency = Date.now() - startedAt;
+  const payload = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    const errMsg = (payload as any).message || (payload as any).error?.message || response.statusText || 'Unknown Cohere error';
+    console.error(`[Cohere] ❌ API Error HTTP ${response.status}: ${errMsg} (Latency: ${latency}ms)`);
+    throw new Error(`Cohere API Error: ${response.status} ${errMsg}`);
+  }
+
+  const message = (payload as any).message;
+  const finishReason = (payload as any).finish_reason || 'COMPLETE';
+  console.log(`[Cohere] Model used: ${model} | Latency: ${latency}ms | Finish reason: ${finishReason}`);
+
+  const content = extractCohereContent(message);
+  if (!content) {
+    throw new Error(`Cohere returned empty content (finish_reason: ${finishReason})`);
+  }
+  return content;
+}
+
 export async function generateText(
   prompt: string,
   fallbackToGemini = true,
-  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
+  primaryAI: PrimaryAIProvider = 'gemini'
 ): Promise<string> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const geminiModel = resolveGeminiModel();
@@ -580,7 +668,23 @@ export async function generateText(
   const openrouterModels = resolveOpenRouterModels('text');
   const openrouterModel = openrouterModels[0];
 
+  const cohereKey = (process.env.COHERE_API_KEY || '').trim();
+  const cohereModel = resolveCohereModel('text');
+
   let lastError: Error | null = null;
+
+  const runCohere = async () => {
+    console.log(`[AI Engine: generateText] ⏳ Querying Cohere (${cohereModel}, Timeout: 12s)...`);
+    return requestCohere(
+      cohereKey,
+      cohereModel,
+      [{ role: 'user', content: prompt }],
+      2048,
+      undefined,
+      12000,
+      false
+    );
+  };
 
   const runOpenRouter = async () => {
     return requestOpenRouter(
@@ -692,33 +796,45 @@ export async function generateText(
     return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
   };
 
-  const attemptOrder = primaryAI === 'openrouter'
+  const attemptOrder = primaryAI === 'cohere'
     ? [
+      { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
       { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
       { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
       { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
       { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
     ]
-    : primaryAI === 'groq'
+    : primaryAI === 'openrouter'
       ? [
-        { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
         { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+        { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+        { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
         { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
         { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
       ]
-      : primaryAI === 'mistral'
+      : primaryAI === 'groq'
         ? [
-          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
           { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
-        ]
-        : [
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
           { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
           { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
-        ];
+        ]
+        : primaryAI === 'mistral'
+          ? [
+            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
+            { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
+          ]
+          : [
+            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+            { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
+          ];
 
   console.log(`[AI Engine: generateText] 🚀 Starting generation. Primary: ${primaryAI.toUpperCase()}. Pipeline: ${attemptOrder.map(a => a.name).join(' -> ')}`);
 
@@ -747,7 +863,7 @@ export async function generateText(
   }
 
   console.error(`[AI Engine: generateText] 🛑 ALL AI PROVIDERS EXHAUSTED! Last error: ${lastError?.message || 'No valid keys'}`);
-  throw lastError || new Error('No valid AI API keys configured');
+  throw lastError || new Error('No valid AI API keys configured (OpenRouter, Groq, Gemini, Mistral, or Cohere)');
 }
 
 function cleanAndParseJSON(content: string): any {
@@ -799,7 +915,7 @@ export async function generateStructuredData(
   prompt: string,
   fallbackToGemini = true,
   schema?: any,
-  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
+  primaryAI: PrimaryAIProvider = 'gemini'
 ): Promise<any> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const geminiModel = resolveGeminiModel();
@@ -814,7 +930,26 @@ export async function generateStructuredData(
   const openrouterModels = resolveOpenRouterModels('structured');
   const openrouterModel = openrouterModels[0];
 
+  const cohereKey = (process.env.COHERE_API_KEY || '').trim();
+  const cohereModel = resolveCohereModel('structured');
+
   let lastError: Error | null = null;
+
+  const runCohere = async () => {
+    console.log(`[AI Engine: generateStructuredData] ⏳ Querying Cohere (${cohereModel}, Timeout: 15s)...`);
+    const content = await requestCohere(
+      cohereKey,
+      cohereModel,
+      [{ role: 'user', content: prompt }],
+      4096,
+      schema,
+      15000,
+      true
+    );
+    const result = cleanAndParseJSON(content);
+    validateStructuredResult(result, schema);
+    return result;
+  };
 
   const runGemini = async () => {
     console.log(`[AI Engine: generateStructuredData] ⏳ Querying Gemini (${geminiModel}, Timeout: 20s)...`);
@@ -999,39 +1134,51 @@ export async function generateStructuredData(
     return result;
   };
 
-  const attemptOrder = primaryAI === 'openrouter'
+  const attemptOrder = primaryAI === 'cohere'
     ? [
+      { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
       { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
       { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
       { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
       { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
     ]
-    : primaryAI === 'groq'
+    : primaryAI === 'openrouter'
       ? [
-        { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
         { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+        { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+        { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
         { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
         { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
       ]
-      : primaryAI === 'mistral'
+      : primaryAI === 'groq'
         ? [
-          { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
           { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
-        ]
-        : [
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
           { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
           { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
-        ];
+        ]
+        : primaryAI === 'mistral'
+          ? [
+            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel },
+            { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
+          ]
+          : [
+            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+            { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+            { name: 'Mistral', run: runMistral, key: mistralKey, model: mistralModel }
+          ];
 
   console.log(`[AI Engine: generateStructuredData] 🚀 Starting structured JSON extraction. Primary: ${primaryAI.toUpperCase()}. Pipeline: ${attemptOrder.map(a => a.name).join(' -> ')}`);
 
   for (let i = 0; i < attemptOrder.length; i++) {
     const attempt = attemptOrder[i];
-    if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here') {
+    if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here' && attempt.key !== 'your_cohere_api_key_here') {
       const stepTag = `[${i + 1}/${attemptOrder.length}]`;
       const startTime = Date.now();
       try {
@@ -1056,7 +1203,7 @@ export async function generateStructuredData(
   }
 
   console.error(`[AI Engine: generateStructuredData] 🛑 ALL AI PROVIDERS EXHAUSTED for structured data! Last error: ${lastError?.message || 'No valid keys'}`);
-  throw lastError || new Error('No valid AI API keys configured (OpenRouter, Groq, Gemini, or Mistral)');
+  throw lastError || new Error('No valid AI API keys configured (OpenRouter, Groq, Gemini, Mistral, or Cohere)');
 }
 
 export async function extractFromImage(
@@ -1064,7 +1211,7 @@ export async function extractFromImage(
   mimeType: string,
   prompt: string,
   fallbackToGemini = true,
-  primaryAI: 'gemini' | 'mistral' | 'groq' | 'openrouter' = 'gemini'
+  primaryAI: PrimaryAIProvider = 'gemini'
 ): Promise<any> {
   const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
   const geminiModel = resolveGeminiModel();
@@ -1078,7 +1225,32 @@ export async function extractFromImage(
   const openrouterModels = resolveOpenRouterModels('vision');
   const openrouterModel = openrouterModels[0];
 
+  const cohereKey = (process.env.COHERE_API_KEY || '').trim();
+  const cohereModel = resolveCohereModel('vision');
+
   let lastError: Error | null = null;
+
+  const runCohere = async () => {
+    console.log(`[AI Engine: extractFromImage] ⏳ Querying Cohere Vision (${cohereModel}, Timeout: 15s)...`);
+    const content = await requestCohere(
+      cohereKey,
+      cohereModel,
+      [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } }
+          ]
+        }
+      ],
+      2048,
+      undefined,
+      15000,
+      true
+    );
+    return cleanAndParseJSON(content);
+  };
 
   const runMistral = async () => {
     console.log(`[AI Engine: extractFromImage] ⏳ Querying Mistral Vision (pixtral-12b-2409, Timeout: 12s)...`);
@@ -1267,39 +1439,51 @@ export async function extractFromImage(
     return cleanAndParseJSON(content);
   };
 
-  const attemptOrder = primaryAI === 'openrouter'
+  const attemptOrder = primaryAI === 'cohere'
     ? [
+      { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
       { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
       { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
       { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
       { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
     ]
-    : primaryAI === 'groq'
+    : primaryAI === 'openrouter'
       ? [
-        { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
         { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+        { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+        { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
         { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
         { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
       ]
-      : primaryAI === 'mistral'
+      : primaryAI === 'groq'
         ? [
-          { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' },
           { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
-        ]
-        : [
-          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
-          { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+          { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
           { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+          { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
           { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
-        ];
+        ]
+        : primaryAI === 'mistral'
+          ? [
+            { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' },
+            { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') }
+          ]
+          : [
+            { name: 'Gemini', run: runGemini, key: geminiKey, model: geminiModel },
+            { name: 'Cohere', run: runCohere, key: cohereKey, model: cohereModel },
+            { name: 'Groq', run: runGroq, key: groqKey, model: groqModel },
+            { name: 'OpenRouter', run: runOpenRouter, key: openrouterKey, model: openrouterModels.join(' -> ') },
+            { name: 'Mistral', run: runMistral, key: mistralKey, model: 'pixtral-12b-2409' }
+          ];
 
   console.log(`[AI Engine: extractFromImage] 🚀 Image Vision extraction initiated. Primary: ${primaryAI.toUpperCase()}. Pipeline: ${attemptOrder.map(a => a.name).join(' -> ')}`);
 
   for (let i = 0; i < attemptOrder.length; i++) {
     const attempt = attemptOrder[i];
-    if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here') {
+    if (attempt.key && attempt.key !== 'your_gemini_api_key_here' && attempt.key !== 'your_mistral_api_key_here' && attempt.key !== 'your_groq_api_key_here' && attempt.key !== 'your_openrouter_api_key_here' && attempt.key !== 'your_cohere_api_key_here') {
       const stepTag = `[${i + 1}/${attemptOrder.length}]`;
       const startTime = Date.now();
       try {
@@ -1322,5 +1506,5 @@ export async function extractFromImage(
   }
 
   console.error(`[AI Engine: extractFromImage] 🛑 ALL VISION PROVIDERS EXHAUSTED! Last error: ${lastError?.message || 'No valid keys'}`);
-  throw lastError || new Error('No valid AI API keys configured (OpenRouter, Groq, Gemini, or Mistral)');
+  throw lastError || new Error('No valid AI API keys configured (OpenRouter, Groq, Gemini, Mistral, or Cohere)');
 }

@@ -9,6 +9,7 @@ const options = [
   { id: 'mistral', label: 'Mistral', icon: 'https://www.google.com/s2/favicons?domain=mistral.ai&sz=64' },
   { id: 'groq', label: 'Groq', icon: 'https://www.google.com/s2/favicons?domain=groq.com&sz=64' },
   { id: 'openrouter', label: 'OpenRouter', icon: 'https://www.google.com/s2/favicons?domain=openrouter.ai&sz=64' },
+  { id: 'cohere', label: 'Cohere', icon: 'https://www.google.com/s2/favicons?domain=cohere.com&sz=64' },
 ] as const;
 
 export default function AISelector({ className = '' }: { className?: string }) {
