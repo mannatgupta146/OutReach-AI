@@ -12,6 +12,39 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 90. Modular Multi-Provider AI Architecture & Interactive AI Debugger Suite
+- **What was done**:
+  - **Symptom / User Request**:
+    - The user requested: `"goood but i think better make differnt compnent for ai model so will be better to do ihelp in debugging or any pther problem"`.
+    - They wanted the monolithic AI module separated into distinct, isolated components per AI model to make debugging, model inspection, and error isolation significantly easier.
+  - **Implementation & Architecture**:
+    1. **Modular AI Engine (`src/lib/ai/`)**:
+       - Extracted provider logic into dedicated, self-contained TypeScript components:
+         - [`src/lib/ai/cohere.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/cohere.ts): Cohere model resolution, thinking token filter, JSON schema stripping, text/structured/vision execution, and `diagnoseCohere`.
+         - [`src/lib/ai/openrouter.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/openrouter.ts): OpenRouter model resolution, concurrency queue limiter, jittered 429 retry, payload formatting, text/structured/vision execution, and `diagnoseOpenRouter`.
+         - [`src/lib/ai/groq.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/groq.ts): Groq model resolution, auto JSON prompt injection, failover logic, text/structured/vision execution, and `diagnoseGroq`.
+         - [`src/lib/ai/gemini.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/gemini.ts): Gemini model resolution, retry with `gemini-3.8-flash`, text/structured/vision execution, and `diagnoseGemini`.
+         - [`src/lib/ai/mistral.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/mistral.ts): Mistral model resolution, 429 backoff retry, text/structured/vision execution, and `diagnoseMistral`.
+         - [`src/lib/ai/orchestrator.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/orchestrator.ts): Core cascade pipeline orchestrator (`generateText`, `generateStructuredData`, `extractFromImage`, `diagnoseAllProviders`).
+         - [`src/lib/ai/utils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/utils.ts): Schema conversion (`toCohereJsonSchema`, `toJsonSchema`), secret redaction (`sanitizeErrorDetail`), validation (`validateStructuredResult`), and JSON parsing (`cleanAndParseJSON`).
+         - [`src/lib/ai/types.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai/types.ts): Unified TypeScript types, interfaces, and constants.
+       - Re-exported everything cleanly via facade [`src/lib/ai.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/ai.ts) preserving 100% backward compatibility for all API routes and existing tests.
+    2. **ESM Type-Stripping Compatibility**:
+       - Added explicit `.ts` extensions to internal imports and used `import type { ... }` for type-only imports, ensuring compatibility with Node.js v26 native ESM `--experimental-strip-types` runtime loader and TypeScript bundler.
+    3. **AI Diagnostics API Endpoint ([`src/app/api/ai-diagnostics/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/ai-diagnostics/route.ts))**:
+       - Added `GET` endpoint for parallel pinging of all 5 providers or single-provider health checks.
+       - Added `POST` endpoint for executing test prompts on any designated provider with latency measurement and error sanitization.
+    4. **Interactive AI Debugger Modal ([`src/components/AIDebuggerModal.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/AIDebuggerModal.tsx))**:
+       - Built a full-featured modal with two views: "Provider Health & Diagnostics" (showing status badges, model IDs, latencies, and quick ping triggers) and "Interactive Prompt Tester" (with custom prompt input, model selector, execution timer, output console, and copy button).
+    5. **UI Integration ([`src/components/AISelector.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/AISelector.tsx))**:
+       - Integrated the debugger trigger directly into the `AISelector` dropdown across Dashboard, Contacts, and Settings.
+  - **Verification**:
+    - Ran all 27 unit tests in [`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs) - 100% passed in 945ms.
+    - `npx tsc --noEmit` verified clean with 0 errors.
+- **Tech Stack**: Next.js 16, TypeScript, Node.js v26 Native ESM, Tailwind CSS, Lucide Icons.
+
+---
+
 ### 89. Cohere V2 AI Provider Integration & Flagship Model Expansion
 - **What was done**:
   - **Symptom / User Request**:

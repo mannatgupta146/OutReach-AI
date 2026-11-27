@@ -48,6 +48,14 @@ Unlike cloud-hosted SaaS tools, OutReach AI is designed to run locally:
 - **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.
 
 ### E. Structured AI Provider Fallbacks
+OutReach AI implements a modular, resilient multi-provider AI pipeline across 5 integrated LLM providers:
+1. **Cohere**: Flagship reasoning (`command-a-plus-05-2026`) and vision (`command-a-vision-07-2025`).
+2. **OpenRouter**: Free catalog routing (`particle-ai/particle-1:free`, `nvidia/nemotron-3.5-super-vl:free`).
+3. **Groq**: Ultra-fast inference (`openai/gpt-oss-20b`, `qwen/qwen3.8-27b`).
+4. **Gemini**: Flagship Google AI (`gemini-3.8-flash`).
+5. **Mistral**: European AI backup (`mistral-medium-latest`, `pixtral-12b-2409`).
+
+Each provider is encapsulated in its own isolated module under `src/lib/ai/`, orchestrated via a cascading fallback pipeline with an interactive AI Model Debugger and diagnostics suite.
 The system employs structured schemas across primary and fallback AI providers with strict validation to prevent malformed responses.
 
 ### F. Candidate Contact Credentials & Formatted Email Signatures

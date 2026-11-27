@@ -2,7 +2,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useAppStore } from '@/store/appStore';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, Activity } from 'lucide-react';
+import AIDebuggerModal from './AIDebuggerModal';
 
 const options = [
   { id: 'gemini', label: 'Gemini', icon: 'https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64' },
@@ -15,6 +16,7 @@ const options = [
 export default function AISelector({ className = '' }: { className?: string }) {
   const { primaryAI, setPrimaryAI } = useAppStore();
   const [isOpen, setIsOpen] = useState(false);
+  const [isDebuggerOpen, setIsDebuggerOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -62,8 +64,24 @@ export default function AISelector({ className = '' }: { className?: string }) {
               {primaryAI === option.id && <Check className="w-4 h-4 text-stone-900" />}
             </button>
           ))}
+          <div className="my-1 border-t border-stone-100" />
+          <button
+            onClick={() => {
+              setIsOpen(false);
+              setIsDebuggerOpen(true);
+            }}
+            className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-blue-50 text-stone-600 hover:text-blue-700 transition-colors group"
+          >
+            <Activity className="w-3.5 h-3.5 text-stone-400 group-hover:text-blue-600 transition-colors" />
+            <span className="text-xs font-semibold">AI Models & Debugger</span>
+          </button>
         </div>
       )}
+
+      <AIDebuggerModal
+        isOpen={isDebuggerOpen}
+        onClose={() => setIsDebuggerOpen(false)}
+      />
     </div>
   );
 }
