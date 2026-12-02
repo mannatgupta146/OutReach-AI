@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Upload,
   FileText,
@@ -19,7 +20,8 @@ import {
   AtSign,
   Image,
   X,
-  Sparkles
+  Sparkles,
+  ChevronDown
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
 import SmartRoleRecommendation from '@/components/SmartRoleRecommendation';
@@ -56,7 +58,6 @@ export default function Dashboard() {
   const [loadingStats, setLoadingStats] = useState(!contactsLoaded);
   const [savingProfile, setSavingProfile] = useState(false);
   const [parsingLeads, setParsingLeads] = useState(false);
-  const [uploadMessage, setUploadMessage] = useState({ text: '', type: '' });
   const [profileMessage, setProfileMessage] = useState({ text: '', type: '' });
 
   // Selected files
@@ -73,8 +74,68 @@ export default function Dashboard() {
   const [manualCompany, setManualCompany] = useState('');
   const [manualJobDesc, setManualJobDesc] = useState('');
   const [manualLoading, setManualLoading] = useState(false);
-  const [manualMessage, setManualMessage] = useState({ text: '', type: '' });
+  const [leadToast, setLeadToast] = useState<{ text: string; type: 'success' | 'warning' | 'error' | ''; duration?: number; id?: number }>({ text: '', type: '' });
+  const leadToastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [detectedEmails, setDetectedEmails] = useState<string[]>([]);
+  const [showDetectedPopover, setShowDetectedPopover] = useState(false);
+  const detectedPopoverRef = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (detectedPopoverRef.current && !detectedPopoverRef.current.contains(event.target as Node)) {
+        setShowDetectedPopover(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setShowDetectedPopover(false);
+      }
+    }
+    if (showDetectedPopover) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showDetectedPopover]);
+
+  useEffect(() => {
+    if (entryMode !== 'paste' || detectedEmails.length === 0) {
+      setShowDetectedPopover(false);
+    }
+  }, [entryMode, detectedEmails.length]);
+
+  const showLeadToast = useCallback((text: string, type: 'success' | 'warning' | 'error', duration = 6000) => {
+    if (leadToastTimeoutRef.current) {
+      clearTimeout(leadToastTimeoutRef.current);
+    }
+    setLeadToast({ text, type, duration, id: Date.now() });
+    leadToastTimeoutRef.current = setTimeout(() => {
+      setLeadToast({ text: '', type: '' });
+    }, duration);
+  }, []);
+
+  const dismissLeadToast = useCallback(() => {
+    if (leadToastTimeoutRef.current) {
+      clearTimeout(leadToastTimeoutRef.current);
+    }
+    setLeadToast({ text: '', type: '' });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (leadToastTimeoutRef.current) {
+        clearTimeout(leadToastTimeoutRef.current);
+      }
+    };
+  }, []);
   // Batch tracking for massive email pasting
   const [batchProgress, setBatchProgress] = useState<{
     current: number;
@@ -114,10 +175,6 @@ export default function Dashboard() {
     if (entryMode === 'paste') {
       const uniqueEmails = extractEmailsFromText(pasteText);
       setDetectedEmails(uniqueEmails);
-
-      if (pasteText.trim() === '') {
-        setUploadMessage({ text: '', type: '' });
-      }
     }
   }, [pasteText, entryMode]);
 
@@ -180,7 +237,7 @@ export default function Dashboard() {
     if (isProcessingBatch) return;
 
     setManualLoading(true);
-    setManualMessage({ text: '', type: '' });
+    dismissLeadToast();
     setDetectedEmails([]);
     cancelBatchRef.current = false;
 
@@ -199,7 +256,7 @@ export default function Dashboard() {
       const data = await res.json();
 
       if (!res.ok) {
-        setManualMessage({ text: data.error || 'Failed to parse text', type: 'error' });
+        showLeadToast(data.error || 'Failed to parse text', 'error');
         setManualLoading(false);
         return;
       }
@@ -208,10 +265,10 @@ export default function Dashboard() {
 
       // Single manual entry or no batch data returned
       if (entryMode !== 'paste' || !data.batchData) {
-        setManualMessage({
-          text: data.message,
-          type: data.count > 0 || (data.message && data.message.toLowerCase().includes('skipped')) ? 'success' : 'error'
-        });
+        showLeadToast(
+          data.message,
+          data.count > 0 || (data.message && data.message.toLowerCase().includes('skipped')) ? 'success' : 'error'
+        );
         if (data.count > 0) {
           localStorage.removeItem('jobreach_contacts_selected');
           localStorage.setItem('jobreach_contacts_status', 'extracted');
@@ -233,7 +290,7 @@ export default function Dashboard() {
       // Phase 2: Batch Processing
       const batchData = data.batchData;
       if (!batchData || batchData.length === 0) {
-        setManualMessage({ text: data.message || 'No new valid emails found.', type: 'warning' });
+        showLeadToast(data.message || 'No new valid emails found.', 'warning');
         setManualLoading(false);
         return;
       }
@@ -253,7 +310,7 @@ export default function Dashboard() {
 
       for (let i = 0; i < batchData.length; i += CHUNK_SIZE) {
         if (cancelBatchRef.current) {
-          setManualMessage({ text: `Processing stopped by user. Saved ${totalCreated} contacts.`, type: 'warning' });
+          showLeadToast(`Processing stopped by user. Saved ${totalCreated} contacts.`, 'warning');
           break;
         }
 
@@ -286,14 +343,14 @@ export default function Dashboard() {
                 : `Saved ${totalCreated} of ${batchData.length} contacts`,
             }));
           } else {
-            setManualMessage({ text: `Batch error: ${chunkData.error}. Saved ${totalCreated} so far.`, type: 'error' });
+            showLeadToast(`Batch error: ${chunkData.error}. Saved ${totalCreated} so far.`, 'error');
             break;
           }
         } catch (err: any) {
           if (err.name === 'AbortError') {
-            setManualMessage({ text: `Processing instantly stopped. Saved ${totalCreated} contacts.`, type: 'warning' });
+            showLeadToast(`Processing instantly stopped. Saved ${totalCreated} contacts.`, 'warning');
           } else {
-            setManualMessage({ text: `Batch failed: ${err.message}. Saved ${totalCreated} so far.`, type: 'error' });
+            showLeadToast(`Batch failed: ${err.message}. Saved ${totalCreated} so far.`, 'error');
           }
           break;
         }
@@ -308,10 +365,10 @@ export default function Dashboard() {
         await new Promise(r => setTimeout(r, 800));
         localStorage.removeItem('jobreach_contacts_selected');
         localStorage.setItem('jobreach_contacts_status', 'extracted');
-        setManualMessage({ text: `Successfully processed and saved ${totalCreated} contacts!`, type: 'success' });
+        showLeadToast(`Successfully processed and saved ${totalCreated} contacts!`, 'success');
         setPasteText('');
       } else if (!cancelBatchRef.current) {
-        setManualMessage({ text: 'Processing complete, but no new contacts were saved (duplicates).', type: 'warning' });
+        showLeadToast('Processing complete, but no new contacts were saved (duplicates).', 'warning');
       }
 
       setIsProcessingBatch(false);
@@ -321,7 +378,7 @@ export default function Dashboard() {
       await loadContacts();
 
     } catch (err: any) {
-      setManualMessage({ text: err.message || 'Error occurred', type: 'error' });
+      showLeadToast(err.message || 'Error occurred', 'error');
     } finally {
       setIsProcessingBatch(false);
       setManualLoading(false);
@@ -335,7 +392,7 @@ export default function Dashboard() {
     if (!leadsFile || isProcessingBatch) return;
 
     setParsingLeads(true);
-    setUploadMessage({ text: '', type: '' });
+    dismissLeadToast();
     cancelBatchRef.current = false;
 
     const isPdf = leadsFile.type === 'application/pdf';
@@ -357,7 +414,7 @@ export default function Dashboard() {
 
       const data = await res.json();
       if (!res.ok) {
-        setUploadMessage({ text: data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
+        showLeadToast(data.error || `Failed to extract emails from ${isPdf ? 'PDF' : 'image'}`, 'error');
         setParsingLeads(false);
         return;
       }
@@ -367,10 +424,10 @@ export default function Dashboard() {
           localStorage.removeItem('jobreach_contacts_selected');
           localStorage.setItem('jobreach_contacts_status', 'extracted');
         }
-        setUploadMessage({
-          text: data.message || `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
-          type: data.count > 0 ? 'success' : (data.message?.toLowerCase().includes('skipped') ? 'warning' : 'error')
-        });
+        showLeadToast(
+          data.message || `Success! Extracted and saved ${data.count} contacts from the ${isPdf ? 'PDF' : 'image'}.`,
+          data.count > 0 ? 'success' : (data.message?.toLowerCase().includes('skipped') ? 'warning' : 'error')
+        );
         setLeadsFile(null);
         invalidateContacts();
         await loadContacts();
@@ -381,7 +438,7 @@ export default function Dashboard() {
       // Phase 2: Batch Processing for PDFs
       const batchData = data.batchData;
       if (!batchData || batchData.length === 0) {
-        setUploadMessage({ text: data.message || 'No new valid emails found.', type: 'warning' });
+        showLeadToast(data.message || 'No new valid emails found.', 'warning');
         setParsingLeads(false);
         return;
       }
@@ -401,7 +458,7 @@ export default function Dashboard() {
 
       for (let i = 0; i < batchData.length; i += CHUNK_SIZE) {
         if (cancelBatchRef.current) {
-          setUploadMessage({ text: `Processing stopped by user. Saved ${totalCreated} contacts.`, type: 'warning' });
+          showLeadToast(`Processing stopped by user. Saved ${totalCreated} contacts.`, 'warning');
           break;
         }
 
@@ -434,14 +491,14 @@ export default function Dashboard() {
                 : `Saved ${totalCreated} of ${batchData.length} leads`,
             }));
           } else {
-            setUploadMessage({ text: `Batch error: ${chunkData.error}. Saved ${totalCreated} so far.`, type: 'error' });
+            showLeadToast(`Batch error: ${chunkData.error}. Saved ${totalCreated} so far.`, 'error');
             break;
           }
         } catch (err: any) {
           if (err.name === 'AbortError') {
-            setUploadMessage({ text: `Processing instantly stopped. Saved ${totalCreated} contacts.`, type: 'warning' });
+            showLeadToast(`Processing instantly stopped. Saved ${totalCreated} contacts.`, 'warning');
           } else {
-            setUploadMessage({ text: `Batch failed: ${err.message}. Saved ${totalCreated} so far.`, type: 'error' });
+            showLeadToast(`Batch failed: ${err.message}. Saved ${totalCreated} so far.`, 'error');
           }
           break;
         }
@@ -456,10 +513,10 @@ export default function Dashboard() {
         await new Promise(r => setTimeout(r, 800));
         localStorage.removeItem('jobreach_contacts_selected');
         localStorage.setItem('jobreach_contacts_status', 'extracted');
-        setUploadMessage({ text: `Successfully processed and saved ${totalCreated} contacts from the PDF!`, type: 'success' });
+        showLeadToast(`Successfully processed and saved ${totalCreated} contacts from the PDF!`, 'success');
         setLeadsFile(null);
       } else if (!cancelBatchRef.current) {
-        setUploadMessage({ text: 'Processing complete, but no new contacts were saved (duplicates).', type: 'warning' });
+        showLeadToast('Processing complete, but no new contacts were saved (duplicates).', 'warning');
       }
 
       setIsProcessingBatch(false);
@@ -469,7 +526,7 @@ export default function Dashboard() {
       await loadContacts();
 
     } catch (err: any) {
-      setUploadMessage({ text: err.message || `Error parsing ${isPdf ? 'PDF' : 'image'}`, type: 'error' });
+      showLeadToast(err.message || `Error parsing ${isPdf ? 'PDF' : 'image'}`, 'error');
     } finally {
       setIsProcessingBatch(false);
       setParsingLeads(false);
@@ -614,7 +671,7 @@ export default function Dashboard() {
           <div className="flex rounded-xl border border-card-border bg-[#f5f2e5] p-1 gap-1">
             <button
               type="button"
-              onClick={() => { setEntryMode('upload'); setUploadMessage({ text: '', type: '' }); }}
+              onClick={() => setEntryMode('upload')}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'upload'
                 ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                 : 'text-stone-500 hover:text-stone-700'
@@ -625,7 +682,7 @@ export default function Dashboard() {
             </button>
             <button
               type="button"
-              onClick={() => { setEntryMode('paste'); setManualMessage({ text: '', type: '' }); setDetectedEmails([]); }}
+              onClick={() => { setEntryMode('paste'); setDetectedEmails([]); }}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'paste'
                 ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                 : 'text-stone-500 hover:text-stone-700'
@@ -636,7 +693,7 @@ export default function Dashboard() {
             </button>
             <button
               type="button"
-              onClick={() => { setEntryMode('manual'); setManualMessage({ text: '', type: '' }); }}
+              onClick={() => setEntryMode('manual')}
               className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold transition-all ${entryMode === 'manual'
                 ? 'bg-white text-stone-900 shadow-sm border border-card-border'
                 : 'text-stone-500 hover:text-stone-700'
@@ -671,7 +728,6 @@ export default function Dashboard() {
                         e.preventDefault();
                         e.stopPropagation();
                         setLeadsFile(null);
-                        setUploadMessage({ text: '', type: '' });
                       }}
                       className="mt-3 px-3 py-1 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                     >
@@ -686,40 +742,6 @@ export default function Dashboard() {
                   </div>
                 )}
               </div>
-
-              {uploadMessage.text && (
-                <div className={`p-3 rounded-xl text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 
-                  ${uploadMessage.type === 'success'
-                    ? 'bg-success/10 text-success border border-success/20'
-                    : uploadMessage.type === 'warning'
-                      ? 'bg-amber-50 text-amber-600 border border-amber-200'
-                      : 'bg-error/10 text-error border border-error/20'}`}>
-                  <div className="flex items-start gap-2.5 flex-1">
-                    {uploadMessage.type === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                    ) : uploadMessage.type === 'warning' ? (
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    )}
-                    <span className="block leading-relaxed whitespace-normal">{uploadMessage.text}</span>
-                  </div>
-                  {uploadMessage.type === 'success' && (
-                    <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
-                      <Link
-                        href="/contacts?status=extracted&latest=true"
-                        onClick={() => {
-                          localStorage.removeItem('jobreach_contacts_selected');
-                          localStorage.setItem('jobreach_contacts_status', 'extracted');
-                        }}
-                        className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
-                      >
-                        Review Leads ↗
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              )}
 
               <button
                 type="submit"
@@ -755,9 +777,91 @@ export default function Dashboard() {
             <form onSubmit={handleManualSubmit} className="flex-1 flex flex-col justify-between space-y-4">
               {entryMode === 'paste' ? (
                 <div className="space-y-2 flex-1 flex flex-col min-h-0">
-                  <label className="block text-xs font-semibold text-muted uppercase tracking-wider">
-                    Paste Job Opening / WhatsApp Recruiter Message
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2 relative" ref={detectedPopoverRef}>
+                    <label className="block text-[11px] font-semibold text-muted uppercase tracking-wider whitespace-nowrap">
+                      Paste Job Details
+                    </label>
+                    {detectedEmails.length > 0 && (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {detectedEmails.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setCombineEmails(!combineEmails)}
+                            title="Combine all detected emails into one job application contact"
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold transition-colors cursor-pointer ${
+                              combineEmails
+                                ? 'bg-primary/10 border-primary/30 text-primary'
+                                : 'bg-stone-100 border-stone-200 text-stone-600 hover:bg-stone-200/70'
+                            }`}
+                          >
+                            {combineEmails ? '✓ Combine On' : 'Combine'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setShowDetectedPopover((prev) => !prev)}
+                          aria-expanded={showDetectedPopover}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-[10px] font-bold transition-colors cursor-pointer shadow-2xs"
+                          title="Click to inspect all detected email addresses"
+                        >
+                          <Mail className="w-2.5 h-2.5" />
+                          <span>
+                            {detectedEmails.length} {detectedEmails.length === 1 ? 'email' : 'emails'} detected
+                          </span>
+                          <ChevronDown className={`w-3 h-3 transition-transform duration-150 ${showDetectedPopover ? 'rotate-180' : ''}`} />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Floating Popover Preview for Detected Emails (visible immediately in view without scrolling) */}
+                    {showDetectedPopover && detectedEmails.length > 0 && (
+                      <div className="absolute top-full right-0 mt-2 w-80 sm:w-96 max-w-[calc(100vw-3rem)] bg-white/98 backdrop-blur-md border border-stone-200 rounded-2xl shadow-xl shadow-stone-900/10 p-3.5 z-40 space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-150">
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-stone-100">
+                          <div className="flex items-center gap-1.5">
+                            <Mail className="w-3.5 h-3.5 text-emerald-600" />
+                            <span className="text-xs font-bold text-stone-900">
+                              Detected Emails ({detectedEmails.length})
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setShowDetectedPopover(false)}
+                            className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 transition-colors cursor-pointer"
+                            title="Close"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        {detectedEmails.length > 1 && (
+                          <label
+                            htmlFor="combineEmailsPopover"
+                            className="flex items-center gap-2 bg-stone-50 border border-stone-200/80 px-2.5 py-1.5 rounded-xl text-[11px] text-stone-700 font-medium cursor-pointer select-none hover:bg-stone-100/70 transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              id="combineEmailsPopover"
+                              checked={combineEmails}
+                              onChange={(e) => setCombineEmails(e.target.checked)}
+                              className="w-3.5 h-3.5 rounded border-stone-300 text-primary focus:ring-primary cursor-pointer shrink-0"
+                            />
+                            <span>Combine all emails into a single contact</span>
+                          </label>
+                        )}
+
+                        <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto pr-1">
+                          {detectedEmails.map(e => (
+                            <span
+                              key={e}
+                              className="px-2.5 py-1 bg-[#f5f2e5] border border-card-border rounded-full text-[11px] font-mono text-stone-800 shadow-2xs break-all"
+                            >
+                              {e}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                   <textarea
                     value={pasteText}
                     onChange={(e) => {
@@ -777,41 +881,6 @@ export default function Dashboard() {
                     className="w-full flex-1 min-h-24 glass-input px-4 py-3 rounded-xl text-xs resize-none font-mono leading-relaxed"
                     required
                   />
-                  {detectedEmails.length > 1 && (
-                    <div className="flex items-center gap-2 pt-0.5 shrink-0 bg-stone-50 border border-stone-200/80 px-3 py-2 rounded-xl">
-                      <input
-                        type="checkbox"
-                        id="combineEmails"
-                        checked={combineEmails}
-                        onChange={(e) => setCombineEmails(e.target.checked)}
-                        className="w-4 h-4 rounded border-stone-300 text-primary focus:ring-primary cursor-pointer shrink-0"
-                      />
-                      <label htmlFor="combineEmails" className="text-xs text-stone-700 font-medium cursor-pointer select-none">
-                        Combine all emails into a single job application contact
-                      </label>
-                    </div>
-                  )}
-                  {detectedEmails.length > 0 && (
-                    <div className="p-2 bg-stone-50 border border-stone-200 rounded-xl space-y-1 shrink-0">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[11px] font-semibold text-stone-700">
-                          📧 Detected emails ({detectedEmails.length}):
-                        </p>
-                        {detectedEmails.length > 6 && (
-                          <span className="text-[10px] font-medium text-stone-500">
-                            Scroll to view all
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap gap-1 max-h-16 overflow-y-auto pr-1">
-                        {detectedEmails.map(e => (
-                          <span key={e} className="px-2 py-0.5 bg-white border border-stone-200 rounded-full text-[10px] font-mono text-stone-800 shadow-2xs">
-                            {e}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               ) : (
                 <div className="space-y-2.5 overflow-y-auto pr-1">
@@ -881,36 +950,6 @@ export default function Dashboard() {
                 </div>
               )}
 
-              {manualMessage.text && (
-                <div className={`p-3 rounded-xl text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 
-                  ${manualMessage.type === 'success'
-                    ? 'bg-success/10 text-success border border-success/20'
-                    : 'bg-error/10 text-error border border-error/20'}`}>
-                  <div className="flex items-start gap-2.5 flex-1">
-                    {manualMessage.type === 'success' ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    )}
-                    <span className="block leading-relaxed whitespace-normal">{manualMessage.text}</span>
-                  </div>
-                  {manualMessage.type === 'success' && (
-                    <div className="shrink-0 pl-6 sm:pl-0 pt-1 sm:pt-0">
-                      <Link
-                        href="/contacts?status=extracted&latest=true"
-                        onClick={() => {
-                          localStorage.removeItem('jobreach_contacts_selected');
-                          localStorage.setItem('jobreach_contacts_status', 'extracted');
-                        }}
-                        className="inline-flex items-center px-3 py-1.5 bg-success/15 hover:bg-success/25 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap"
-                      >
-                        Review Leads ↗
-                      </Link>
-                    </div>
-                  )}
-                </div>
-              )}
-
               <button
                 type="submit"
                 disabled={manualLoading || (entryMode === 'paste' ? !pasteText.trim() : !manualEmail.trim()) || isProcessingBatch}
@@ -961,7 +1000,7 @@ export default function Dashboard() {
               </div>
               <div className="space-y-2">
                 <span className="text-xs text-muted font-bold uppercase tracking-wider block">Biography Preview</span>
-                <p className="text-sm text-stone-800 leading-relaxed bg-[#f5f2e5] p-3.5 rounded-xl border border-card-border italic min-h-36 max-h-80 overflow-y-auto whitespace-pre-wrap font-normal">
+                <p className="text-sm text-stone-800 leading-relaxed bg-[#f5f2e5] p-3.5 rounded-xl border border-card-border italic min-h-28 max-h-44 overflow-y-auto whitespace-pre-wrap font-normal">
                   &ldquo;{profile.bio || 'Please configure your candidate hooks to personalize your cold outreach pitches.'}&rdquo;
                 </p>
               </div>
@@ -1023,6 +1062,73 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
+
+      {/* Floating Viewport Notification Toast (Portaled to body so it stays visible at any scroll position) */}
+      {mounted && leadToast.text && createPortal(
+        <div
+          key={leadToast.id}
+          className="fixed top-6 right-6 z-9999 max-w-sm sm:max-w-md w-[calc(100%-3rem)] p-4 rounded-2xl bg-white/95 backdrop-blur-md shadow-xl shadow-stone-900/10 border border-card-border transition-all animate-in fade-in slide-in-from-top-4 duration-300"
+        >
+          <div className="flex items-start gap-3">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5
+              ${leadToast.type === 'success'
+                ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                : leadToast.type === 'warning'
+                  ? 'bg-amber-50 text-amber-600 border border-amber-200'
+                  : 'bg-rose-50 text-rose-600 border border-rose-200'}`}>
+              {leadToast.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4" />
+              ) : (
+                <AlertCircle className="w-4 h-4" />
+              )}
+            </div>
+
+            <div className="flex-1 min-w-0 pr-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-stone-900 text-xs sm:text-sm">
+                  {leadToast.type === 'success' ? 'Contacts Saved' : leadToast.type === 'warning' ? 'Notice' : 'Extraction Error'}
+                </span>
+                {leadToast.type === 'success' && (
+                  <Link
+                    href="/contacts?status=extracted&latest=true"
+                    onClick={() => {
+                      localStorage.removeItem('jobreach_contacts_selected');
+                      localStorage.setItem('jobreach_contacts_status', 'extracted');
+                      dismissLeadToast();
+                    }}
+                    className="inline-flex items-center px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Review Leads ↗
+                  </Link>
+                )}
+              </div>
+              <p className="mt-1 text-stone-600 text-xs leading-relaxed">
+                {leadToast.text}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={dismissLeadToast}
+              className="text-stone-400 hover:text-stone-700 p-1 rounded-lg hover:bg-stone-100 transition-colors shrink-0 cursor-pointer"
+              title="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="w-full h-1 bg-stone-100 rounded-full mt-3 overflow-hidden">
+            <div
+              className={`h-full rounded-full
+                ${leadToast.type === 'success' ? 'bg-emerald-500' : leadToast.type === 'warning' ? 'bg-amber-500' : 'bg-rose-500'}`}
+              style={{
+                animation: `toastProgress ${((leadToast.duration || 6000) / 1000).toFixed(1)}s linear forwards`
+              }}
+            />
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

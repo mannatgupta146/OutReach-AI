@@ -12,6 +12,23 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 91. Dashboard Layout Ergonomics, Portaled Feedback Toast & Interactive Detected Emails Popover
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - Biography Preview box height (`max-h-80`) stretched the Active Profile Summary card and Dashboard layout.
+    - Inline extraction feedback banners (`uploadMessage` / `manualMessage`) and inline detected email lists occupied vertical space inside the **Add Recruiter Leads** card, shrinking the textarea when adding consecutive leads.
+    - A `position: fixed` toast inside `.animate-fade-in` was trapped at the top of the scrolled container instead of staying pinned to the browser viewport.
+    - The full-width Detected Emails panel below the 2-column grid sat below the fold on standard laptop screens.
+  - **Implementation**:
+    1. **Compact Biography Preview ([`src/app/(app)/dashboard/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/dashboard/page.tsx))**: Reduced Biography Preview height from `min-h-36 max-h-80` to `min-h-28 max-h-44`.
+    2. **Portaled Viewport Toast**: Unified `uploadMessage` and `manualMessage` into `leadToast` rendered via `createPortal(..., document.body)` with `z-9999`, keeping **Review Leads ↗**, dismiss controls and a 6s progress bar visible regardless of scroll position without affecting card layout.
+    3. **Interactive Detected Emails Popover & Inline Combine Pill**: Kept the Paste textarea full-height with a single-line `Paste Job Details` label while turning `{count} email(s) detected` into a clickable button that opens an anchored floating popover listing all detected emails and the **Combine all emails** checkbox (plus an inline `Combine` toggle pill when `> 1` email is found).
+  - **Verification**:
+    - `./node_modules/.bin/tsc --noEmit` verified clean with 0 errors.
+- **Tech Stack**: Next.js 16, React Portals (`react-dom`), Tailwind CSS, TypeScript.
+
+---
+
 ### 90. Modular Multi-Provider AI Architecture & Interactive AI Debugger Suite
 - **What was done**:
   - **Symptom / User Request**:
