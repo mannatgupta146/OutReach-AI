@@ -12,6 +12,23 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 92. Dynamic Role Word-Boundary Normalization & Contacts Table Email Cap
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - Combined leads with 10+ email addresses expanded single table rows vertically in the Contacts workspace.
+    - Role titles extracted from line-wrapped PDF/HTML/OCR sources occasionally arrived with fused TitleCase words (`AssociateFrontend Engineer`) without spaces.
+  - **Implementation**:
+    1. **Contacts Table Email Cap & Portaled Tooltip ([`src/app/(app)/contacts/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/contacts/page.tsx))**: Limited table row display to 2 visible emails with a `+{count} more` badge and rendered the full-list hover tooltip via `createPortal(..., document.body)` using viewport bounds so it never clips on top or bottom rows.
+    2. **Universal Fused Word-Boundary Parsing ([`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**: Added `splitFusedCamelCaseWords` inside `sanitizeTargetRole` using pure structural casing and length transitions (`([a-z]{4,})([A-Z][a-z]{4,})` and `([A-Z]{2,})([A-Z][a-z]{4,})`) with zero hardcoded word lists so short technical compounds stay intact while multi-syllable fused words dynamically separate cleanly.
+    3. **Extraction Prompt Reinforcement**: Updated `CRITICAL ROLE TITLE PURITY CONSTRAINTS` across [`src/app/api/parse-text/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/parse-text/route.ts), [`src/app/api/process-batch/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/process-batch/route.ts), [`src/app/api/extract-emails/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-emails/route.ts) and [`src/app/api/extract-image/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-image/route.ts).
+    4. **Unit Testing ([`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs))**: Added unit tests verifying fused TitleCase/acronym splitting and technical proper-noun preservation.
+  - **Verification**:
+    - All 28 unit tests in `tests/ai-openrouter.test.mjs` passed in 922ms.
+    - `./node_modules/.bin/tsc --noEmit` verified clean with 0 errors.
+- **Tech Stack**: TypeScript, Next.js 16, Node.js Test Runner.
+
+---
+
 ### 91. Dashboard Layout Ergonomics, Portaled Feedback Toast & Interactive Detected Emails Popover
 - **What was done**:
   - **Symptom / User Feedback**:

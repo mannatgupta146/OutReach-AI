@@ -86,9 +86,32 @@ export const cleanSeniorityPrefixes = (roleStr: string | undefined | null): stri
     .trim();
 };
 
+/**
+ * Separates unintentionally fused TitleCase or acronym+TitleCase word boundaries
+ * (e.g. from PDF line wraps, HTML scraping, or OCR) using structural casing
+ * transitions and length thresholds, without any hardcoded word lists.
+ */
+const splitFusedCamelCaseWords = (input: string): string => {
+  return input
+    .split(/([^a-zA-Z]+)/)
+    .map((segment) => {
+      if (!segment || !/^[a-zA-Z]+$/.test(segment)) return segment;
+      let prev = '';
+      let curr = segment;
+      while (curr !== prev) {
+        prev = curr;
+        curr = curr
+          .replace(/([a-z]{4,})([A-Z][a-z]{4,})/g, '$1 $2')
+          .replace(/([A-Z]{2,})([A-Z][a-z]{4,})/g, '$1 $2');
+      }
+      return curr;
+    })
+    .join('');
+};
+
 export const sanitizeTargetRole = (role: string | undefined | null, fallback: string = ''): string => {
   if (!role) return fallback;
-  let trimmed = role.trim();
+  let trimmed = splitFusedCamelCaseWords(role.trim()).replace(/\s+/g, ' ').trim();
   if (!trimmed || isHRRole(trimmed) || /^(not provided|unknown|no role|none|null|undefined)$/i.test(trimmed)) {
     return fallback;
   }

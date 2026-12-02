@@ -73,8 +73,18 @@ function ContactsWorkspaceContent() {
   const { contacts: storeContacts, contactsLoaded, profile: storeProfile, loadContacts, loadProfile, setContacts: setStoreContacts, primaryAI, setPrimaryAI } = useAppStore();
 
   const [mounted, setMounted] = useState(false);
+  const [hoveredEmailCell, setHoveredEmailCell] = useState<{
+    emails: string[];
+    left: number;
+    top: number;
+    bottom: number;
+    openBelow: boolean;
+  } | null>(null);
   useEffect(() => {
     setMounted(true);
+    const clearHover = () => setHoveredEmailCell(null);
+    window.addEventListener('scroll', clearHover, true);
+    return () => window.removeEventListener('scroll', clearHover, true);
   }, []);
 
   // Ref states for GSAP
@@ -1781,6 +1791,9 @@ function ContactsWorkspaceContent() {
                       {filteredContacts.map((contact) => {
                         const isThisContactSending = sendingSingle && sendingContactId === contact._id;
                         const isOtherContactSending = sendingSingle && sendingContactId !== contact._id;
+                        const emailList = contact.email.split(',').map((e: string) => e.trim()).filter(Boolean);
+                        const visibleEmails = emailList.slice(0, 2);
+                        const remainingEmailCount = Math.max(0, emailList.length - 2);
                         return (
                         <tr
                           id={`contact-row-${contact._id}`}
@@ -1836,17 +1849,31 @@ function ContactsWorkspaceContent() {
 
                           {/* Email */}
                           <td className="py-4 px-3 font-mono text-xs text-stone-500 max-w-64">
-                            <div className="relative group cursor-default flex flex-col gap-0.5">
-                              {contact.email.split(',').map((email: string, i: number) => (
-                                <span key={i} className="block truncate">{email.trim()}</span>
+                            <div
+                              className="relative cursor-default flex flex-col gap-0.5"
+                              onMouseEnter={(e) => {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                const spaceBelow = window.innerHeight - rect.bottom;
+                                const spaceAbove = rect.top;
+                                const openBelow = spaceBelow >= 180 ? (rect.top < 200 || spaceBelow > spaceAbove) : false;
+                                setHoveredEmailCell({
+                                  emails: emailList,
+                                  left: rect.left,
+                                  top: rect.top,
+                                  bottom: rect.bottom,
+                                  openBelow
+                                });
+                              }}
+                              onMouseLeave={() => setHoveredEmailCell(null)}
+                            >
+                              {visibleEmails.map((email: string, i: number) => (
+                                <span key={i} className="block truncate">{email}</span>
                               ))}
-                              <div className="absolute bottom-full left-0 mb-1.5 z-50 hidden group-hover:block pointer-events-none">
-                                <div className="bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1.5 rounded-md shadow-lg font-mono flex flex-col gap-0.5 whitespace-nowrap">
-                                  {contact.email.split(',').map((email: string, i: number) => (
-                                    <span key={i}>{email.trim()}</span>
-                                  ))}
-                                </div>
-                              </div>
+                              {remainingEmailCount > 0 && (
+                                <span className="inline-flex items-center w-fit mt-0.5 px-1.5 py-0.5 rounded-md bg-stone-100 border border-stone-200 text-[10px] font-sans font-semibold text-stone-600">
+                                  +{remainingEmailCount} more
+                                </span>
+                              )}
                             </div>
                           </td>
 
@@ -2668,6 +2695,26 @@ function ContactsWorkspaceContent() {
             />
           </div>
         </div>
+      )}
+
+      {/* Portaled Email Hover Tooltip (escapes table scroll clipping on top/bottom rows) */}
+      {mounted && hoveredEmailCell && createPortal(
+        <div
+          className="fixed z-9999 pointer-events-none"
+          style={{
+            left: Math.min(hoveredEmailCell.left, window.innerWidth - 280),
+            ...(hoveredEmailCell.openBelow
+              ? { top: hoveredEmailCell.bottom + 6 }
+              : { bottom: window.innerHeight - hoveredEmailCell.top + 6 })
+          }}
+        >
+          <div className="bg-stone-900 text-stone-100 text-[11px] font-medium px-2.5 py-1.5 rounded-md shadow-xl font-mono flex flex-col gap-0.5 whitespace-nowrap max-h-48 overflow-y-auto">
+            {hoveredEmailCell.emails.map((email: string, i: number) => (
+              <span key={i}>{email}</span>
+            ))}
+          </div>
+        </div>,
+        document.body
       )}
 
     </div>

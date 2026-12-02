@@ -601,6 +601,19 @@ test('Cohere text and structured generation correctly queries Cohere V2 chat end
   assert.deepEqual(result, { name: 'Alice', score: 9, active: true, tags: ['a'], meta: { id: 1 } });
 });
 
+test('sanitizeTargetRole structurally separates fused multi-syllable TitleCase and acronym boundaries', async () => {
+  const roleUtils = await import('../src/lib/roleUtils.ts');
+  assert.equal(roleUtils.sanitizeTargetRole('JuniorFrontend Engineer'), 'Junior Frontend Engineer');
+  assert.equal(roleUtils.sanitizeTargetRole('SeniorBackendDeveloper'), 'Senior Backend Developer');
+  assert.equal(roleUtils.sanitizeTargetRole('StaffSoftwareEngineer'), 'Staff Software Engineer');
+  assert.equal(roleUtils.sanitizeTargetRole('AIEngineer'), 'AI Engineer');
+  assert.equal(roleUtils.sanitizeTargetRole('SDEIntern'), 'SDE Intern');
+  assert.equal(roleUtils.sanitizeTargetRole('JavaScript / TypeScript Developer'), 'JavaScript / TypeScript Developer');
+  assert.equal(roleUtils.sanitizeTargetRole('DevOps & GraphQL Engineer'), 'DevOps & GraphQL Engineer');
+  assert.equal(roleUtils.sanitizeTargetRole('PostgreSQL & NextJS Developer'), 'PostgreSQL & NextJS Developer');
+  assert.equal(roleUtils.sanitizeTargetRole('iOS & PyTorch Engineer'), 'iOS & PyTorch Engineer');
+});
+
 
 
 
