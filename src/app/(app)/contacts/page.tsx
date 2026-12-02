@@ -261,6 +261,7 @@ function ContactsWorkspaceContent() {
     title?: string;
     statusBadge?: string;
     duration?: number;
+    icon?: 'send' | 'loading' | 'sparkles' | 'alert' | 'check';
   }
   const [feedbackMsg, setFeedbackMsg] = useState<ToastMessage>({ text: '', type: '' });
   const feedbackTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -508,6 +509,7 @@ function ContactsWorkspaceContent() {
           title: 'Dispatch in Progress',
           text: 'Please wait for the current email to finish sending before switching leads.',
           type: 'warning',
+          icon: 'loading',
           duration: 2500
         });
       }
@@ -951,6 +953,7 @@ function ContactsWorkspaceContent() {
         statusBadge: 'Sending',
         text: `Connecting to mail server and dispatching resume to ${targetContact.email}...`,
         type: 'warning',
+        icon: 'send',
         duration: 9000
       });
 
@@ -2621,10 +2624,14 @@ function ContactsWorkspaceContent() {
                 : feedbackMsg.type === 'warning'
                   ? 'bg-amber-50 text-amber-600 border border-amber-200'
                   : 'bg-rose-50 text-rose-600 border border-rose-200'}`}>
-              {feedbackMsg.type === 'success' ? (
+              {feedbackMsg.icon === 'send' ? (
+                <Send className="w-4 h-4" />
+              ) : feedbackMsg.icon === 'loading' ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : feedbackMsg.type === 'success' ? (
                 <CheckCircle2 className="w-4 h-4" />
               ) : feedbackMsg.type === 'warning' ? (
-                <Sparkles className="w-4 h-4" />
+                <AlertCircle className="w-4 h-4" />
               ) : (
                 <AlertCircle className="w-4 h-4" />
               )}

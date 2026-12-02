@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
         },
         $inc: { sendAttempts: 1 }
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedContact) {
