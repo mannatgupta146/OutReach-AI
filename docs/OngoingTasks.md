@@ -12,6 +12,15 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 93. Dispatch Toast Icon & Mongoose Query Modernization
+- **What was done**:
+  - **Toast Icon Alignment ([`src/app/(app)/contacts/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/contacts/page.tsx))**: Added explicit `icon` support to `ToastMessage` so active email dispatch toasts render `<Send />` instead of `<Sparkles />`, queued waiting notices render `<Loader2 />` and warning notices render `<AlertCircle />`.
+  - **Mongoose Deprecation Fix ([`src/app/api/send-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/send-email/route.ts))**: Updated `Contact.findOneAndUpdate` from deprecated `{ new: true }` to `{ returnDocument: 'after' }` for Mongoose v9 compatibility.
+  - **Documentation Sync**: Updated all project markdown docs (`README.md`, `Architecture.md`, `Context.md`, `Design.md`, `TechStack.md`, `PRD.md`, `NextTask.md`, `OngoingTasks.md` and `Memory.md`) and removed accidentally pasted terminal logs from [`docs/NextTask.md`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/docs/NextTask.md).
+- **Tech Stack**: Next.js 16, Mongoose 9, TypeScript, Lucide Icons.
+
+---
+
 ### 92. Dynamic Role Word-Boundary Normalization & Contacts Table Email Cap
 - **What was done**:
   - **Symptom / User Feedback**:

@@ -29,6 +29,7 @@ flowchart TD
         API_Generate[API: /api/generate-email (Generates Idempotency Key)]
         API_Send[API: /api/send-email (Idempotency Replay Guard & Mutex)]
         API_TestSMTP[API: /api/settings/test-smtp]
+        API_AIDiag[API: /api/ai-diagnostics]
         API_Contacts[API: /api/contacts]
     end
 
@@ -47,7 +48,7 @@ flowchart TD
     %% Data Flow to DB
     API_Settings -->|Store Bio & Resume Base64| Model_Profile
     API_Extract -->|Parse text via PDFParse & Regex| Model_Contact
-    API_Image -->|OCR via Mistral Pixtral| Model_Contact
+    API_Image -->|Multi-Provider Vision OCR| Model_Contact
     API_Text -->|Regex email extraction| Model_Contact
 
     %% After mutations → update store
@@ -57,7 +58,7 @@ flowchart TD
     %% AI Generation Flow
     Model_Profile -->|Read Candidate Bio| API_Generate
     Model_Contact -->|Read Raw Recruiter Context| API_Generate
-    API_Generate -->|Query prompt| LLM_Service[AI: Gemini / Mistral / Groq / OpenRouter]
+    API_Generate -->|Query prompt| LLM_Service[Modular AI: Cohere / OpenRouter / Groq / Gemini / Mistral]
     LLM_Service -->|Return structured JSON| API_Generate
     API_Generate -->|Save Subject, Body, Company & Role| Model_Contact
 
@@ -69,6 +70,7 @@ flowchart TD
 
     %% Diagnostics Flow
     API_TestSMTP -->|Verify Google Auth credentials| Google_Auth_Server([Google Auth Server])
+    API_AIDiag -->|Ping & test provider modules| LLM_Service
 ```
 
 ---
@@ -95,7 +97,7 @@ flowchart TD
    - **Seniority & Executive Conflict Guard (`isSeniorOrExec`)**: Senior, lead, principal, architect, director, manager and VP roles are strictly rejected from matching entry-level templates, safely routing to the AI copywriter.
    - If a matching template is found, the system performs clean variable substitution (`[Recruiter Name]`, `[Company]`, `[Target Role]`, `[Job Title]`, `[Your Name]`, `[Links]`), formats the subject via `formatOptimalSubject` and capitalizes the recruiter name in the greeting without making AI API calls or burning credits.
 3. **AI Fallback Branch**: If no saved template matches or if seniority levels conflict, the server builds a structured prompt with the candidate's `Profile` bio, target role and contact `rawContext`.
-4. The LLM (`gemini-3.8-flash`, Mistral, Groq, and configurable OpenRouter with `inclusionai/ling-3.2-flash:free` as the default) parses context and returns structured JSON (`subject`, `body`, `company`, `role`). OpenRouter responses use native JSON Schema when supplied, inspect provider diagnostics and fail fast on empty or invalid content before cascading to the next provider.
+4. The modular 5-provider LLM orchestrator (`src/lib/ai/orchestrator.ts` routing across `cohere.ts`, `openrouter.ts`, `groq.ts`, `gemini.ts` and `mistral.ts`) parses context and returns structured JSON (`subject`, `body`, `company`, `role`). Cohere uses `command-a-plus-05-2026` with schema constraint sanitization (`toCohereJsonSchema`), while OpenRouter uses verified active endpoints (`particle-ai/particle-1:free`, `nvidia/nemotron-3.5-super-vl:free`) with native JSON Schema, inspecting provider diagnostics and failing fast on empty or invalid content before cascading to the next provider.
 5. **Universal Post-Sanitization & Auto-Healing Pipeline**:
    - **Recruiter Name Capitalization (`formatRecruiterName`)**: Recruiter and contact names are universally normalized to Title Case (e.g. "prabal" -> "Prabal", "anushree kane" -> "Anushree Kane") across all greetings and database fields.
    - **Zero Pre-Conjunction Commas (`stripPreConjunctionCommas`)**: Strips commas before "and", "but", and "&" programmatically (e.g. "Kubernetes, and AI/LLM" -> "Kubernetes and AI/LLM").
@@ -114,7 +116,7 @@ flowchart TD
 3. **Idempotency Replay Verification**:
    - The server verifies the incoming `idempotencyKey` against `contact.lastSentIdempotencyKey`. If an email was already delivered under this key, the request returns HTTP 200 immediately with `{ idempotent: true, messageId: contact.messageId }` without connecting to SMTP, preventing duplicate sends on network retries.
 4. **Atomic Database Status Transition**:
-   - An atomic `Contact.findOneAndUpdate` lock checks that status is `{ $nin: ['sending', 'sent'] }` and transitions it to `'sending'`. Contacts already marked `sent` are rejected unless `force: true` is explicitly provided.
+   - An atomic `Contact.findOneAndUpdate(..., { returnDocument: 'after' })` lock checks that status is `{ $nin: ['sending', 'sent'] }` and transitions it to `'sending'`. Contacts already marked `sent` are rejected unless `force: true` is explicitly provided.
 5. **Transport Protocol & Delivery**:
    - Nodemailer connects via discrete single-dispatch sockets (`pool: false`) with explicit lifecycle termination (`activeTransporter.close()`). The transport enforces IPv4 (`family: 4`) to eliminate 3-second IPv6 DNS socket timeouts, incorporates automatic dual-port fallback (RFC 6409 Port 587 STARTTLS / Port 465 SSL) and automatically fails over to SMTP App Passwords if Google OAuth token authentication fails or is revoked.
    - The server converts `resumeBase64` into a standard binary `Buffer` and attaches it to the email payload.
@@ -160,8 +162,9 @@ The application utilizes Next.js Route Groups to separate the public-facing land
 | Route | Group | Page | Description |
 |---|---|---|---|
 | `/` | `(marketing)` | Landing Page | Public-facing premium landing page with 3D WebGL background and animations. |
-| `/dashboard` | `(app)` | Dashboard | Main hub: Metrics stats, profile config, and leads uploader. Uses the `SidebarNav` layout. |
-| `/contacts` | `(app)` | Email & Leads | Contacts table, split-screen email editor, bulk generation/sending, and Advanced Filters (Date/Role/Attempts). |
+| `/dashboard` | `(app)` | Dashboard | Main hub: Metrics stats, profile config and leads uploader with portaled toast and detected emails popover. Uses the `SidebarNav` layout. |
+| `/contacts` | `(app)` | Email & Leads | Contacts table (2-email row cap + portaled tooltip), split-screen email editor, bulk generation/sending and Advanced Filters (Date/Role/Attempts). |
+| `/analytics` | `(app)` | Analytics | Campaign KPIs, sent-date charts, role distribution breakdown and PDF export modal. |
 | `/settings` | `(app)` | Settings | Profile wizard (Profile/Bio/Links/Template), default email template editor, SMTP diagnostics. |
 | `/documentation` | `(app)` | Documentation | Setup guides, AI biography help, troubleshooting. |
 
@@ -222,4 +225,5 @@ The backend provides serverless Next.js API route handlers to coordinate data in
 | `GET` | `/api/settings` | Retrieves candidate profile, templates and links | None | Candidate `Profile` document (HTTP 200) |
 | `PUT` | `/api/settings` | Updates profile bio, resume base64, links and templates | Updated Profile attributes | Updated `Profile` document (HTTP 200) |
 | `POST` | `/api/settings/test-smtp` | Tests and verifies Google OAuth or App Password connection | None | Diagnostics test results (HTTP 200 / 500) |
+| `GET` / `POST` | `/api/ai-diagnostics` | Pings AI provider modules or runs isolated test prompts | Query `provider` (`GET`) or `{ provider, prompt }` (`POST`) | Provider health, active model and latency (HTTP 200 / 500) |
 | `POST` | `/api/generate-default-template` | Synthesizes an initial cold email template from bio | `{ bio: string, targetRole: string }` | AI-generated template string (HTTP 200) |

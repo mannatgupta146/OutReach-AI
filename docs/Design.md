@@ -30,7 +30,7 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 - **Primary / Accent (`--primary`)**: `#1D4ED8` - Deeper, punchier royal blue accent. Used strictly for core functional actions (e.g., "Add Contact", "Send Batch", "Send Email", "Save").
 - **Brand / Landing Orange (`--landing-orange`)**: `#f97316` - The primary brand accent used for logos, landing page highlights, and the active sidebar navigation indicator.
 - **AI Generation / Drafts**: Purple (`bg-purple-50 text-purple-600`) - Used specifically for AI-related generation metrics and the "Generate All Drafts" action to distinguish it from manual actions.
-- **AI Provider Selector**: The Gemini, Mistral, Groq, and OpenRouter options use the same neutral white/stone dropdown treatment. Provider identity is communicated by the provider icon rather than a provider-specific color theme.
+- **AI Provider Selector**: The Cohere, OpenRouter, Groq, Gemini and Mistral options use the same neutral white/stone dropdown treatment. Provider identity is communicated by the provider icon rather than a provider-specific color theme, and includes an **AI Models & Debugger** entry opening [`AIDebuggerModal`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/AIDebuggerModal.tsx).
 - **Success (`--success`)**: `#15803d` - Green text with `#f0fdf4` background for success badges.
 - **Warning (`--warning`)**: `#b45309` - Amber/Orange for warnings and duplicates.
 - **Error (`--error`)**: `#b91c1c` - Red text with `#fef2f2` background for failures or destructive actions.
@@ -77,7 +77,7 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 
 ### Custom Segmented Toggles & Toolbars
 - Found in the Contacts top header (Delay, Batch, Engine).
-- **AI Selector**: A compact neutral dropdown lists Gemini, Mistral, Groq, and OpenRouter. The selected provider is marked with a check icon, and provider icons provide visual identity without changing the surface color.
+- **AI Selector**: A compact neutral dropdown lists Gemini, Mistral, Groq, OpenRouter and Cohere plus an **AI Models & Debugger** button to inspect live provider health and run isolated prompt checks. The selected provider is marked with a check icon, and provider icons provide visual identity without changing the surface color.
 - **Individual Setting Pills**: Delay and Batch settings are split into their own distinct, fully interactive `bg-stone-100` pills (providing darker contrast against the white header). When hovered, the *entire pill* (icon, label, and selector) reacts seamlessly, transitioning the background to `bg-stone-200`. Native dropdowns are locked to `color-scheme: dark` to ensure a clean, opaque contrast against the light UI.
 
 ### Dynamic Screen-Responsive Toolbars
@@ -88,10 +88,11 @@ These CSS variables are defined in `src/app/globals.css` and mapped to Tailwind'
 - Track matches the background (`#FCFBF8`).
 - Thumb is a rounded soft stone (`#EAE6DB`), darkening slightly on hover (`#D9D5C9`).
 
-### Tooltip System
-- Integrated via CSS `[data-tooltip]` attributes for zero-JS overhead.
-- Positioned absolutely above the element, fading and scaling in on hover.
-- Dark stone background (`#1c1917`) with pure white text (`#ffffff`).
+### Tooltip, Toast & Popover System
+- Integrated via CSS `[data-tooltip]` attributes for zero-JS overhead on static controls.
+- For scrollable table cells (such as combined multi-email leads capped at 2 rows with a `+N more` pill in Contacts) and animated containers (Dashboard `.animate-fade-in`), tooltips and feedback toasts use `createPortal(..., document.body)` with viewport bounds calculation (`getBoundingClientRect()`) so notifications and full email lists never clip against scroll wrappers.
+- Dispatching email progress toasts display a `<Send />` icon while in-flight conflict alerts display `<Loader2 />` and warning notices display `<AlertCircle />`.
+- Dashboard Paste mode keeps the input compact with a single-line `Paste Job Details` header row and a clickable `{count} email(s) detected` popover + inline `Combine` toggle pill.
 
 ---
 

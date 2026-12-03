@@ -44,7 +44,7 @@ Recruiter relationships can be damaged if accidental double-clicks or browser re
 ## 4. Privacy & Data Ownership
 Unlike cloud-hosted SaaS tools, OutReach AI is designed to run locally:
 - **Local Database**: Candidate profiles, resumes and contacts are stored in the user's own MongoDB database, ensuring total control over personal data.
-- **Direct API Keys**: The user connects directly to Gemini/Mistral/Groq/OpenRouter using their own API keys, preventing third parties from harvesting or training models on their resumes.
+- **Direct API Keys**: The user connects directly to Cohere, OpenRouter, Groq, Gemini and Mistral using their own API keys, preventing third parties from harvesting or training models on their resumes.
 - **Client Cache**: Uses Zustand to keep loaded leads and profile parameters in memory, avoiding repetitive round-trips to the DB.
 
 ### E. Structured AI Provider Fallbacks

@@ -1,7 +1,7 @@
 # Product Requirements Document (PRD) - OutReach AI
 
 ## 1. Executive Summary
-OutReach AI is a desktop/SaaS tool designed for active job seekers to automate and scale their recruiter outreach. Instead of manually copy-pasting recruiter emails, custom-drafting 50+ cold emails, and sending them one-by-one, OutReach AI does it in bulk. It extracts leads from a PDF document, uses AI (Gemini or Mistral) to craft custom-tailored cover messages referencing recruiter context, and dispatches them with the candidate's resume attached using 1-Click Google OAuth Direct Transport.
+OutReach AI is a desktop/SaaS tool designed for active job seekers to automate and scale their recruiter outreach. Instead of manually copy-pasting recruiter emails, custom-drafting 50+ cold emails and sending them one-by-one, OutReach AI does it in bulk. It extracts leads from a PDF document, screenshot or pasted text, uses a modular 5-provider AI engine (Cohere, OpenRouter, Groq, Gemini and Mistral) to craft tailored cold messages referencing recruiter context and dispatches them with the candidate's resume attached using 1-Click Google OAuth Direct Transport.
 
 ---
 
@@ -21,10 +21,10 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 ### A. Dashboard & Onboarding
 - **Quick Profile Config**: Forms to capture candidate Name, Email, and a detailed Biography (acting as core context for the AI writer).
 - **Resume Upload**: File uploader for the candidate's Resume PDF, which is stored in the database and automatically attached to sent emails.
-- **Leads Uploader**: Unified drag-and-drop file uploader supporting both PDFs and job description images directly from a single container, alongside pasted text and manual entries.
+- **Leads Uploader**: Unified drag-and-drop file uploader supporting both PDFs and job description images directly from a single container, alongside pasted text (with a clickable Detected Emails popover and inline Combine toggle) and manual entries, backed by a portaled viewport feedback toast.
 
 ### B. Recruiter Lead Extractor
-- **Regex & Multimodal Parsers**: Automatically processes recruiter PDFs, pasted text, manual inputs, and images (utilizing Mistral's `pixtral-12b-2409` vision model).
+- **Regex & Multimodal Parsers**: Automatically processes recruiter PDFs, pasted text, manual inputs and images across Cohere Vision (`command-a-vision-07-2025`), OpenRouter, Groq, Gemini and Mistral (`pixtral-12b-2409`).
 - **Context & Entity Capture**: Extracts company names, recruiter names, target job roles, and surrounding context.
 - **DB Persistence**: Saves extracted email records to MongoDB.
 
@@ -32,7 +32,7 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 - **Client Cache (Zustand)**: Prevents redundant database queries on navigation. Profile updates and new leads automatically sync or invalidate cache cleanly across authenticated routes (`/dashboard`, `/contacts`, `/settings`). Note: The root route (`/`) serves as a public-facing 3D landing page for marketing.
 
 ### D. AI Cold Email Personalization
-- **Failover LLM Architecture**: Multi-model fallback engine orchestrating Groq, OpenRouter, Gemini and Mistral with an extended timeout and 8192 token limit.
+- **Modular 5-Provider Failover LLM Architecture (`src/lib/ai/`)**: Isolated provider modules orchestrating Cohere (`command-a-plus-05-2026`), OpenRouter, Groq, Gemini and Mistral with automatic failover, JSON schema sanitization and an interactive **AI Engine Debugger & Status** modal (`/api/ai-diagnostics`).
 - **Universal Tech Role Canonicalization & Track Matching**: Automatically canonicalizes job disciplines (e.g. `Full Stack Developer` <-> `Fullstack Engineer`, `Frontend Developer` <-> `Frontend`, `Backend Developer` <-> `Backend`, `SDE` <-> `Software Engineer`) and supports discipline track matching (`isExactRoleMatch`). Early-career variations (SDE Intern, Software Engineer Trainee, Associate Software Engineer) directly inherit verified templates with zero AI credit consumption and 0ms latency.
 - **Universal Title Case & Grammar Engine**: Automatically normalizes recruiter names to Title Case (`formatRecruiterName`) and sanitizes salutations (e.g. "Hi Prabal,"). Enforces strict prohibition against Oxford commas before coordinating conjunctions ("and", "but", "&") both in AI prompts and post-generation regex sanitizers.
 - **Prompt Engineering**: Custom-tailored prompts that analyze surrounding PDF text blocks, extract recruiter name, company and target job role, writing a human-sounding cold outreach message referencing the candidate bio. It avoids em-dashes and Oxford commas, appending a clean signature footer containing profile links.
@@ -40,7 +40,8 @@ Job searching is a numbers game, but sending generic, duplicate templates to rec
 
 ### E. Interactive Editing & Sender Workspace
 - **Split-Screen Console**: Scrollable contact sidebar list displaying status dots next to a full-featured text editor.
-- **Table Density & Tooltips**: Denser layouts with custom `group-hover` CSS tooltips to view truncated columns without native tooltip delay.
+- **Table Density & Portaled Tooltips**: Denser layouts capping multi-email cells at 2 visible addresses plus a `+N more` pill and portaled viewport hover tooltips (`createPortal`) so neither top nor bottom rows clip.
+- **Dispatch Feedback**: Shows a `<Send />` icon on active dispatching email confirmation toasts.
 - **Manual Adjustments**: Ability to edit the Subject line and Body content of the generated email and save it.
 - **Advanced Filters**: A robust modal containing multi-select target roles (extracted automatically from the DB), extraction date ranges and send-attempt counters to efficiently segment and organize leads over 500+ records.
 - **Sequential Outbound Sender**: Sends emails to recruiters with the resume attached.
