@@ -79,10 +79,12 @@ GOOGLE_REDIRECT_URI=https://your-production-domain.com/api/auth/google/callback
 # Database (Required)
 MONGODB_URI=mongodb+srv://...
 
-# AI Provider Keys (Required)
-MISTRAL_API_KEY=your_key
-GROQ_API_KEY=your_key
+# AI Provider Keys (Configure active providers)
+COHERE_API_KEY=your_key
 OPENROUTER_API_KEY=your_key
+GROQ_API_KEY=your_key
+GEMINI_API_KEY=your_key
+MISTRAL_API_KEY=your_key
 ```
 
 > [!TIP]

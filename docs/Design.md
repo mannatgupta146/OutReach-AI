@@ -1,9 +1,9 @@
-# JobReach AI - Design & UI/UX Guidelines
+# OutReach AI - Design & UI/UX Guidelines
 
-This document outlines the core aesthetic, colors, UI components, and design philosophy driving the JobReach AI interface.
+This document outlines the core aesthetic, colors, UI components and design philosophy driving the OutReach AI interface.
 
 ## 1. Core Philosophy & Aesthetic
-JobReach AI employs a **Premium "Warm Paper" Minimalist** aesthetic. 
+OutReach AI employs a **Premium "Warm Paper" Minimalist** aesthetic. 
 Unlike standard SaaS applications that use stark white backgrounds (`#ffffff`) or generic slate grays, this application uses a meticulously curated palette of warm stone, beige, and royal blue to convey a sense of elegance, focus, and modern productivity.
 
 - **Warmth & Cleanliness**: Emulated through a highly polished, clean off-white ivory background (`#FCFBF8`) and sharp stone text colors.
