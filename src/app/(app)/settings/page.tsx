@@ -1669,7 +1669,7 @@ function SettingsContent() {
                       return (
                         <div
                           key={tpl.id}
-                          className="p-4 bg-white border border-stone-200/90 hover:border-stone-300 rounded-2xl shadow-2xs space-y-3 transition-all"
+                          className="group p-4 sm:p-4.5 bg-white border border-stone-200/85 hover:border-stone-300 rounded-2xl shadow-2xs hover:shadow-sm space-y-3 transition-all"
                         >
                           {/* Top Row: Single Role Badge + Actions */}
                           <div className="flex items-center justify-between gap-3">
@@ -1693,9 +1693,9 @@ function SettingsContent() {
                               <button
                                 type="button"
                                 onClick={() => setExpandedTplId(isExpanded ? null : tpl.id)}
-                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isExpanded
+                                className={`h-8 flex items-center gap-1.5 px-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isExpanded
                                   ? 'bg-secondary text-primary border-card-border shadow-xs'
-                                  : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
+                                  : 'bg-stone-50/90 text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
                                   }`}
                                 title={isExpanded ? 'Hide email body' : 'View email body'}
                               >
@@ -1707,7 +1707,7 @@ function SettingsContent() {
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditRoleModal(tpl)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-stone-700 hover:text-stone-900 bg-stone-50 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer border border-stone-200 text-xs font-bold"
+                                className="h-8 inline-flex items-center gap-1.5 px-2.5 text-stone-700 hover:text-stone-900 bg-stone-50/90 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer border border-stone-200 text-xs font-bold"
                                 title="Edit template"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-stone-500" />
@@ -1723,7 +1723,7 @@ function SettingsContent() {
                                     roleCategory: tpl.roleCategory
                                   })
                                 }
-                                className="p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
+                                className="h-8 w-8 inline-flex items-center justify-center text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
                                 title="Delete template"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1731,23 +1731,30 @@ function SettingsContent() {
                             </div>
                           </div>
 
-                          {/* Middle Row: Prominent Subject Line */}
+                          {/* Middle Row: Framed Email Subject Strip */}
                           {subjectText && (
-                            <div className="flex items-center gap-2 min-w-0 px-0.5">
-                              <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 shrink-0">
-                                Subject:
+                            <div
+                              onClick={() => bodyText && setExpandedTplId(isExpanded ? null : tpl.id)}
+                              title={bodyText ? (isExpanded ? 'Click to collapse body' : 'Click to view email body') : undefined}
+                              className={`flex items-center gap-2.5 px-3 py-2 rounded-xl bg-stone-50/80 border border-stone-200/70 min-w-0 transition-colors ${
+                                bodyText ? 'cursor-pointer hover:bg-stone-50 hover:border-stone-300/80' : ''
+                              }`}
+                            >
+                              <Mail className="w-3.5 h-3.5 text-primary/70 shrink-0" />
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 shrink-0">
+                                Subject
                               </span>
-                              <p className="text-xs sm:text-[13px] font-semibold text-stone-800 truncate">
+                              <span className="h-3 w-px bg-stone-200 shrink-0" />
+                              <p className="text-xs sm:text-[13px] font-semibold text-stone-800 truncate flex-1">
                                 {renderBracketHighlights(subjectText)}
                               </p>
                             </div>
                           )}
 
-                          {/* Bottom Metadata Strip: Resume Attachment (left) & Added Timestamp (right) */}
-                          <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-3 flex-wrap text-[11px] text-stone-500">
-                            <span className="inline-flex items-center gap-1.5 font-medium min-w-0">
-                              <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                          {/* Bottom Metadata Strip: Resume Pill (left) & Timestamp (right) */}
+                          <div className="flex items-center justify-between gap-3 flex-wrap text-[11px] px-0.5">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-stone-100/80 border border-stone-200/60 text-stone-600 font-medium min-w-0">
+                              <FileText className="w-3 h-3 text-stone-400 shrink-0" />
                               <span className="truncate">{tpl.resumeName || 'Default Resume Attached'}</span>
                             </span>
                             {addedLabel && (
@@ -1758,9 +1765,9 @@ function SettingsContent() {
                             )}
                           </div>
 
-                          {/* Expanded View Only: Full Email Body */}
+                          {/* Expanded View Only: Full Email Body Sheet */}
                           {isExpanded && bodyText && (
-                            <div className="pt-3 border-t border-stone-200/70 text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans animate-fade-in">
+                            <div className="p-3.5 rounded-xl bg-stone-50/45 border border-stone-200/70 text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans animate-fade-in">
                               {renderBracketHighlights(bodyText)}
                             </div>
                           )}

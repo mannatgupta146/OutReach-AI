@@ -294,21 +294,21 @@ MONGODB_URI=mongodb+srv://<username>:<password>@cluster0.mongodb.net/jobreach
 GOOGLE_CLIENT_ID=your_google_client_id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your_google_client_secret
 
-# AI API Keys
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-3.8-flash
+# Primary / Cascade AI API Keys
+OPENROUTER_API_KEY=your_openrouter_api_key_here
+OPENROUTER_MODEL=inclusionai/ling-3.2-flash:free
 
-# Optional Fallback (Mistral)
-MISTRAL_API_KEY=your_mistral_api_key_here
-MISTRAL_MODEL=mistral-large-latest
+COHERE_API_KEY=your_cohere_api_key_here
+COHERE_MODEL=command-a-plus-05-2026
 
-# Optional Fallback (Groq)
 GROQ_API_KEY=your_groq_api_key_here
 GROQ_MODEL=openai/gpt-oss-20b
 
-# Optional Fallback (OpenRouter)
-OPENROUTER_API_KEY=your_openrouter_api_key_here
-OPENROUTER_MODEL=openai/gpt-4o`;
+GEMINI_API_KEY=your_gemini_api_key_here
+GEMINI_MODEL=gemini-3.8-flash
+
+MISTRAL_API_KEY=your_mistral_api_key_here
+MISTRAL_MODEL=mistral-medium-latest`;
                         navigator.clipboard.writeText(envString);
                         setCopiedEnv(true);
                         setTimeout(() => setCopiedEnv(false), 2000);
@@ -326,28 +326,31 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                       <div className="text-emerald-400">GOOGLE_CLIENT_ID=<span className="text-stone-300">your_google_client_id.apps.googleusercontent.com</span></div>
                       <div className="text-emerald-400">GOOGLE_CLIENT_SECRET=<span className="text-stone-300">your_google_client_secret</span></div>
                       <br />
-                      <div className="text-stone-500"># AI API Keys</div>
-                      <div className="text-emerald-400">GEMINI_API_KEY=<span className="text-stone-300">your_gemini_api_key_here</span></div>
-                      <div className="text-emerald-400">GEMINI_MODEL=<span className="text-stone-300">gemini-3.8-flash</span></div>
-                      <div className="mt-2 text-stone-500"># Optional Fallback (Mistral)</div>
-                      <div className="text-emerald-400">MISTRAL_API_KEY=<span className="text-stone-300">your_mistral_api_key_here</span></div>
-                      <div className="text-emerald-400">MISTRAL_MODEL=<span className="text-stone-300">mistral-large-latest</span></div>
-                      <div className="mt-2 text-stone-500"># Optional Fallback (Groq)</div>
+                      <div className="text-stone-500"># Primary / Cascade AI API Keys</div>
+                      <div className="text-emerald-400">OPENROUTER_API_KEY=<span className="text-stone-300">your_openrouter_api_key_here</span></div>
+                      <div className="text-emerald-400">OPENROUTER_MODEL=<span className="text-stone-300">inclusionai/ling-3.2-flash:free</span></div>
+                      <div className="mt-2 text-stone-500"># Cohere V2 Chat &amp; Vision</div>
+                      <div className="text-emerald-400">COHERE_API_KEY=<span className="text-stone-300">your_cohere_api_key_here</span></div>
+                      <div className="text-emerald-400">COHERE_MODEL=<span className="text-stone-300">command-a-plus-05-2026</span></div>
+                      <div className="mt-2 text-stone-500"># Groq</div>
                       <div className="text-emerald-400">GROQ_API_KEY=<span className="text-stone-300">your_groq_api_key_here</span></div>
                       <div className="text-emerald-400">GROQ_MODEL=<span className="text-stone-300">openai/gpt-oss-20b</span></div>
-                      <div className="mt-2 text-stone-500"># Optional Fallback (OpenRouter)</div>
-                      <div className="text-emerald-400">OPENROUTER_API_KEY=<span className="text-stone-300">your_openrouter_api_key_here</span></div>
-                      <div className="text-emerald-400">OPENROUTER_MODEL=<span className="text-stone-300">openai/gpt-4o</span></div>
+                      <div className="mt-2 text-stone-500"># Gemini</div>
+                      <div className="text-emerald-400">GEMINI_API_KEY=<span className="text-stone-300">your_gemini_api_key_here</span></div>
+                      <div className="text-emerald-400">GEMINI_MODEL=<span className="text-stone-300">gemini-3.8-flash</span></div>
+                      <div className="mt-2 text-stone-500"># Mistral</div>
+                      <div className="text-emerald-400">MISTRAL_API_KEY=<span className="text-stone-300">your_mistral_api_key_here</span></div>
+                      <div className="text-emerald-400">MISTRAL_MODEL=<span className="text-stone-300">mistral-medium-latest</span></div>
                     </div>
                   </div>
                   <ul className="space-y-2 mt-4 text-stone-600">
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>Get your <strong>Mistral API Key</strong> from <a href="https://console.mistral.ai/" target="_blank" className="text-indigo-600 hover:underline">Mistral AI</a>.</span>
+                      <span>Get your <strong>OpenRouter API Key</strong> from <a href="https://openrouter.ai/keys" target="_blank" className="text-indigo-600 hover:underline">OpenRouter</a>.</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>Get your <strong>Gemini API Key</strong> from <a href="https://aistudio.google.com/" target="_blank" className="text-indigo-600 hover:underline">Google AI Studio</a>.</span>
+                      <span>Get your <strong>Cohere API Key</strong> from <a href="https://dashboard.cohere.com/api-keys" target="_blank" className="text-indigo-600 hover:underline">Cohere Dashboard</a>.</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
@@ -355,11 +358,15 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>Get your <strong>OpenRouter API Key</strong> from <a href="https://openrouter.ai/keys" target="_blank" className="text-indigo-600 hover:underline">OpenRouter</a>.</span>
+                      <span>Get your <strong>Gemini API Key</strong> from <a href="https://aistudio.google.com/" target="_blank" className="text-indigo-600 hover:underline">Google AI Studio</a>.</span>
                     </li>
                     <li className="flex items-start gap-2">
                       <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
-                      <span>You can provide any keys you want! The system runs a <strong>Triple Failover Engine</strong>. It will automatically try your selected engine first and if it fails (e.g. rate limits), it will seamlessly fallback through the remaining engines. All APIs are strictly limited to an extended 45-second timeout and 8192 output tokens to guarantee reliable delivery.</span>
+                      <span>Get your <strong>Mistral API Key</strong> from <a href="https://console.mistral.ai/" target="_blank" className="text-indigo-600 hover:underline">Mistral AI</a>.</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+                      <span>You can configure any combination of keys. The modular <strong>5-Provider Cascade Engine</strong> tries your selected primary model first and fails over seamlessly across OpenRouter, Cohere, Groq, Gemini and Mistral. Open the <strong>AI Engine Debugger</strong> from any AI selector dropdown to test live latency and provider health anytime.</span>
                     </li>
                   </ul>
                 </div>
@@ -373,7 +380,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     {renderSelectionBadge('pipeline')}
                   </div>
                   <p className="text-stone-600 leading-relaxed font-normal">
-                    When you select a recruiter lead, OutReach calls the Next.js API route. The server compiles your biography data and resume hooks, calls the AI failover engine (Mistral, Gemini, Groq, OpenRouter) to generate a personalized email copy based on the job details and caches the draft inside MongoDB. You can review, edit and send it in a single click.
+                    When you trigger email generation, OutReach compiles your biography, role templates and resume hooks, runs the 5-provider AI cascade (OpenRouter, Cohere, Groq, Gemini and Mistral) to craft concise cold outreach aligned to the job context and stores the draft in MongoDB. You can review, edit and send in one click.
                   </p>
                 </div>
               </div>
@@ -429,7 +436,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                         <button
                           onClick={testSmtpConnection}
                           disabled={smtpStatus.loading}
-                          className="w-full max-w-xs py-2.5 bg-stone-900 hover:bg-stone-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 hover:scale-[1.01] shadow-xs"
+                          className="w-full max-w-xs py-2.5 bg-primary hover:bg-primary/95 text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 hover:scale-[1.01] shadow-xs"
                         >
                           {smtpStatus.loading ? (
                             <>
@@ -476,7 +483,7 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                   </div>
                   <div className="space-y-4">
                     <p className="text-base leading-relaxed font-normal text-stone-600">
-                      The cold email generator uses advanced LLMs (Mistral, Gemini, Groq, OpenRouter) to anchor outreach writing. The model matches recruiter context (Job description inputs, company profile) with your credentials. To ensure high-response conversion, structure your biography details.
+                      The cold email generator uses modular multi-provider LLMs (OpenRouter, Cohere, Groq, Gemini and Mistral) to anchor outreach writing. The model pairs recruiter job details with your credentials, target tracks and resume context.
                     </p>
                   </div>
 
@@ -531,16 +538,16 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                     </div>
                     <ul className="space-y-2 list-disc list-inside text-stone-600 leading-relaxed">
                       <li>
-                        <strong className="text-stone-850">Automatic Database Detection:</strong> The Quick Select Category panel automatically scans target roles from your saved leads in MongoDB and displays your actual database job categories.
+                        <strong className="text-stone-850">Dynamic Role Detection &amp; Validation:</strong> Quick Select Categories dynamically group your saved database job roles via <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">classifyRoleCategory</code>, automatically filtering out non-role academic degrees, eligibility labels and bare department names while supporting new valid occupational roles.
                       </li>
                       <li>
-                        <strong className="text-stone-850">Intern &amp; Trainee Consolidation:</strong> Intern, Trainee, Fresher and Co-op titles are automatically mapped into core engineering categories (<code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Software Engineer (SDE)</code> or domain roles), eliminating fragmented standalone intern tags.
+                        <strong className="text-stone-850">Focused Add / Edit Popup Modal:</strong> Clicking <strong>Add Role Template</strong> or <strong>Edit</strong> opens a centered frosted modal without shifting page scroll. Create mode clearly separates selectable unadded roles from a quiet read-only <strong>Already Added</strong> strip and blocks duplicate categories.
                       </li>
                       <li>
-                        <strong className="text-stone-850">Clean Ampersand Naming &amp; Deduplication:</strong> All category tags use clean ampersand titles (e.g. <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">AI &amp; Data Engineer</code>) and strict case-insensitive deduplication for clean UI pills.
+                        <strong className="text-stone-850">Newest-First Cards &amp; Safe Controls:</strong> Templates sort newest-first with <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Added</code> timestamps, highlight <code className="bg-yellow-100 px-1 py-0.5 rounded text-[11px] font-mono">[Placeholder]</code> tags in both View and Edit modes, confirm before deleting and lock phone credentials behind an explicit Edit/Save flow.
                       </li>
                       <li>
-                        <strong className="text-stone-850">On-Demand Refresh:</strong> Click the compact <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Refresh</code> button to re-sync detected categories from your leads database anytime new contacts are added.
+                        <strong className="text-stone-850">On-Demand Sync:</strong> Click <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">Refresh</code> inside Quick Select anytime new leads are imported to update detected categories.
                       </li>
                     </ul>
                   </div>
@@ -748,6 +755,27 @@ OPENROUTER_MODEL=openai/gpt-4o`;
                           If a lead is missing the company name, OutReach AI looks at their business email address (for example, <code className="bg-stone-100 px-1 py-0.5 rounded text-[11px] font-mono">info@createdinam.com</code> &rarr; <strong className="text-stone-800 font-semibold">Createdinam</strong>). If they use a free personal provider like Gmail or Yahoo, it leaves the company name blank and addresses their team naturally without ever calling the company &quot;Gmail&quot;.
                         </p>
                       </div>
+                      {/* Feature 3 */}
+                      <div className="bg-white border border-stone-200/80 rounded-lg p-3.5 space-y-1.5 shadow-2xs">
+                        <div className="font-bold text-stone-800 text-xs flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          Filters Academic &amp; Non-Role Noise
+                        </div>
+                        <p className="text-[12px] text-stone-600 leading-relaxed">
+                          Automatically separates fused TitleCase words from PDF/OCR wraps while filtering out academic degree or bare department phrases lacking an occupational job noun before saving leads.
+                        </p>
+                      </div>
+
+                      {/* Feature 4 */}
+                      <div className="bg-white border border-stone-200/80 rounded-lg p-3.5 space-y-1.5 shadow-2xs">
+                        <div className="font-bold text-stone-800 text-xs flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          Strict Cold Email Formatting
+                        </div>
+                        <p className="text-[12px] text-stone-600 leading-relaxed">
+                          Enforces crisp outreach under 150 words using plain ASCII English, standard hyphens, zero semicolons, zero Oxford commas and natural greetings without generic &quot;Hi Hiring Team&quot; or &quot;your company&quot; boilerplate.
+                        </p>
+                      </div>
                     </div>
 
                     {/* Safety Banner */}
@@ -782,15 +810,14 @@ OPENROUTER_MODEL=openai/gpt-4o`;
 
                   <div className="border border-card-border rounded-xl p-4.5 space-y-3 bg-stone-50/50 text-sm">
                     <div>
-                      <strong className="text-stone-800">Subject:</strong> Pitching Full-Stack Capabilities - [Recruiter Name | Role Name]
+                      <strong className="text-stone-800">Subject:</strong> [Role Name] Opportunity - [Your Name]
                     </div>
                     <div className="h-px bg-card-border" />
                     <div className="space-y-2 text-stone-650 leading-relaxed font-sans">
                       <p>Hi [Recruiter Name],</p>
-                      <p>I noticed you are hiring for the [Role Name] position at [Company]. I wanted to reach out because my background building high-traffic cloud systems aligns directly with your technical stack requirements...</p>
-                      <p>At my previous role, I optimized database query operations reducing API latencies by 30%. I would love to bring these capabilities to [Company].</p>
-                      <p>I have attached my resume to this email. Looking forward to discussing this role further.</p>
-                      <p>Best regards,<br />[Your Name]<br />[Signature Links]</p>
+                      <p>I noticed your team is looking for a [Role Name] at [Company] and wanted to reach out. My background spans scalable full-stack web systems, cloud APIs and production TypeScript tooling.</p>
+                      <p>Previously I reduced query latency by 30% across high-traffic services and shipped end-to-end product features. I would welcome the opportunity to discuss how my background fits your team or complete an initial technical assessment. Would you be open to exploring next steps?</p>
+                      <p>Best regards,<br />[Your Name]<br /><br />[Phone Number]<br /><br />[Signature Links]</p>
                     </div>
                   </div>
                 </div>
