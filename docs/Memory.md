@@ -6,6 +6,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ## 1. Technical Design Decisions
 
+### A-22. Explicit Edit-Lock & Snapshot Rollback for Settings Phone Credentials
+- **Decision**: Converted the Settings phone field in [`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/settings/page.tsx) to a read-only locked display by default with an **Edit** button, buffering edits via `applyLocalPhoneDraft` and `phoneSnapshot` until confirmed with **Save** (or reverted via **Cancel**).
+- **Rationale**: A permanently open input paired with a one-click `X` clear button and per-keystroke debounced persistence allowed accidental clicks or stray keystrokes to overwrite or delete the candidate's signature phone number immediately. Deferring persistence until explicit **Save** confirmation (while supporting `Cancel` and `Escape` rollback) prevents unintended data loss.
+
 ### A-21. Flat Single-Card Hierarchy Across Settings Tabs
 - **Decision**: Flattened all 5 tabs (`profile`, `bio`, `links`, `template`, `roleTemplates`) in [`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/settings/page.tsx) by eliminating redundant inner bordered white cards (`bg-white rounded-2xl border shadow-2xs`) and multi-layer wrapper boxes inside the outer `.glass-panel` container, replacing them with semantic `<section>` elements separated by subtle `border-t border-stone-200/80` dividers.
 - **Rationale**: Stacking bordered cards inside a bordered `.glass-panel` created repetitive nested boxes ("div inside div inside div"), wasted horizontal/vertical padding and added visual clutter across every Settings view. Keeping one outer wizard surface with crisp divider lines preserves visual grouping while significantly improving readability and layout density.
