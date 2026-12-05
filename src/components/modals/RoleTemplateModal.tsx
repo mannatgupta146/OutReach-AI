@@ -94,14 +94,14 @@ export default function RoleTemplateModal({
         setDraft({
           id: initialTemplate.id,
           name: initialTemplate.name || '',
-          roleCategory: initialTemplate.roleCategory || 'Backend',
+          roleCategory: initialTemplate.roleCategory || '',
           subject: initialTemplate.subject || '',
           template: initialTemplate.template || ''
         });
       } else {
         setDraft({
           name: '',
-          roleCategory: 'Backend',
+          roleCategory: '',
           subject: '',
           template: ''
         });
@@ -120,35 +120,55 @@ export default function RoleTemplateModal({
 
   if (!isOpen || !mounted) return null;
 
-  const isEditingExisting = Boolean(draft.id);
+  const isEditingExisting = mode === 'edit' && Boolean(draft.id);
+
+  const isCategoryAlreadyAdded = (category: string) =>
+    savedTemplates.some(
+      (t) =>
+        t.id !== draft.id &&
+        normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(category)
+    );
+
+  const availableCategories = quickSelectCategories.filter((label) => !isCategoryAlreadyAdded(label));
+
+  const alreadyAddedCategories = (() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const candidates = [
+      ...quickSelectCategories.filter((label) => isCategoryAlreadyAdded(label)),
+      ...savedTemplates.map((t) => t.roleCategory).filter(Boolean)
+    ];
+    for (const label of candidates) {
+      const key = normalizeCategoryKey(label);
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        list.push(label);
+      }
+    }
+    return list;
+  })();
 
   const handleSelectQuickCategory = (category: string) => {
-    const existing = savedTemplates.find(
-      (t) => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(category)
-    );
-    if (existing) {
-      setDraft({
-        id: existing.id,
-        name: existing.name || `${category} Resume Template`,
-        roleCategory: existing.roleCategory || category,
-        subject: existing.subject || '',
-        template: existing.template || existing.bioHook || ''
-      });
-    } else {
-      setDraft((prev) => ({
-        ...prev,
-        id: mode === 'edit' ? prev.id : undefined,
-        roleCategory: category,
-        name: `${category} Resume Template`,
-        subject: `${category} Role Opportunity - ${candidateName || 'Mannat Gupta'}`,
-        template: prev.id ? '' : prev.template
-      }));
+    // Already-added categories are locked in Create mode; edit them from their saved template card.
+    if (isCategoryAlreadyAdded(category)) {
+      return;
     }
+    setDraft((prev) => ({
+      ...prev,
+      id: mode === 'edit' ? prev.id : undefined,
+      roleCategory: category,
+      name: `${category} Resume Template`,
+      subject: `${category} Role Opportunity - ${candidateName || 'Mannat Gupta'}`
+    }));
     setModalError('');
   };
 
   const handleGenerate = async () => {
-    const category = draft.roleCategory.trim() || 'Backend';
+    const category = draft.roleCategory.trim();
+    if (!category) {
+      setModalError('Select an unadded Quick Select category or type a new Role Category first.');
+      return;
+    }
     setIsGenerating(true);
     setModalError('');
     try {
@@ -184,10 +204,24 @@ export default function RoleTemplateModal({
   };
 
   const handleSubmit = async () => {
-    const finalCategory = draft.roleCategory.trim() || 'Backend';
+    const finalCategory = draft.roleCategory.trim();
+    if (!finalCategory) {
+      setModalError('Please select a new category or enter a Role Category.');
+      return;
+    }
     if (isNonTechnicalOrHr(finalCategory)) {
       setModalError(
         'Targeted resume templates are meant for candidate tech roles (e.g. Backend, Frontend, Fullstack, AI/ML, DevOps), not HR or Recruiter titles.'
+      );
+      return;
+    }
+
+    const duplicate = savedTemplates.find(
+      (t) => t.id !== draft.id && normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(finalCategory)
+    );
+    if (duplicate) {
+      setModalError(
+        `"${duplicate.roleCategory}" is already added. Close this modal and click Edit on that saved template card to update it.`
       );
       return;
     }
@@ -255,10 +289,10 @@ export default function RoleTemplateModal({
             </div>
           )}
 
-          {/* Quick Select Category Pills (in Create mode) */}
+          {/* Quick Select Category Pills (Create mode only: separates available picks from saved roles) */}
           {mode === 'create' && (
-            <div className="space-y-2 pb-2 border-b border-stone-100">
-              <div className="flex items-center justify-between">
+            <div className="space-y-3 pb-3 border-b border-stone-100">
+              <div className="flex items-center justify-between gap-2">
                 <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
                   Quick Select Category
                 </label>
@@ -266,38 +300,63 @@ export default function RoleTemplateModal({
                   type="button"
                   onClick={onRefreshRoles}
                   disabled={isRefreshingRoles}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 border border-stone-200/80 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 border border-stone-200/80 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 shrink-0"
                 >
                   <RefreshCw className={`w-3 h-3 ${isRefreshingRoles ? 'animate-spin text-primary' : ''}`} />
                   <span>{isRefreshingRoles ? 'Refreshing...' : 'Refresh'}</span>
                 </button>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
-                {quickSelectCategories.map((label) => {
-                  const isSelected = normalizeCategoryKey(draft.roleCategory) === normalizeCategoryKey(label);
-                  const isSaved = savedTemplates.some(
-                    (t) => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(label)
-                  );
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => handleSelectQuickCategory(label)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center gap-1 ${
-                        isSelected
-                          ? 'bg-stone-900 text-white border-stone-900'
-                          : isSaved
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                            : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100'
-                      }`}
-                    >
-                      {isSaved && <Check className={`w-3 h-3 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
-                      <span>{label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {availableCategories.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {availableCategories.map((label) => {
+                    const isSelected = normalizeCategoryKey(draft.roleCategory) === normalizeCategoryKey(label);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        onClick={() => handleSelectQuickCategory(label)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                          isSelected
+                            ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                            : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50 hover:border-stone-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-stone-500">
+                  All detected role categories already have templates. Enter a custom Role Category below.
+                </p>
+              )}
+
+              {alreadyAddedCategories.length > 0 && (
+                <div className="pt-2.5 border-t border-stone-100/80 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
+                      Already Added ({alreadyAddedCategories.length})
+                    </span>
+                    <span className="text-[11px] text-stone-400">
+                      Edit existing roles from the Saved Templates list
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {alreadyAddedCategories.map((label) => (
+                      <span
+                        key={label}
+                        title={`${label} already has a saved template`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-stone-100/90 border border-stone-200/70 text-[11px] font-medium text-stone-500 select-none"
+                      >
+                        <Check className="w-3 h-3 text-emerald-600/80 shrink-0" />
+                        <span>{label}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

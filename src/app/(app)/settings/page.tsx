@@ -545,26 +545,37 @@ function SettingsContent() {
 
   const normalizeCategoryKey = (cat?: string): string => {
     if (!cat) return '';
-    const lower = cat.toLowerCase().trim();
-    if (lower.includes('fullstack') || lower.includes('full stack') || lower.includes('full-stack')) return 'fullstack engineer';
-    if (lower.includes('frontend') || lower.includes('front-end') || lower.includes('front end')) return 'frontend developer';
-    if (lower.includes('backend') || lower.includes('back-end') || lower.includes('back end')) return 'backend engineer';
-    if (lower.includes('ai') || lower.includes('data') || lower.includes('machine learning')) return 'ai & data engineer';
-    if (lower.includes('devops') || lower.includes('cloud')) return 'devops & cloud engineer';
-    if (lower.includes('qa') || lower.includes('testing')) return 'qa & test engineer';
-    if (lower.includes('mobile') || lower.includes('ios') || lower.includes('android')) return 'mobile developer';
-    if (lower.includes('sde') || lower.includes('swe') || lower.includes('software')) return 'software engineer (sde)';
-    return lower;
+    return (classifyRoleCategory(cat) || cat).toLowerCase().trim();
   };
 
+  const quickSelectCategoryList = useMemo(() => {
+    return detectedDbRoles.length > 0
+      ? detectedDbRoles.map(({ role }) => role)
+      : [
+          'Backend Engineer',
+          'Frontend Developer',
+          'Fullstack Engineer',
+          'DevOps & Cloud Engineer',
+          'AI & Data Engineer',
+          'Mobile Developer',
+          'QA & Test Engineer'
+        ];
+  }, [detectedDbRoles]);
+
   const handleOpenCreateRoleModal = () => {
+    const firstAvailableCategory =
+      quickSelectCategoryList.find(
+        (cat) => !resumeTemplates.some((t) => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(cat))
+      ) || '';
     setRoleModalState({
       isOpen: true,
       mode: 'create',
       initialTemplate: {
-        roleCategory: 'Backend',
-        name: 'Backend Resume Template',
-        subject: `Backend Role Opportunity - ${profile.name || 'Mannat Gupta'}`,
+        roleCategory: firstAvailableCategory,
+        name: firstAvailableCategory ? `${firstAvailableCategory} Resume Template` : '',
+        subject: firstAvailableCategory
+          ? `${firstAvailableCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`
+          : '',
         template: ''
       }
     });
@@ -587,7 +598,13 @@ function SettingsContent() {
   const handleSaveRoleTemplateFromModal = async (
     draft: RoleTemplateDraft
   ): Promise<{ ok: boolean; error?: string }> => {
-    const finalCategory = draft.roleCategory.trim() || 'Backend';
+    const finalCategory = draft.roleCategory.trim();
+    if (!finalCategory) {
+      return {
+        ok: false,
+        error: 'Please enter or select a new Role Category.'
+      };
+    }
     const finalName = draft.name.trim() || `${finalCategory} Email & Resume Template`;
     const finalSubject =
       draft.subject.trim() || `${finalCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`;
@@ -601,9 +618,17 @@ function SettingsContent() {
       };
     }
 
-    const targetId =
-      draft.id ||
-      resumeTemplates.find((t) => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(finalCategory))?.id;
+    const duplicate = resumeTemplates.find(
+      (t) => t.id !== draft.id && normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(finalCategory)
+    );
+    if (duplicate) {
+      return {
+        ok: false,
+        error: `"${duplicate.roleCategory}" is already added. Close this modal and click Edit on that saved template card to update it.`
+      };
+    }
+
+    const targetId = draft.id;
 
     let updatedTemplates;
     if (targetId) {
@@ -1710,11 +1735,7 @@ function SettingsContent() {
         isOpen={roleModalState.isOpen}
         mode={roleModalState.mode}
         initialTemplate={roleModalState.initialTemplate}
-        quickSelectCategories={
-          detectedDbRoles.length > 0
-            ? detectedDbRoles.map(({ role }) => role)
-            : ['Backend', 'Frontend', 'Fullstack', 'DevOps & Cloud', 'AI & Data', 'Mobile', 'QA & Testing']
-        }
+        quickSelectCategories={quickSelectCategoryList}
         savedTemplates={resumeTemplates}
         normalizeCategoryKey={normalizeCategoryKey}
         isRefreshingRoles={isRefreshingDbRoles}

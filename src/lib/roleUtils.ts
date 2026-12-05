@@ -541,6 +541,14 @@ export const classifyRoleCategory = (rawRole?: string | null): string | null => 
     return 'Business & Operations';
   }
 
+  // Dynamically preserve any new valid occupational role outside core buckets (stripping seniority modifiers)
+  if (OCCUPATIONAL_HEAD_NOUN_REGEX.test(clean)) {
+    const cleanedCustom = cleanSeniorityPrefixes(clean);
+    if (cleanedCustom && cleanedCustom.split(/\s+/).length <= 4) {
+      return cleanedCustom;
+    }
+  }
+
   return null;
 };
 

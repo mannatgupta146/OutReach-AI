@@ -639,6 +639,9 @@ test('sanitizeTargetRole and classifyRoleCategory reject non-role descriptors wh
   assert.equal(roleUtils.classifyRoleCategory('Senior React Frontend Developer'), 'Frontend Developer');
   assert.equal(roleUtils.classifyRoleCategory('Backend Node.js Engineer'), 'Backend Engineer');
   assert.equal(roleUtils.classifyRoleCategory('Graduate Software Engineer'), 'Software Engineer (SDE)');
+  // Dynamic fallback preserves newly added valid occupational roles outside fixed buckets
+  assert.equal(roleUtils.classifyRoleCategory('Senior Solutions Architect'), 'Solutions Architect');
+  assert.equal(roleUtils.classifyRoleCategory('Technical Writer'), 'Technical Writer');
 });
 
 
