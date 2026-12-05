@@ -1,6 +1,32 @@
 'use client';
 
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef } from 'react';
+
+/**
+ * Splits text on bracketed placeholder tokens (default `[Placeholder]`) and wraps
+ * each token in yellow highlight styling matching `HighlightedTextarea`.
+ */
+export const renderBracketHighlights = (
+  text: string,
+  options?: { highlightRegex?: RegExp; transparentText?: boolean }
+) => {
+  if (typeof text !== 'string') return null;
+  const regex = options?.highlightRegex ?? /\[(.*?)\]/g;
+  const parts = text.split(regex);
+  const markClass = options?.transparentText
+    ? 'bg-yellow-200 border-b-2 border-yellow-400 text-transparent rounded-sm px-0.5'
+    : 'bg-yellow-200 border-b-2 border-yellow-400 text-stone-900 rounded-sm px-0.5';
+
+  return parts.map((part, i) =>
+    i % 2 === 0 ? (
+      <span key={i}>{part}</span>
+    ) : (
+      <mark key={i} className={markClass}>
+        [{part}]
+      </mark>
+    )
+  );
+};
 
 interface HighlightedTextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   value: string;
@@ -28,30 +54,10 @@ export default function HighlightedTextarea({
 
   const renderHighlights = (text: string) => {
     if (typeof text !== 'string') return null;
-    // Split text by the regex, keeping the delimiters
-    const parts = text.split(highlightRegex);
-    
-    // When capturing groups are used in split, they appear in the result array.
-    // e.g. text.split(/\[(.*?)\]/) => ["Hi ", "Recruiter Name", ", hope..."]
-    // So even indices are normal text, odd indices are the matched content inside the brackets.
-    
-    const result = [];
-    for (let i = 0; i < parts.length; i++) {
-      if (i % 2 === 0) {
-        result.push(<span key={i}>{parts[i]}</span>);
-      } else {
-        result.push(
-          <mark key={i} className="bg-yellow-200 border-b-2 border-yellow-400 text-transparent rounded-sm px-0.5">
-            [{parts[i]}]
-          </mark>
-        );
-      }
-    }
-    
-    // Ensure there is an empty space or break at the end so the backdrop matches height perfectly when typing new lines
+    // Ensure a trailing break so backdrop height matches when typing new lines
     return (
       <>
-        {result}
+        {renderBracketHighlights(text, { highlightRegex, transparentText: true })}
         <br />
       </>
     );

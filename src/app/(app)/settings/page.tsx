@@ -33,8 +33,9 @@ import {
   Search
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
-import HighlightedTextarea from '@/components/HighlightedTextarea';
+import HighlightedTextarea, { renderBracketHighlights } from '@/components/HighlightedTextarea';
 import RoleTemplateModal, { type RoleTemplateDraft } from '@/components/modals/RoleTemplateModal';
+import ConfirmModal from '@/components/ConfirmModal';
 import { isHRRole, isNonTechnicalOrHr, classifyRoleCategory } from '@/lib/roleUtils';
 
 const PHONE_COUNTRIES = [
@@ -365,6 +366,11 @@ function SettingsContent() {
     bioHook?: string;
   }[]>([]);
   const [expandedTplId, setExpandedTplId] = useState<string | null>(null);
+  const [pendingDeleteTemplate, setPendingDeleteTemplate] = useState<{
+    id: string;
+    name: string;
+    roleCategory: string;
+  } | null>(null);
   const [roleModalState, setRoleModalState] = useState<{
     isOpen: boolean;
     mode: 'create' | 'edit';
@@ -582,6 +588,9 @@ function SettingsContent() {
   };
 
   const handleOpenEditRoleModal = (tpl: any) => {
+    const defaultRoleSubject = tpl.roleCategory
+      ? `${tpl.roleCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`
+      : '';
     setRoleModalState({
       isOpen: true,
       mode: 'edit',
@@ -589,7 +598,7 @@ function SettingsContent() {
         id: tpl.id,
         name: tpl.name || '',
         roleCategory: tpl.roleCategory || 'Backend',
-        subject: tpl.subject || '',
+        subject: tpl.subject?.trim() || defaultRoleSubject,
         template: tpl.template || tpl.bioHook || ''
       }
     });
@@ -698,11 +707,21 @@ function SettingsContent() {
   const handleDeleteRoleTemplate = async (id: string) => {
     const updated = resumeTemplates.filter(t => t.id !== id);
     setResumeTemplates(updated);
+    if (expandedTplId === id) {
+      setExpandedTplId(null);
+    }
 
     try {
+      const cleanNum = (profile.phoneNumber || '').replace(/\D/g, '');
+      const activeCode = profile.phoneCountryCode || '+91';
+      const cleanPhone = cleanNum ? `${activeCode} ${cleanNum}`.trim() : (profile.phone || '');
+
       const formData = new FormData();
       formData.append('name', profile.name);
       formData.append('email', profile.email);
+      formData.append('phone', cleanPhone);
+      formData.append('phoneCountryCode', activeCode);
+      formData.append('phoneNumber', cleanNum);
       formData.append('bio', profile.bio);
       formData.append('targetRole', profile.targetRole);
       formData.append('defaultSubject', profile.defaultSubject || '');
@@ -885,6 +904,7 @@ function SettingsContent() {
           defaultTemplate: data.profile.defaultTemplate || '',
           resumeName: data.profile.resumeName,
           hasResume: data.profile.hasResume,
+          resumeTemplates: data.profile.resumeTemplates || resumeTemplates,
           links: updatedLinks,
           hasGmailConnected: data.profile.hasGmailConnected ?? profile.hasGmailConnected,
           authProvider: data.profile.authProvider || profile.authProvider || 'google'
@@ -1649,7 +1669,13 @@ function SettingsContent() {
 
                               <button
                                 type="button"
-                                onClick={() => handleDeleteRoleTemplate(tpl.id)}
+                                onClick={() =>
+                                  setPendingDeleteTemplate({
+                                    id: tpl.id,
+                                    name: tpl.name || `${tpl.roleCategory} Resume Template`,
+                                    roleCategory: tpl.roleCategory
+                                  })
+                                }
                                 className="p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
                                 title="Delete template"
                               >
@@ -1658,16 +1684,18 @@ function SettingsContent() {
                             </div>
                           </div>
 
-                          {tpl.subject && (
+                          {(tpl.subject?.trim() || tpl.roleCategory) && (
                             <p className="text-xs font-medium text-stone-700 truncate pt-1 border-t border-stone-200/60">
                               <span className="text-stone-400 font-bold uppercase tracking-wider text-[10px] mr-2">Subject:</span>
-                              {tpl.subject}
+                              {renderBracketHighlights(
+                                tpl.subject?.trim() || `${tpl.roleCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`
+                              )}
                             </p>
                           )}
 
                           {isExpanded && (tpl.template || tpl.bioHook) && (
                             <div className="pt-2.5 border-t border-stone-200/70 text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans animate-fade-in">
-                              {tpl.template || tpl.bioHook}
+                              {renderBracketHighlights(tpl.template || tpl.bioHook || '')}
                             </div>
                           )}
                         </div>
@@ -1747,6 +1775,28 @@ function SettingsContent() {
         links={links}
         onClose={() => setRoleModalState(prev => ({ ...prev, isOpen: false }))}
         onSave={handleSaveRoleTemplateFromModal}
+      />
+
+      {/* Delete Role Template Confirmation Modal */}
+      <ConfirmModal
+        isOpen={Boolean(pendingDeleteTemplate)}
+        intent="destructive"
+        title="Delete Role Template"
+        message={
+          pendingDeleteTemplate
+            ? `Are you sure you want to delete "${pendingDeleteTemplate.name}" (${pendingDeleteTemplate.roleCategory})? This action cannot be undone.`
+            : ''
+        }
+        confirmText="Delete Template"
+        cancelText="Cancel"
+        onCancel={() => setPendingDeleteTemplate(null)}
+        onConfirm={() => {
+          if (pendingDeleteTemplate) {
+            const targetId = pendingDeleteTemplate.id;
+            setPendingDeleteTemplate(null);
+            handleDeleteRoleTemplate(targetId);
+          }
+        }}
       />
 
       {/* Portaled Viewport Notification Toast (always visible regardless of scroll position) */}

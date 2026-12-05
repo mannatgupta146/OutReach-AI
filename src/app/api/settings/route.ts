@@ -44,9 +44,11 @@ export async function GET() {
         id: t.id || t._id?.toString(),
         name: t.name,
         roleCategory: t.roleCategory,
+        subject: t.subject || '',
+        template: t.template || t.bioHook || '',
         resumeName: t.resumeName,
         hasResume: !!t.resumeBase64,
-        bioHook: t.bioHook || ''
+        bioHook: t.bioHook || t.template || ''
       })),
       defaultSubject: profile.defaultSubject || '',
       defaultTemplate: profile.defaultTemplate || '',
@@ -113,8 +115,9 @@ export async function POST(req: NextRequest) {
         const templatesData = JSON.parse(resumeTemplatesRaw);
         profile.resumeTemplates = templatesData.map((t: any) => ({
           ...t,
-          template: deduplicateEmailBody(t.template || ''),
-          bioHook: deduplicateEmailBody(t.bioHook || '')
+          subject: stripPreConjunctionCommas(t.subject || ''),
+          template: deduplicateEmailBody(t.template || t.bioHook || ''),
+          bioHook: deduplicateEmailBody(t.bioHook || t.template || '')
         }));
       } catch (err) {
         console.error('Failed to parse resumeTemplates JSON:', err);
@@ -151,10 +154,10 @@ export async function POST(req: NextRequest) {
           name: t.name,
           roleCategory: t.roleCategory,
           subject: t.subject || '',
-          template: t.template || '',
+          template: t.template || t.bioHook || '',
           resumeName: t.resumeName,
           hasResume: !!t.resumeBase64,
-          bioHook: t.bioHook || ''
+          bioHook: t.bioHook || t.template || ''
         })),
         defaultSubject: profile.defaultSubject || '',
         defaultTemplate: profile.defaultTemplate || '',
