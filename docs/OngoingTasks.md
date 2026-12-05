@@ -12,6 +12,21 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 96. Portaled Role Template Add/Edit Modal & Saved-First Layout
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - Editing or adding role templates inside the page flow caused scrolling/layout shifts where new forms opened below the list or moved surrounding elements on button press.
+  - **Implementation ([`src/components/modals/RoleTemplateModal.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/modals/RoleTemplateModal.tsx) & [`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/settings/page.tsx))**:
+    - Extracted a dedicated portaled `RoleTemplateModal` (`createPortal(..., document.body)`) handling both **Add Role Template** and **Edit Role Template** directly in the center of the viewport with zero page scroll or layout shift.
+    - Included Quick Select Category pills (highlighting saved categories), Role Category/Title fields, Subject Line, `HighlightedTextarea` body editor, `<AISelector />` + AI generation controls and inline error handling.
+    - Simplified `5. Role Resumes` to display **Saved Role Templates** cleanly with **Add Role Template**, **View / Hide**, **Edit** and **Delete** buttons.
+    - Portaled Settings feedback messages (`profileMessage`) via `createPortal(..., document.body)` so save confirmations remain visible at any scroll depth.
+  - **Verification**:
+    - `./node_modules/.bin/tsc --noEmit` verified clean with 0 errors.
+- **Tech Stack**: Next.js 16, React Portals (`react-dom`), TypeScript, Tailwind CSS v4.
+
+---
+
 ### 95. Guarded Edit-Lock Mode for Candidate Phone Number in Settings
 - **What was done**:
   - **Symptom / User Feedback**:

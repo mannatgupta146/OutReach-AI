@@ -6,6 +6,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ## 1. Technical Design Decisions
 
+### A-23. Dedicated RoleTemplateModal (`createPortal`) for Add & Edit Flows
+- **Decision**: Extracted [`src/components/modals/RoleTemplateModal.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/components/modals/RoleTemplateModal.tsx) (`createPortal(..., document.body)`), simplified `5. Role Resumes` in [`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/settings/page.tsx) to list saved templates with **Add Role Template** / **Edit** triggers opening the modal, and portaled `profileMessage` notifications.
+- **Rationale**: In-page forms (whether placed above or below the saved templates list, or expanded inline) caused off-screen jumps and pushed surrounding page elements whenever users clicked Add or Edit. A focused, portaled modal handles both creation and editing immediately in the center of the viewport with zero layout shift while keeping `settings/page.tsx` cleaner per component extraction rules.
+
 ### A-22. Explicit Edit-Lock & Snapshot Rollback for Settings Phone Credentials
 - **Decision**: Converted the Settings phone field in [`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/settings/page.tsx) to a read-only locked display by default with an **Edit** button, buffering edits via `applyLocalPhoneDraft` and `phoneSnapshot` until confirmed with **Save** (or reverted via **Cancel**).
 - **Rationale**: A permanently open input paired with a one-click `X` clear button and per-keystroke debounced persistence allowed accidental clicks or stray keystrokes to overwrite or delete the candidate's signature phone number immediately. Deferring persistence until explicit **Save** confirmation (while supporting `Cancel` and `Escape` rollback) prevents unintended data loss.

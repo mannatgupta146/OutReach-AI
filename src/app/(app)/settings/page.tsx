@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useRef, Suspense } from 'react';
+import { createPortal } from 'react-dom';
 import { useSearchParams } from 'next/navigation';
 import { useAppStore } from '@/store/appStore';
 import {
@@ -33,6 +34,7 @@ import {
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
+import RoleTemplateModal, { type RoleTemplateDraft } from '@/components/modals/RoleTemplateModal';
 import { isHRRole, isNonTechnicalOrHr } from '@/lib/roleUtils';
 
 const PHONE_COUNTRIES = [
@@ -331,8 +333,25 @@ function SettingsContent() {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState({ text: '', type: '' });
+  const [mounted, setMounted] = useState(false);
+  const toastTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [generatingTemplate, setGeneratingTemplate] = useState(false);
-  const [generatingBioHook, setGeneratingBioHook] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    return () => {
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    if (profileMessage.text && profileMessage.type === 'success') {
+      toastTimeoutRef.current = setTimeout(() => {
+        setProfileMessage({ text: '', type: '' });
+      }, 5000);
+    }
+  }, [profileMessage]);
 
   // Role Templates State
   const [resumeTemplates, setResumeTemplates] = useState<{
@@ -345,13 +364,12 @@ function SettingsContent() {
     isDefault?: boolean;
     bioHook?: string;
   }[]>([]);
-  const [editingTplId, setEditingTplId] = useState<string | null>(null);
   const [expandedTplId, setExpandedTplId] = useState<string | null>(null);
-  const [newTplName, setNewTplName] = useState('');
-  const [newTplCategory, setNewTplCategory] = useState('Backend');
-  const [newTplSubject, setNewTplSubject] = useState('');
-  const [newTplTemplate, setNewTplTemplate] = useState('');
-  const [newTplBioHook, setNewTplBioHook] = useState('');
+  const [roleModalState, setRoleModalState] = useState<{
+    isOpen: boolean;
+    mode: 'create' | 'edit';
+    initialTemplate: RoleTemplateDraft | null;
+  }>({ isOpen: false, mode: 'create', initialTemplate: null });
 
   const [isRefreshingDbRoles, setIsRefreshingDbRoles] = useState(false);
 
@@ -445,8 +463,16 @@ function SettingsContent() {
     }
 
     if (catParam) {
-      setNewTplCategory(catParam);
-      setNewTplName(`${catParam} Resume Template`);
+      setRoleModalState({
+        isOpen: true,
+        mode: 'create',
+        initialTemplate: {
+          roleCategory: catParam,
+          name: `${catParam} Resume Template`,
+          subject: `${catParam} Role Opportunity - ${profile.name || 'Mannat Gupta'}`,
+          template: ''
+        }
+      });
     }
     const gmailConnectedParam = searchParams?.get('gmail_connected');
     const errorParam = searchParams?.get('error');
@@ -567,58 +593,83 @@ function SettingsContent() {
     return lower;
   };
 
-  const handleSelectCategory = (category: string) => {
-    setNewTplCategory(category);
-    const existingTpl = resumeTemplates.find(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(category));
-    if (existingTpl) {
-      handleEditRoleTemplate(existingTpl);
-      setExpandedTplId(existingTpl.id);
-    } else {
-      setEditingTplId(null);
-      setNewTplName(`${category} Resume Template`);
-      setNewTplSubject(`${category} Role Opportunity - ${profile.name || 'Mannat Gupta'}`);
-      setNewTplTemplate('');
-      setNewTplBioHook('');
-    }
+  const handleOpenCreateRoleModal = () => {
+    setRoleModalState({
+      isOpen: true,
+      mode: 'create',
+      initialTemplate: {
+        roleCategory: 'Backend',
+        name: 'Backend Resume Template',
+        subject: `Backend Role Opportunity - ${profile.name || 'Mannat Gupta'}`,
+        template: ''
+      }
+    });
   };
 
-  const handleAddRoleTemplate = async () => {
-    const finalCategory = newTplCategory.trim() || 'Backend';
-    const finalName = newTplName.trim() || `${finalCategory} Email & Resume Template`;
-    const finalSubject = newTplSubject.trim() || `${finalCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`;
-    const finalTemplate = newTplTemplate.trim() || newTplBioHook.trim();
+  const handleOpenEditRoleModal = (tpl: any) => {
+    setRoleModalState({
+      isOpen: true,
+      mode: 'edit',
+      initialTemplate: {
+        id: tpl.id,
+        name: tpl.name || '',
+        roleCategory: tpl.roleCategory || 'Backend',
+        subject: tpl.subject || '',
+        template: tpl.template || tpl.bioHook || ''
+      }
+    });
+  };
+
+  const handleSaveRoleTemplateFromModal = async (
+    draft: RoleTemplateDraft
+  ): Promise<{ ok: boolean; error?: string }> => {
+    const finalCategory = draft.roleCategory.trim() || 'Backend';
+    const finalName = draft.name.trim() || `${finalCategory} Email & Resume Template`;
+    const finalSubject =
+      draft.subject.trim() || `${finalCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`;
+    const finalTemplate = draft.template.trim();
 
     if (isNonTechnicalOrHr(finalCategory)) {
-      setProfileMessage({ text: 'Targeted resume templates are meant for candidate tech roles (e.g. Backend, Frontend, Fullstack, AI/ML, DevOps), not HR or Recruiter titles.', type: 'error' });
-      return;
+      return {
+        ok: false,
+        error:
+          'Targeted resume templates are meant for candidate tech roles (e.g. Backend, Frontend, Fullstack, AI/ML, DevOps), not HR or Recruiter titles.'
+      };
     }
+
+    const targetId =
+      draft.id ||
+      resumeTemplates.find((t) => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(finalCategory))?.id;
 
     let updatedTemplates;
-    const targetId = editingTplId || resumeTemplates.find(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(finalCategory))?.id;
     if (targetId) {
-      updatedTemplates = resumeTemplates.map(t => t.id === targetId ? {
-        ...t,
-        name: finalName,
-        roleCategory: finalCategory,
-        subject: finalSubject,
-        template: finalTemplate,
-        bioHook: finalTemplate,
-        resumeName: resumeFile ? resumeFile.name : (t.resumeName || 'Default Resume')
-      } : t);
+      updatedTemplates = resumeTemplates.map((t) =>
+        t.id === targetId
+          ? {
+              ...t,
+              name: finalName,
+              roleCategory: finalCategory,
+              subject: finalSubject,
+              template: finalTemplate,
+              bioHook: finalTemplate,
+              resumeName: resumeFile ? resumeFile.name : t.resumeName || 'Default Resume'
+            }
+          : t
+      );
     } else {
-      const newTpl = {
-        id: Date.now().toString(),
-        name: finalName,
-        roleCategory: finalCategory,
-        subject: finalSubject,
-        template: finalTemplate,
-        resumeName: resumeFile ? resumeFile.name : (profile.resumeName || 'Default Resume'),
-        bioHook: finalTemplate,
-      };
-      updatedTemplates = [...resumeTemplates, newTpl];
+      updatedTemplates = [
+        ...resumeTemplates,
+        {
+          id: Date.now().toString(),
+          name: finalName,
+          roleCategory: finalCategory,
+          subject: finalSubject,
+          template: finalTemplate,
+          resumeName: resumeFile ? resumeFile.name : profile.resumeName || 'Default Resume',
+          bioHook: finalTemplate
+        }
+      ];
     }
-
-    setResumeTemplates(updatedTemplates);
 
     try {
       const formData = new FormData();
@@ -638,34 +689,21 @@ function SettingsContent() {
       const res = await fetch('/api/settings', { method: 'POST', body: formData });
       if (res.ok) {
         const data = await res.json();
+        setResumeTemplates(updatedTemplates);
         setStoreProfile(data.profile);
-        setProfileMessage({ text: `Targeted Role Template "${finalName}" saved successfully!`, type: 'success' });
-        setEditingTplId(null);
-        setNewTplName('');
-        setNewTplSubject('');
-        setNewTplTemplate('');
-        setNewTplBioHook('');
+        setProfileMessage({
+          text: targetId
+            ? `Updated "${finalName}" successfully!`
+            : `Targeted Role Template "${finalName}" saved successfully!`,
+          type: 'success'
+        });
+        return { ok: true };
       }
+      const errData = await res.json().catch(() => ({}));
+      return { ok: false, error: errData.error || 'Failed to save role template' };
     } catch (err: any) {
-      setProfileMessage({ text: 'Failed to save template: ' + err.message, type: 'error' });
+      return { ok: false, error: err.message || 'Failed to save role template' };
     }
-  };
-
-  const handleEditRoleTemplate = (tpl: any) => {
-    setEditingTplId(tpl.id);
-    setNewTplName(tpl.name || '');
-    setNewTplCategory(tpl.roleCategory || 'Backend');
-    setNewTplSubject(tpl.subject || '');
-    setNewTplTemplate(tpl.template || tpl.bioHook || '');
-    setNewTplBioHook(tpl.template || tpl.bioHook || '');
-  };
-
-  const handleCancelEditRoleTemplate = () => {
-    setEditingTplId(null);
-    setNewTplName('');
-    setNewTplSubject('');
-    setNewTplTemplate('');
-    setNewTplBioHook('');
   };
 
   const handleDeleteRoleTemplate = async (id: string) => {
@@ -758,41 +796,6 @@ function SettingsContent() {
       setProfileMessage({ text: err.message || 'Error generating template', type: 'error' });
     } finally {
       setGeneratingTemplate(false);
-    }
-  };
-
-  const handleGenerateBioHook = async () => {
-    const category = newTplCategory.trim() || 'Backend';
-    setGeneratingBioHook(true);
-    setProfileMessage({ text: '', type: '' });
-    try {
-      const res = await fetch('/api/generate-default-template', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: 'roleTemplate',
-          bio: profile.bio,
-          targetRole: profile.targetRole,
-          roleCategory: category,
-          name: profile.name,
-          phone: profile.phone || '',
-          links: links,
-          primaryAI,
-        })
-      });
-      const data = await res.json();
-      if (res.ok && data.template) {
-        if (data.subject) setNewTplSubject(data.subject);
-        setNewTplTemplate(data.template);
-        setNewTplBioHook(data.template);
-        setProfileMessage({ text: `Targeted Role Template generated for ${category}!`, type: 'success' });
-      } else {
-        setProfileMessage({ text: data.error || 'Failed to generate template', type: 'error' });
-      }
-    } catch (err: any) {
-      setProfileMessage({ text: err.message || 'Error generating role template', type: 'error' });
-    } finally {
-      setGeneratingBioHook(false);
     }
   };
 
@@ -925,21 +928,6 @@ function SettingsContent() {
             Manage your credentials, bio context details, and attach candidate resume PDF hooks.
           </p>
         </div>
-
-        {/* Save feedback messages */}
-        {profileMessage.text && (
-          <div className={`p-3.5 rounded-xl text-sm flex items-start gap-2 
-            ${profileMessage.type === 'success'
-              ? 'bg-success/10 text-success border border-success/20'
-              : 'bg-error/10 text-error border border-error/20'}`}>
-            {profileMessage.type === 'success' ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            )}
-            <span>{profileMessage.text}</span>
-          </div>
-        )}
 
         {/* Stepped Layout Container Card */}
         <div className="glass-panel rounded-2xl overflow-hidden flex flex-col">
@@ -1578,302 +1566,126 @@ function SettingsContent() {
 
             {/* Tab Panel 5: Targeted Role Resume & Email Templates */}
             {activeTab === 'roleTemplates' && (
-              <div className="space-y-8 animate-fade-in w-full">
-                {/* Create/Edit Role Template Section */}
-                <section className="space-y-4">
-                  <div className="border-b border-stone-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="space-y-5 animate-fade-in w-full">
+                <div className="border-b border-stone-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
+                      <Layers className="w-3.5 h-3.5 text-stone-600" />
+                      Saved Role Templates ({resumeTemplates.length})
+                    </h3>
+                    <p className="text-xs text-stone-500 mt-0.5">
+                      Manage role-specific cold email subjects and templates. Add or edit any template in a focused popup dialog.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenCreateRoleModal}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-900 hover:bg-stone-800 text-white transition-all shadow-2xs cursor-pointer shrink-0 self-start sm:self-auto"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Role Template</span>
+                  </button>
+                </div>
+
+                {resumeTemplates.length === 0 ? (
+                  <div className="p-8 text-center border border-dashed border-stone-200 rounded-xl bg-stone-50/40 space-y-3">
+                    <FileText className="w-8 h-8 text-stone-400 mx-auto opacity-60" />
                     <div>
-                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
-                        <Layers className="w-3.5 h-3.5 text-stone-600" />
-                        {editingTplId ? 'Edit Role Email & Resume Template' : 'Create Role Email & Resume Template'}
-                      </h3>
-                      <p className="text-xs text-stone-500 mt-0.5">
-                        Customize email subject lines and body templates tailored for specific job disciplines (e.g. Backend, Frontend, Full Stack, AI/ML).
+                      <p className="text-xs font-bold text-stone-700">No role-based email templates created yet.</p>
+                      <p className="text-[11px] text-stone-400 mt-0.5">
+                        Create tailored templates for Backend, Frontend, Fullstack or AI roles.
                       </p>
                     </div>
-                    {editingTplId && (
-                      <button
-                        type="button"
-                        onClick={handleCancelEditRoleTemplate}
-                        className="text-xs font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-3 py-1.5 rounded-xl transition-all cursor-pointer shadow-2xs self-start sm:self-auto"
-                      >
-                        Cancel Editing
-                      </button>
-                    )}
-                  </div>
-
-                  {/* 2-Column Grid: Role Category & Template Title */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
-                          Role Category <span className="text-red-500">*</span>
-                        </label>
-                        <span className="text-[11px] text-stone-400 font-normal">e.g. Backend, AI, Frontend</span>
-                      </div>
-                      <div className="relative flex items-center">
-                        <Target className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
-                        <input
-                          type="text"
-                          value={newTplCategory}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setNewTplCategory(val);
-                            if (!newTplName || newTplName.includes('Resume Template')) {
-                              setNewTplName(val.trim() ? `${val.trim()} Resume Template` : '');
-                            }
-                          }}
-                          placeholder="Type or click a category below..."
-                          className="w-full pl-10 pr-9 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
-                        />
-                        {newTplCategory && (
-                          <button
-                            type="button"
-                            onClick={() => setNewTplCategory('')}
-                            className="absolute right-2.5 text-stone-400 hover:text-stone-700 p-1 cursor-pointer transition-colors"
-                            title="Clear category"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
-                          Template Title
-                        </label>
-                        <span className="text-[11px] text-stone-400 font-normal">Optional label</span>
-                      </div>
-                      <input
-                        type="text"
-                        value={newTplName}
-                        onChange={(e) => setNewTplName(e.target.value)}
-                        placeholder={`e.g. ${newTplCategory || 'Backend'} Resume Template`}
-                        className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Quick Selection Category Pills */}
-                  <div className="space-y-2 pt-2">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
-                        Quick Select Category
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleRefreshDbRoles}
-                        disabled={isRefreshingDbRoles}
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-600 hover:text-stone-900 border border-stone-200/80 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-50 active:scale-95"
-                        title="Refresh detected roles from database"
-                      >
-                        <RefreshCw className={`w-3 h-3 ${isRefreshingDbRoles ? 'animate-spin text-primary' : ''}`} />
-                        <span>{isRefreshingDbRoles ? 'Refreshing...' : 'Refresh'}</span>
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {(detectedDbRoles.length > 0
-                        ? detectedDbRoles.map(({ role }) => ({ key: `db-${role}`, label: role }))
-                        : ['Backend', 'Frontend', 'Fullstack', 'DevOps & Cloud', 'AI & Data', 'Mobile', 'QA & Testing'].map((preset) => ({ key: `preset-${preset}`, label: preset }))
-                      ).map(({ key, label }) => {
-                        const isSelected = normalizeCategoryKey(newTplCategory) === normalizeCategoryKey(label);
-                        const isSaved = resumeTemplates.some(t => normalizeCategoryKey(t.roleCategory) === normalizeCategoryKey(label));
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => handleSelectCategory(label)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex items-center gap-1.5 shadow-2xs ${isSelected
-                                ? 'bg-stone-900 text-white border-stone-900'
-                                : isSaved
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100'
-                                  : 'bg-stone-50/70 text-stone-700 border-stone-200 hover:bg-stone-100'
-                              }`}
-                            title={isSaved ? `${label} template already saved - click to edit` : `Select ${label}`}
-                          >
-                            {isSaved && <Check className={`w-3 h-3 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />}
-                            <span>{label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Role Subject Line */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
-                        Role Email Subject Line
-                      </label>
-                      <span className="text-[11px] text-stone-400 font-normal">Tailored email header</span>
-                    </div>
-                    <div className="relative flex items-center">
-                      <Mail className="w-4 h-4 text-stone-400 absolute left-3.5 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={newTplSubject}
-                        onChange={(e) => setNewTplSubject(e.target.value)}
-                        placeholder={`e.g. ${newTplCategory || 'Backend'} Engineer Opportunity - ${profile.name || 'Mannat Gupta'}`}
-                        className="w-full pl-10 pr-3.5 py-2.5 rounded-xl text-sm font-medium text-stone-800 bg-stone-50/60 border border-stone-200/90 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 outline-none transition-all shadow-2xs placeholder:text-stone-400"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Role Email Body */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-                      <label className="block text-[11px] font-bold text-stone-600 uppercase tracking-wider">
-                        Role Email Body Template
-                      </label>
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <AISelector />
-                        <button
-                          type="button"
-                          onClick={handleGenerateBioHook}
-                          disabled={generatingBioHook}
-                          className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200/80 rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
-                        >
-                          {generatingBioHook ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-purple-600" />}
-                          <span>{generatingBioHook ? 'Generating...' : 'Generate via AI'}</span>
-                        </button>
-                      </div>
-                    </div>
-                    <HighlightedTextarea
-                      value={newTplTemplate}
-                      onChange={(e) => {
-                        setNewTplTemplate(e.target.value);
-                        setNewTplBioHook(e.target.value);
-                      }}
-                      placeholder={`Hi [Recruiter Name],\n\nI am a B.E. CSE graduate and Full Stack & AI Engineer specializing in crafting high-performance ${newTplCategory || 'Backend'} systems and modern web applications.\n\nAt [Company], I can help optimize API response times, scale cloud infrastructure and deliver high-impact features. Would you be open to exploring next steps or completing an initial technical assessment?\n\nBest regards,\n${profile.name || 'Mannat Gupta'}\n${(links || []).filter(l => l.url).map(l => `${l.label}: ${l.url}`).join('\n') || 'GitHub: https://github.com/mannatgupta146\nLinkedIn: https://www.linkedin.com/in/mannatgupta146/'}`}
-                      className="w-full h-80 sm:h-96 p-3.5 rounded-xl border border-stone-200/90 bg-stone-50/60 focus:bg-white focus:border-stone-400 focus:ring-2 focus:ring-stone-200/50 text-sm font-sans leading-relaxed text-stone-800 resize-none font-normal custom-scrollbar outline-none transition-all shadow-2xs"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-2.5 pt-1">
                     <button
                       type="button"
-                      onClick={handleAddRoleTemplate}
-                      className="px-4.5 py-2.5 bg-stone-900 hover:bg-stone-850 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer active:scale-[0.98]"
+                      onClick={handleOpenCreateRoleModal}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-stone-900 hover:bg-stone-800 text-white transition-all cursor-pointer"
                     >
-                      <Plus className="w-4 h-4" />
-                      <span>{editingTplId ? 'Update Role Template' : 'Save & Add Role Template'}</span>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Create First Role Template</span>
                     </button>
-                    {editingTplId && (
-                      <button
-                        type="button"
-                        onClick={handleCancelEditRoleTemplate}
-                        className="px-4 py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer"
-                      >
-                        Cancel Edit
-                      </button>
-                    )}
                   </div>
-                </section>
-
-                {/* Saved Role Templates List */}
-                <section className="pt-6 border-t border-stone-200/80 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="text-xs font-bold text-stone-900 uppercase tracking-wider flex items-center gap-2">
-                        <FileText className="w-3.5 h-3.5 text-stone-600" />
-                        Saved Role Templates ({resumeTemplates.length})
-                      </h3>
-                      <p className="text-xs text-stone-500 mt-0.5">
-                        Active tailored templates matching inbound job opportunities by title category.
-                      </p>
-                    </div>
-                  </div>
-
-                  {resumeTemplates.length === 0 ? (
-                    <div className="p-8 text-center border border-dashed border-stone-200 rounded-xl bg-stone-50/40">
-                      <FileText className="w-8 h-8 text-stone-400 mx-auto mb-2 opacity-60" />
-                      <p className="text-xs font-bold text-stone-700">No role-based email templates created yet.</p>
-                      <p className="text-[11px] text-stone-400 mt-0.5">Use the form above to add custom subject lines &amp; email templates for specific engineering roles.</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {resumeTemplates.map((tpl) => {
-                        const isExpanded = expandedTplId === tpl.id;
-                        return (
-                          <div key={tpl.id} className="p-4 bg-stone-50/70 border border-stone-200/80 rounded-xl space-y-2.5 hover:bg-stone-50 transition-colors">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="space-y-1 min-w-0">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="px-2.5 py-0.5 rounded-full bg-stone-200/80 text-stone-800 text-[11px] font-bold uppercase tracking-wider border border-stone-300/70">
-                                    {tpl.roleCategory}
+                ) : (
+                  <div className="space-y-3">
+                    {resumeTemplates.map((tpl) => {
+                      const isExpanded = expandedTplId === tpl.id;
+                      return (
+                        <div
+                          key={tpl.id}
+                          className="p-4 bg-stone-50/70 border border-stone-200/80 rounded-xl space-y-2.5 hover:bg-stone-50 transition-colors"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="px-2.5 py-0.5 rounded-full bg-stone-200/80 text-stone-800 text-[11px] font-bold uppercase tracking-wider border border-stone-300/70">
+                                  {tpl.roleCategory}
+                                </span>
+                                {tpl.isDefault && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase tracking-wider border border-emerald-200/80">
+                                    Default
                                   </span>
-                                  {tpl.isDefault && (
-                                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase tracking-wider border border-emerald-200/80">
-                                      Default
-                                    </span>
-                                  )}
-                                  <span className="text-xs font-bold text-stone-900 truncate">{tpl.name}</span>
-                                </div>
-                                <p className="text-[11px] text-stone-500 flex items-center gap-1.5 font-medium">
-                                  <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                                  <span className="truncate">{tpl.resumeName || 'Default Resume Attached'}</span>
-                                </p>
+                                )}
+                                <span className="text-xs font-bold text-stone-900 truncate">{tpl.name}</span>
                               </div>
-
-                              <div className="flex items-center gap-1.5 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedTplId(isExpanded ? null : tpl.id)}
-                                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isExpanded
-                                      ? 'bg-stone-900 text-white border-stone-900'
-                                      : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
-                                    }`}
-                                  title={isExpanded ? 'Collapse template preview' : 'View full template'}
-                                >
-                                  <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-white' : 'text-stone-500'}`} />
-                                  <span>{isExpanded ? 'Hide' : 'View'}</span>
-                                  {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    handleEditRoleTemplate(tpl);
-                                    setExpandedTplId(tpl.id);
-                                  }}
-                                  className="p-1.5 text-stone-500 hover:text-stone-900 rounded-lg hover:bg-white transition-colors cursor-pointer border border-transparent hover:border-stone-200"
-                                  title="Edit template"
-                                >
-                                  <Edit2 className="w-3.5 h-3.5" />
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteRoleTemplate(tpl.id)}
-                                  className="p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
-                                  title="Delete template"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
+                              <p className="text-[11px] text-stone-500 flex items-center gap-1.5 font-medium">
+                                <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                                <span className="truncate">{tpl.resumeName || 'Default Resume Attached'}</span>
+                              </p>
                             </div>
 
-                            {tpl.subject && (
-                              <p className="text-xs font-medium text-stone-700 truncate pt-1 border-t border-stone-200/60">
-                                <span className="text-stone-400 font-bold uppercase tracking-wider text-[10px] mr-2">Subject:</span>
-                                {tpl.subject}
-                              </p>
-                            )}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => setExpandedTplId(isExpanded ? null : tpl.id)}
+                                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isExpanded
+                                    ? 'bg-stone-900 text-white border-stone-900'
+                                    : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
+                                  }`}
+                                title={isExpanded ? 'Collapse template preview' : 'View full template'}
+                              >
+                                <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-white' : 'text-stone-500'}`} />
+                                <span>{isExpanded ? 'Hide' : 'View'}</span>
+                                {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                              </button>
 
-                            {isExpanded && (tpl.template || tpl.bioHook) && (
-                              <div className="pt-2.5 border-t border-stone-200/70 text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans animate-fade-in">
-                                {tpl.template || tpl.bioHook}
-                              </div>
-                            )}
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditRoleModal(tpl)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-stone-700 hover:text-stone-900 bg-white hover:bg-stone-100 rounded-lg transition-colors cursor-pointer border border-stone-200 text-xs font-bold"
+                                title="Edit template"
+                              >
+                                <Edit2 className="w-3.5 h-3.5 text-stone-500" />
+                                <span>Edit</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteRoleTemplate(tpl.id)}
+                                className="p-1.5 text-stone-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer border border-transparent hover:border-red-200"
+                                title="Delete template"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
+
+                          {tpl.subject && (
+                            <p className="text-xs font-medium text-stone-700 truncate pt-1 border-t border-stone-200/60">
+                              <span className="text-stone-400 font-bold uppercase tracking-wider text-[10px] mr-2">Subject:</span>
+                              {tpl.subject}
+                            </p>
+                          )}
+
+                          {isExpanded && (tpl.template || tpl.bioHook) && (
+                            <div className="pt-2.5 border-t border-stone-200/70 text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans animate-fade-in">
+                              {tpl.template || tpl.bioHook}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
@@ -1928,6 +1740,65 @@ function SettingsContent() {
         </div>
 
       </form>
+
+      {/* Role Template Add / Edit Modal */}
+      <RoleTemplateModal
+        isOpen={roleModalState.isOpen}
+        mode={roleModalState.mode}
+        initialTemplate={roleModalState.initialTemplate}
+        quickSelectCategories={
+          detectedDbRoles.length > 0
+            ? detectedDbRoles.map(({ role }) => role)
+            : ['Backend', 'Frontend', 'Fullstack', 'DevOps & Cloud', 'AI & Data', 'Mobile', 'QA & Testing']
+        }
+        savedTemplates={resumeTemplates}
+        normalizeCategoryKey={normalizeCategoryKey}
+        isRefreshingRoles={isRefreshingDbRoles}
+        onRefreshRoles={handleRefreshDbRoles}
+        candidateName={profile.name}
+        candidateBio={profile.bio}
+        candidateTargetRole={profile.targetRole}
+        candidatePhone={profile.phone || ''}
+        links={links}
+        onClose={() => setRoleModalState(prev => ({ ...prev, isOpen: false }))}
+        onSave={handleSaveRoleTemplateFromModal}
+      />
+
+      {/* Portaled Viewport Notification Toast (always visible regardless of scroll position) */}
+      {mounted && profileMessage.text && createPortal(
+        <div className="fixed top-6 right-6 z-9999 max-w-sm sm:max-w-md w-[calc(100%-3rem)] p-4 rounded-2xl bg-white/95 backdrop-blur-md shadow-xl shadow-stone-900/10 border border-card-border animate-in fade-in slide-in-from-top-4 duration-300">
+          <div className="flex items-start gap-3">
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
+              profileMessage.type === 'success'
+                ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
+                : 'bg-rose-50 text-rose-600 border border-rose-200'
+            }`}>
+              {profileMessage.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4" />
+              ) : (
+                <AlertCircle className="w-4 h-4" />
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-bold text-stone-900">
+                {profileMessage.type === 'success' ? 'Settings Saved' : 'Action Required'}
+              </p>
+              <p className="text-xs text-stone-600 mt-0.5 leading-relaxed">
+                {profileMessage.text}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setProfileMessage({ text: '', type: '' })}
+              className="text-stone-400 hover:text-stone-700 p-1 rounded-lg hover:bg-stone-100 transition-colors shrink-0 cursor-pointer"
+              title="Dismiss"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
