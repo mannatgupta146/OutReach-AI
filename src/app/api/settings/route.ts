@@ -5,6 +5,39 @@ import { deduplicateEmailBody, stripPreConjunctionCommas, isHRRole } from '@/lib
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Resolves a reliable ISO creation timestamp for a saved role template from explicit
+ * `createdAt`, millisecond-epoch `id`, Mongo ObjectId timestamp, or profile fallback.
+ */
+const resolveTemplateCreatedAt = (t: any, fallbackDate?: Date | string): string => {
+  if (t?.createdAt) {
+    const parsed = new Date(t.createdAt);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  const idStr = String(t?.id || '').trim();
+  if (/^\d{13}$/.test(idStr)) {
+    const parsed = new Date(Number(idStr));
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  if (t?._id && typeof t._id.getTimestamp === 'function') {
+    const ts = t._id.getTimestamp();
+    if (ts && !Number.isNaN(ts.getTime())) return ts.toISOString();
+  }
+  if (fallbackDate) {
+    const parsed = new Date(fallbackDate);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return '';
+};
+
+const sortTemplatesNewestFirst = (templates: any[]) => {
+  return [...templates].sort((a, b) => {
+    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return tb - ta;
+  });
+};
+
 // GET: Fetch candidate settings/profile
 export async function GET() {
   try {
@@ -40,16 +73,19 @@ export async function GET() {
       links: profile.links || [],
       resumeName: profile.resumeName,
       hasResume: !!profile.resumeBase64,
-      resumeTemplates: (profile.resumeTemplates || []).map((t: any) => ({
-        id: t.id || t._id?.toString(),
-        name: t.name,
-        roleCategory: t.roleCategory,
-        subject: t.subject || '',
-        template: t.template || t.bioHook || '',
-        resumeName: t.resumeName,
-        hasResume: !!t.resumeBase64,
-        bioHook: t.bioHook || t.template || ''
-      })),
+      resumeTemplates: sortTemplatesNewestFirst(
+        (profile.resumeTemplates || []).map((t: any) => ({
+          id: t.id || t._id?.toString(),
+          name: t.name,
+          roleCategory: t.roleCategory,
+          subject: t.subject || '',
+          template: t.template || t.bioHook || '',
+          resumeName: t.resumeName,
+          hasResume: !!t.resumeBase64,
+          bioHook: t.bioHook || t.template || '',
+          createdAt: resolveTemplateCreatedAt(t, profile.createdAt)
+        }))
+      ),
       defaultSubject: profile.defaultSubject || '',
       defaultTemplate: profile.defaultTemplate || '',
       authProvider: profile.authProvider || (process.env.SMTP_PASS ? 'smtp' : 'google'),
@@ -113,12 +149,15 @@ export async function POST(req: NextRequest) {
     if (resumeTemplatesRaw) {
       try {
         const templatesData = JSON.parse(resumeTemplatesRaw);
-        profile.resumeTemplates = templatesData.map((t: any) => ({
-          ...t,
-          subject: stripPreConjunctionCommas(t.subject || ''),
-          template: deduplicateEmailBody(t.template || t.bioHook || ''),
-          bioHook: deduplicateEmailBody(t.bioHook || t.template || '')
-        }));
+        profile.resumeTemplates = sortTemplatesNewestFirst(
+          templatesData.map((t: any) => ({
+            ...t,
+            subject: stripPreConjunctionCommas(t.subject || ''),
+            template: deduplicateEmailBody(t.template || t.bioHook || ''),
+            bioHook: deduplicateEmailBody(t.bioHook || t.template || ''),
+            createdAt: resolveTemplateCreatedAt(t) || new Date().toISOString()
+          }))
+        );
       } catch (err) {
         console.error('Failed to parse resumeTemplates JSON:', err);
       }
@@ -149,16 +188,19 @@ export async function POST(req: NextRequest) {
         links: profile.links,
         resumeName: profile.resumeName,
         hasResume: !!profile.resumeBase64,
-        resumeTemplates: (profile.resumeTemplates || []).map((t: any) => ({
-          id: t.id || t._id?.toString(),
-          name: t.name,
-          roleCategory: t.roleCategory,
-          subject: t.subject || '',
-          template: t.template || t.bioHook || '',
-          resumeName: t.resumeName,
-          hasResume: !!t.resumeBase64,
-          bioHook: t.bioHook || t.template || ''
-        })),
+        resumeTemplates: sortTemplatesNewestFirst(
+          (profile.resumeTemplates || []).map((t: any) => ({
+            id: t.id || t._id?.toString(),
+            name: t.name,
+            roleCategory: t.roleCategory,
+            subject: t.subject || '',
+            template: t.template || t.bioHook || '',
+            resumeName: t.resumeName,
+            hasResume: !!t.resumeBase64,
+            bioHook: t.bioHook || t.template || '',
+            createdAt: resolveTemplateCreatedAt(t, profile.createdAt)
+          }))
+        ),
         defaultSubject: profile.defaultSubject || '',
         defaultTemplate: profile.defaultTemplate || '',
         authProvider: profile.authProvider || (process.env.SMTP_PASS ? 'smtp' : 'google'),

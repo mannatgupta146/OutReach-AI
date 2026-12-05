@@ -30,7 +30,8 @@ import {
   Mail,
   Phone,
   X,
-  Search
+  Search,
+  Clock
 } from 'lucide-react';
 import AISelector from '@/components/AISelector';
 import HighlightedTextarea, { renderBracketHighlights } from '@/components/HighlightedTextarea';
@@ -364,7 +365,40 @@ function SettingsContent() {
     resumeName?: string;
     isDefault?: boolean;
     bioHook?: string;
+    createdAt?: string;
   }[]>([]);
+
+  const getTemplateTimestampMs = (tpl: { createdAt?: string; id?: string }): number => {
+    if (tpl.createdAt) {
+      const ms = new Date(tpl.createdAt).getTime();
+      if (!Number.isNaN(ms)) return ms;
+    }
+    const idStr = String(tpl.id || '').trim();
+    if (/^\d{13}$/.test(idStr)) return Number(idStr);
+    return 0;
+  };
+
+  const formatTemplateAddedDate = (tpl: { createdAt?: string; id?: string }): string => {
+    const ms = getTemplateTimestampMs(tpl);
+    if (!ms) return '';
+    const d = new Date(ms);
+    const now = new Date();
+    const timeStr = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    if (d.toDateString() === now.toDateString()) {
+      return `Added Today, ${timeStr}`;
+    }
+    const dateStr = d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {})
+    });
+    return `Added ${dateStr}, ${timeStr}`;
+  };
+
+  const sortedResumeTemplates = useMemo(
+    () => [...resumeTemplates].sort((a, b) => getTemplateTimestampMs(b) - getTemplateTimestampMs(a)),
+    [resumeTemplates]
+  );
   const [expandedTplId, setExpandedTplId] = useState<string | null>(null);
   const [pendingDeleteTemplate, setPendingDeleteTemplate] = useState<{
     id: string;
@@ -419,7 +453,7 @@ function SettingsContent() {
       setActiveTab(tabParam);
       try {
         localStorage.setItem(SETTINGS_TAB_STORAGE_KEY, tabParam);
-      } catch {}
+      } catch { }
     } else if (typeof window !== 'undefined') {
       try {
         const savedTab = localStorage.getItem(SETTINGS_TAB_STORAGE_KEY) as SettingsTab | null;
@@ -429,7 +463,7 @@ function SettingsContent() {
           url.searchParams.set('tab', savedTab);
           window.history.replaceState(null, '', url.pathname + url.search);
         }
-      } catch {}
+      } catch { }
     }
 
     if (catParam) {
@@ -545,7 +579,7 @@ function SettingsContent() {
         const url = new URL(window.location.href);
         url.searchParams.set('tab', nextTab);
         window.history.replaceState(null, '', url.pathname + url.search);
-      } catch {}
+      } catch { }
     }
   };
 
@@ -558,14 +592,14 @@ function SettingsContent() {
     return detectedDbRoles.length > 0
       ? detectedDbRoles.map(({ role }) => role)
       : [
-          'Backend Engineer',
-          'Frontend Developer',
-          'Fullstack Engineer',
-          'DevOps & Cloud Engineer',
-          'AI & Data Engineer',
-          'Mobile Developer',
-          'QA & Test Engineer'
-        ];
+        'Backend Engineer',
+        'Frontend Developer',
+        'Fullstack Engineer',
+        'DevOps & Cloud Engineer',
+        'AI & Data Engineer',
+        'Mobile Developer',
+        'QA & Test Engineer'
+      ];
   }, [detectedDbRoles]);
 
   const handleOpenCreateRoleModal = () => {
@@ -644,28 +678,31 @@ function SettingsContent() {
       updatedTemplates = resumeTemplates.map((t) =>
         t.id === targetId
           ? {
-              ...t,
-              name: finalName,
-              roleCategory: finalCategory,
-              subject: finalSubject,
-              template: finalTemplate,
-              bioHook: finalTemplate,
-              resumeName: resumeFile ? resumeFile.name : t.resumeName || 'Default Resume'
-            }
+            ...t,
+            name: finalName,
+            roleCategory: finalCategory,
+            subject: finalSubject,
+            template: finalTemplate,
+            bioHook: finalTemplate,
+            resumeName: resumeFile ? resumeFile.name : t.resumeName || 'Default Resume',
+            createdAt: t.createdAt || (/^\d{13}$/.test(String(t.id)) ? new Date(Number(t.id)).toISOString() : undefined)
+          }
           : t
       );
     } else {
+      const nowMs = Date.now();
       updatedTemplates = [
-        ...resumeTemplates,
         {
-          id: Date.now().toString(),
+          id: nowMs.toString(),
           name: finalName,
           roleCategory: finalCategory,
           subject: finalSubject,
           template: finalTemplate,
           resumeName: resumeFile ? resumeFile.name : profile.resumeName || 'Default Resume',
-          bioHook: finalTemplate
-        }
+          bioHook: finalTemplate,
+          createdAt: new Date(nowMs).toISOString()
+        },
+        ...resumeTemplates
       ];
     }
 
@@ -959,8 +996,8 @@ function SettingsContent() {
                     type="button"
                     onClick={() => handleTabChange(step.id as any)}
                     className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer outline-none ${isActive
-                        ? 'bg-white text-stone-900 border border-stone-300/90 shadow-xs'
-                        : 'text-stone-600 border border-transparent hover:text-stone-900 hover:bg-white/60'
+                      ? 'bg-white text-stone-900 border border-stone-300/90 shadow-xs'
+                      : 'text-stone-600 border border-transparent hover:text-stone-900 hover:bg-white/60'
                       }`}
                   >
                     <IconComponent className={`w-3.5 h-3.5 ${isActive ? 'text-primary' : 'text-stone-400'}`} />
@@ -1234,11 +1271,10 @@ function SettingsContent() {
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="text-xs font-bold text-stone-900 uppercase tracking-wider">Direct Email Connector</h4>
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 ${
-                          profile.hasGmailConnected
+                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 ${profile.hasGmailConnected
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                             : 'bg-stone-100 text-stone-600 border border-stone-200'
-                        }`}>
+                          }`}>
                           {profile.hasGmailConnected && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
                           {profile.hasGmailConnected ? 'Connected' : 'Disconnected'}
                         </span>
@@ -1246,8 +1282,8 @@ function SettingsContent() {
                       <p className="text-xs text-stone-500">
                         {profile.hasGmailConnected
                           ? (profile.authProvider === 'smtp'
-                              ? 'Direct Gmail SMTP Transport active for high-speed outreach dispatch.'
-                              : 'Google OAuth 2.0 account authorized to send cold emails from your inbox.')
+                            ? 'Direct Gmail SMTP Transport active for high-speed outreach dispatch.'
+                            : 'Google OAuth 2.0 account authorized to send cold emails from your inbox.')
                           : 'Authorize your Gmail account to send high-deliverability recruiter cold emails directly.'}
                       </p>
                     </div>
@@ -1616,30 +1652,41 @@ function SettingsContent() {
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {resumeTemplates.map((tpl) => {
+                    {sortedResumeTemplates.map((tpl) => {
                       const isExpanded = expandedTplId === tpl.id;
+                      const addedLabel = formatTemplateAddedDate(tpl);
+                      const bodyText = (tpl.template || tpl.bioHook || '').trim();
+                      const subjectText =
+                        tpl.subject?.trim() ||
+                        (tpl.roleCategory ? `${tpl.roleCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}` : '');
+                      const normalizedCat = (tpl.roleCategory || '').trim().toLowerCase();
+                      const normalizedName = (tpl.name || '').trim().toLowerCase();
+                      const hasDistinctCustomName =
+                        Boolean(normalizedName) &&
+                        normalizedName !== normalizedCat &&
+                        normalizedName !== `${normalizedCat} resume template` &&
+                        normalizedName !== `${normalizedCat} email & resume template`;
                       return (
                         <div
                           key={tpl.id}
-                          className="p-4 bg-stone-50/70 border border-stone-200/80 rounded-xl space-y-2.5 hover:bg-stone-50 transition-colors"
+                          className="p-4 bg-white border border-stone-200/90 hover:border-stone-300 rounded-2xl shadow-2xs space-y-3 transition-all"
                         >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="space-y-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="px-2.5 py-0.5 rounded-full bg-stone-200/80 text-stone-800 text-[11px] font-bold uppercase tracking-wider border border-stone-300/70">
-                                  {tpl.roleCategory}
+                          {/* Top Row: Single Role Badge + Actions */}
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                              <span className="px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold tracking-tight shrink-0">
+                                {tpl.roleCategory}
+                              </span>
+                              {tpl.isDefault && (
+                                <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase tracking-wider border border-emerald-200/80 shrink-0">
+                                  Default
                                 </span>
-                                {tpl.isDefault && (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold uppercase tracking-wider border border-emerald-200/80">
-                                    Default
-                                  </span>
-                                )}
-                                <span className="text-xs font-bold text-stone-900 truncate">{tpl.name}</span>
-                              </div>
-                              <p className="text-[11px] text-stone-500 flex items-center gap-1.5 font-medium">
-                                <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
-                                <span className="truncate">{tpl.resumeName || 'Default Resume Attached'}</span>
-                              </p>
+                              )}
+                              {hasDistinctCustomName && (
+                                <span className="text-xs font-semibold text-stone-600 truncate">
+                                  {tpl.name}
+                                </span>
+                              )}
                             </div>
 
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -1647,10 +1694,10 @@ function SettingsContent() {
                                 type="button"
                                 onClick={() => setExpandedTplId(isExpanded ? null : tpl.id)}
                                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isExpanded
-                                    ? 'bg-secondary text-primary border-card-border shadow-xs'
-                                    : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
+                                  ? 'bg-secondary text-primary border-card-border shadow-xs'
+                                  : 'bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
                                   }`}
-                                title={isExpanded ? 'Collapse template preview' : 'View full template'}
+                                title={isExpanded ? 'Hide email body' : 'View email body'}
                               >
                                 <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-primary' : 'text-stone-500'}`} />
                                 <span>{isExpanded ? 'Hide' : 'View'}</span>
@@ -1660,7 +1707,7 @@ function SettingsContent() {
                               <button
                                 type="button"
                                 onClick={() => handleOpenEditRoleModal(tpl)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-stone-700 hover:text-stone-900 bg-white hover:bg-stone-100 rounded-lg transition-colors cursor-pointer border border-stone-200 text-xs font-bold"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-stone-700 hover:text-stone-900 bg-stone-50 hover:bg-stone-100 rounded-lg transition-colors cursor-pointer border border-stone-200 text-xs font-bold"
                                 title="Edit template"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-stone-500" />
@@ -1684,18 +1731,37 @@ function SettingsContent() {
                             </div>
                           </div>
 
-                          {(tpl.subject?.trim() || tpl.roleCategory) && (
-                            <p className="text-xs font-medium text-stone-700 truncate pt-1 border-t border-stone-200/60">
-                              <span className="text-stone-400 font-bold uppercase tracking-wider text-[10px] mr-2">Subject:</span>
-                              {renderBracketHighlights(
-                                tpl.subject?.trim() || `${tpl.roleCategory} Role Opportunity - ${profile.name || 'Mannat Gupta'}`
-                              )}
-                            </p>
+                          {/* Middle Row: Prominent Subject Line */}
+                          {subjectText && (
+                            <div className="flex items-center gap-2 min-w-0 px-0.5">
+                              <Mail className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 shrink-0">
+                                Subject:
+                              </span>
+                              <p className="text-xs sm:text-[13px] font-semibold text-stone-800 truncate">
+                                {renderBracketHighlights(subjectText)}
+                              </p>
+                            </div>
                           )}
 
-                          {isExpanded && (tpl.template || tpl.bioHook) && (
-                            <div className="pt-2.5 border-t border-stone-200/70 text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans animate-fade-in">
-                              {renderBracketHighlights(tpl.template || tpl.bioHook || '')}
+                          {/* Bottom Metadata Strip: Resume Attachment (left) & Added Timestamp (right) */}
+                          <div className="pt-2.5 border-t border-stone-100 flex items-center justify-between gap-3 flex-wrap text-[11px] text-stone-500">
+                            <span className="inline-flex items-center gap-1.5 font-medium min-w-0">
+                              <FileText className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                              <span className="truncate">{tpl.resumeName || 'Default Resume Attached'}</span>
+                            </span>
+                            {addedLabel && (
+                              <span className="inline-flex items-center gap-1 text-stone-400 font-normal shrink-0 ml-auto">
+                                <Clock className="w-3 h-3 shrink-0" />
+                                <span>{addedLabel}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Expanded View Only: Full Email Body */}
+                          {isExpanded && bodyText && (
+                            <div className="pt-3 border-t border-stone-200/70 text-xs sm:text-sm font-normal text-stone-800 leading-relaxed whitespace-pre-wrap max-h-96 overflow-y-auto custom-scrollbar font-sans animate-fade-in">
+                              {renderBracketHighlights(bodyText)}
                             </div>
                           )}
                         </div>
@@ -1803,11 +1869,10 @@ function SettingsContent() {
       {mounted && profileMessage.text && createPortal(
         <div className="fixed top-6 right-6 z-9999 max-w-sm sm:max-w-md w-[calc(100%-3rem)] p-4 rounded-2xl bg-white/95 backdrop-blur-md shadow-xl shadow-stone-900/10 border border-card-border animate-in fade-in slide-in-from-top-4 duration-300">
           <div className="flex items-start gap-3">
-            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-              profileMessage.type === 'success'
+            <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${profileMessage.type === 'success'
                 ? 'bg-emerald-50 text-emerald-600 border border-emerald-200'
                 : 'bg-rose-50 text-rose-600 border border-rose-200'
-            }`}>
+              }`}>
               {profileMessage.type === 'success' ? (
                 <CheckCircle2 className="w-4 h-4" />
               ) : (

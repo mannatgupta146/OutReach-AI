@@ -12,6 +12,7 @@ export interface ResumeTemplate {
   resumeName?: string;
   hasResume?: boolean;
   bioHook?: string;
+  createdAt?: string;
 }
 
 export interface Profile {

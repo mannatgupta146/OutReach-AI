@@ -10,6 +10,7 @@ export interface IResumeTemplate {
   resumeBase64?: string;
   resumeMimeType?: string;
   bioHook?: string;
+  createdAt?: string;
 }
 
 export interface IProfile extends Document {
@@ -63,6 +64,7 @@ const ProfileSchema: Schema = new Schema(
           resumeBase64: { type: String, default: '' },
           resumeMimeType: { type: String, default: 'application/pdf' },
           bioHook: { type: String, default: '' },
+          createdAt: { type: String, default: '' },
         }
       ],
       default: [],
