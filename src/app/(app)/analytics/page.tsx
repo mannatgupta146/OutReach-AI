@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { isHRRole } from '@/lib/roleUtils';
+import { isHRRole, sanitizeTargetRole } from '@/lib/roleUtils';
 import {
   BarChart3,
   Mail,
@@ -278,8 +278,8 @@ export default function AnalyticsDashboard() {
   const normalizeRole = (rawRole: string | undefined) => {
     const userTargetRole = profile?.targetRole || 'Full Stack & AI Engineer';
     if (!rawRole) return userTargetRole;
-    const r = rawRole.trim();
-    if (r.toLowerCase() === 'unknown' || r.toLowerCase() === 'not provided' || r.toLowerCase() === 'no role') return userTargetRole;
+    const r = sanitizeTargetRole(rawRole);
+    if (!r) return userTargetRole;
     const lower = r.toLowerCase();
     if (isHRRole(lower)) {
       return userTargetRole;
@@ -317,7 +317,7 @@ export default function AnalyticsDashboard() {
       'java', 'shopify', 'risk', 'senior member', 'wordpress', 'php',
       'angular', 'vue', 'flutter', 'kotlin', 'swift', 'android', 'ios',
       'embedded', 'firmware', 'erp', 'sap', 'salesforce',
-      'founding', 'technical support', 'graduate engineer', 'engineering graduate',
+      'founding', 'technical support', 'graduate engineer',
       'support engineer', 'performance engineer'
     ];
     if (keepInOthers.some(kw => lower.includes(kw))) {

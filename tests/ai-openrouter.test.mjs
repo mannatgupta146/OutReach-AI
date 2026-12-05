@@ -614,6 +614,33 @@ test('sanitizeTargetRole structurally separates fused multi-syllable TitleCase a
   assert.equal(roleUtils.sanitizeTargetRole('iOS & PyTorch Engineer'), 'iOS & PyTorch Engineer');
 });
 
+test('sanitizeTargetRole and classifyRoleCategory reject non-role descriptors while classifying valid titles', async () => {
+  const roleUtils = await import('../src/lib/roleUtils.ts');
+
+  // Academic degrees, eligibility markers, and bare abstract department/gerund strings must be rejected
+  assert.equal(roleUtils.sanitizeTargetRole('Computer Science Graduate'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('B.Tech Fresher'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('2025 Batch Student'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('Platform Engineering'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('Software Development'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('Data Science'), '');
+
+  // Legitimate occupational roles modified by academic/track context must be preserved
+  assert.equal(roleUtils.sanitizeTargetRole('Graduate Software Engineer'), 'Graduate Software Engineer');
+  assert.equal(roleUtils.sanitizeTargetRole('Graduate Trainee'), 'Graduate Trainee');
+  assert.equal(roleUtils.sanitizeTargetRole('Platform Engineering Intern'), 'Platform Engineering Intern');
+  assert.equal(roleUtils.sanitizeTargetRole('Data Science Intern'), 'Data Science Intern');
+
+  // Canonical role classification maps valid titles cleanly and excludes invalid descriptors
+  assert.equal(roleUtils.classifyRoleCategory('Computer Science Graduate'), null);
+  assert.equal(roleUtils.classifyRoleCategory('Platform Engineering'), null);
+  assert.equal(roleUtils.classifyRoleCategory('Independent Web Designer'), 'Design & UI/UX');
+  assert.equal(roleUtils.classifyRoleCategory('UI/UX Designer'), 'Design & UI/UX');
+  assert.equal(roleUtils.classifyRoleCategory('Senior React Frontend Developer'), 'Frontend Developer');
+  assert.equal(roleUtils.classifyRoleCategory('Backend Node.js Engineer'), 'Backend Engineer');
+  assert.equal(roleUtils.classifyRoleCategory('Graduate Software Engineer'), 'Software Engineer (SDE)');
+});
+
 
 
 

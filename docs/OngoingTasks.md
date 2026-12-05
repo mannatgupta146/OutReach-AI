@@ -12,6 +12,24 @@ This document is the active task tracker for current and ongoing implementations
 
 ## 🔵 RECENTLY COMPLETED
 
+### 97. Universal Non-Role Validation & Unified Category Classification
+- **What was done**:
+  - **Symptom / User Feedback**:
+    - Non-role phrases representing academic qualifications or bare department/practice disciplines leaked through backend extraction and Settings **Quick Select Category** pills alongside uncategorized one-off role titles.
+  - **Universal Validation & Category Classifier ([`src/lib/roleUtils.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/lib/roleUtils.ts))**:
+    - Added structural `isNonRoleDescriptor` validation inside `sanitizeTargetRole` checking whether candidate role strings contain a valid occupational head noun (`OCCUPATIONAL_HEAD_NOUN_REGEX`) before rejecting academic/eligibility markers (`ACADEMIC_OR_ELIGIBILITY_REGEX`), bare gerund/abstract field suffixes (`ABSTRACT_DISCIPLINE_SUFFIX_REGEX`) and generic filler labels (`GENERIC_NON_ROLE_ONLY_REGEX`).
+    - Preserves real compound occupational roles such as `Graduate Software Engineer`, `Graduate Trainee` or `Platform Engineering Intern` while rejecting bare degree/student descriptors and abstract department names without any hardcoded keyword blacklists.
+    - Exported unified `classifyRoleCategory` to map valid roles dynamically into canonical disciplines (`Fullstack Engineer`, `AI & Data Engineer`, `QA & Test Engineer`, `DevOps & Cloud Engineer`, `Mobile Developer`, `Frontend Developer`, `Design & UI/UX`, `Backend Engineer`, `Security Engineer`, `Product & Management`, `Software Engineer (SDE)`, `Marketing & Content` and `Business & Operations`), returning `null` for non-roles and rare uncategorized noise.
+  - **Backend Auto-Heal, Analytics & Prompt Hardening ([`src/app/api/contacts/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/contacts/route.ts), [`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/settings/page.tsx), [`src/app/(app)/analytics/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/analytics/page.tsx), [`src/app/api/parse-text/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/parse-text/route.ts), [`src/app/api/process-batch/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/process-batch/route.ts), [`src/app/api/extract-emails/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-emails/route.ts), [`src/app/api/extract-image/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/extract-image/route.ts))**:
+    - Fixed `GET /api/contacts` auto-healing (`if (cleanR !== c.role)`) so previously saved non-role strings are cleared cleanly rather than retained when `sanitizeTargetRole` returns `""`.
+    - Replaced duplicated inline classification in Settings `detectedDbRoles` with `classifyRoleCategory` and updated Analytics `normalizeRole` to sanitize via `sanitizeTargetRole` first instead of hardcoded lists.
+    - Updated all 4 AI extraction prompts (`parse-text`, `process-batch`, `extract-emails`, `extract-image`) to reject bare academic degree/eligibility labels and standalone department names when extracting target job roles.
+  - **Verification ([`tests/ai-openrouter.test.mjs`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/tests/ai-openrouter.test.mjs))**:
+    - Added unit tests verifying academic/abstract rejection, compound title preservation and canonical category mapping; verified `node --test tests/ai-openrouter.test.mjs` and `./node_modules/.bin/tsc --noEmit`.
+- **Tech Stack**: TypeScript, Next.js 16, Node Test Runner.
+
+---
+
 ### 96. Portaled Role Template Add/Edit Modal & Saved-First Layout
 - **What was done**:
   - **Symptom / User Feedback**:

@@ -35,7 +35,7 @@ import {
 import AISelector from '@/components/AISelector';
 import HighlightedTextarea from '@/components/HighlightedTextarea';
 import RoleTemplateModal, { type RoleTemplateDraft } from '@/components/modals/RoleTemplateModal';
-import { isHRRole, isNonTechnicalOrHr } from '@/lib/roleUtils';
+import { isHRRole, isNonTechnicalOrHr, classifyRoleCategory } from '@/lib/roleUtils';
 
 const PHONE_COUNTRIES = [
   { code: '+91', name: 'India', flag: '🇮🇳' },
@@ -382,49 +382,13 @@ function SettingsContent() {
     setIsRefreshingDbRoles(false);
   };
 
-  // Dynamically extract detected job roles strictly from saved contacts' target role in the DB
+  // Dynamically derive canonical Quick Select role categories from valid contact roles in the DB
   const detectedDbRoles = useMemo(() => {
     if (!contacts || contacts.length === 0) return [];
     const rolesMap: Record<string, { role: string; count: number }> = {};
 
-    const classifyContactRole = (rawRole?: string): string | null => {
-      if (!rawRole) return null;
-      // Clean leading bullet points, symbols, and extra whitespace
-      const clean = rawRole.replace(/^[\s•⁠-]+/, '').trim();
-      if (!clean || isHRRole(clean) || clean.toLowerCase() === 'not provided' || clean === '-') return null;
-
-      const rLower = clean.toLowerCase();
-
-      if (rLower.includes('full stack') || rLower.includes('fullstack') || rLower.includes('full-stack') || rLower.includes('mern')) {
-        return 'Fullstack Engineer';
-      }
-      if (/\b(ai|ml|genai|agentic|machine learning|deep learning|data scientist|data engineer|nlp)\b/i.test(rLower) || rLower.includes('ai-ml') || rLower.includes('ai/ml')) {
-        return 'AI & Data Engineer';
-      }
-      if (rLower.includes('frontend') || rLower.includes('front-end') || rLower.includes('react') || rLower.includes('vue') || rLower.includes('ui/ux') || rLower.includes('web developer')) {
-        return 'Frontend Developer';
-      }
-      if (rLower.includes('backend') || rLower.includes('back-end') || rLower.includes('microservices') || rLower.includes('node') || rLower.includes('java') || rLower.includes('golang') || rLower.includes('django') || rLower.includes('rails') || rLower.includes('spring')) {
-        return 'Backend Engineer';
-      }
-      if (rLower.includes('qa') || rLower.includes('testing') || rLower.includes('test engineer') || rLower.includes('quality assurance') || rLower.includes('sdet')) {
-        return 'QA & Test Engineer';
-      }
-      if (rLower.includes('devops') || rLower.includes('sre') || rLower.includes('cloud') || rLower.includes('aws') || rLower.includes('kubernetes') || rLower.includes('docker')) {
-        return 'DevOps & Cloud Engineer';
-      }
-      if (rLower.includes('mobile') || rLower.includes('ios') || rLower.includes('android') || rLower.includes('flutter') || rLower.includes('swift') || rLower.includes('kotlin')) {
-        return 'Mobile Developer';
-      }
-      if (/\b(sde|swe|software|engineer|developer|technical staff|intern|trainee|fresher|co-op)\b/i.test(rLower) || rLower.includes('sde') || rLower.includes('swe') || rLower.includes('intern')) {
-        return 'Software Engineer (SDE)';
-      }
-
-      return clean.charAt(0).toUpperCase() + clean.slice(1);
-    };
-
     for (const c of contacts) {
-      const category = classifyContactRole(c.role);
+      const category = classifyRoleCategory(c.role);
       if (category) {
         const key = category.toLowerCase().trim();
         if (!rolesMap[key]) {

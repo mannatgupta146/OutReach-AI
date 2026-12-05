@@ -84,10 +84,10 @@ export async function GET() {
         changed = true;
       }
 
-      // Auto-heal role noise, prefixes, and specialization formatting
+      // Auto-heal role noise, non-role academic/discipline descriptors, prefixes, and specialization formatting
       if (c.role) {
         const cleanR = sanitizeTargetRole(c.role);
-        if (cleanR && cleanR !== c.role) {
+        if (cleanR !== c.role) {
           c.role = cleanR;
           updateFields.role = cleanR;
           changed = true;

@@ -109,6 +109,34 @@ const splitFusedCamelCaseWords = (input: string): string => {
     .join('');
 };
 
+const OCCUPATIONAL_HEAD_NOUN_REGEX = /\b(engineer|engineers|developer|developers|dev|devs|architect|architects|designer|designers|analyst|analysts|scientist|scientists|specialist|specialists|consultant|consultants|manager|managers|lead|leads|leader|leaders|director|directors|head|vp|chief|intern|interns|internship|internships|trainee|trainees|apprentice|apprentices|associate|associates|fellow|fellows|fellowship|qa|sdet|tester|testers|programmer|programmers|coder|coders|administrator|administrators|admin|admins|coordinator|coordinators|strategist|strategists|officer|officers|executive|executives|operator|operators|technician|technicians|writer|writers|researcher|researchers|evangelist|advocate|editor|editors|producer|producers|marketer|marketers|moderator|moderators|trainer|trainers|instructor|instructors|mentor|auditor|accountant|planner|controller|buyer|agent|representative|rep|advisor|counsel|webmaster|freelancer|contractor|partner|staff|member|sde\d*|swe\d*|mts|pm|apm|tpm|em|sre|dba|devops|devsecops|mlops|sysops|netops|secops|cto|cio|ciso|ceo|coo|cfo|cmo|ui\/ux|scrum\s+master|product\s+owner|co-?op)\b/i;
+
+const ACADEMIC_OR_ELIGIBILITY_REGEX = /\b(graduate|graduates|undergraduate|undergraduates|postgraduate|postgraduates|student|students|fresher|freshers|passout|passouts|pass-outs?|alumni|alumnus|alumna|candidate|candidates|applicant|applicants|degree|diploma|bachelor|bachelors|master|masters|doctorate|phd|b\.?tech|btech|b\.e\.?|m\.?tech|mtech|m\.e\.?|bca|mca|b\.?sc|bsc|m\.?sc|msc|bba|mba|batch|cohort|eligibility|qualification|qualifications)\b/i;
+
+const ABSTRACT_DISCIPLINE_SUFFIX_REGEX = /\b([a-z]{3,}ing|science|sciences|studies|technology|technologies|development|management|operations|assurance|analytics|learning|intelligence|administration|architecture|infrastructure|security|compliance|governance|transformation|innovation)\s*$/i;
+
+const GENERIC_NON_ROLE_ONLY_REGEX = /^(?:hiring|urgent|immediate|general|various|multiple|other|any|all|team|company|organization|department|careers?|opportunities|openings?|vacanc(?:y|ies)|positions?|roles?|jobs?|direct\s+opportunity|n\/a|na|tbd|none|unknown|not\s+provided)$/i;
+
+/**
+ * Detects strings that represent non-role metadata (academic qualifications, candidate eligibility,
+ * bare discipline/department phrases lacking an occupational role noun, or generic posting labels).
+ */
+export const isNonRoleDescriptor = (role: string): boolean => {
+  const trimmed = role.trim();
+  if (!trimmed || trimmed.length < 2 || /^\d+$/.test(trimmed)) return true;
+  if (GENERIC_NON_ROLE_ONLY_REGEX.test(trimmed)) return true;
+
+  // Preserve legitimate roles when paired with an occupational title noun (e.g. "Graduate Software Engineer")
+  if (OCCUPATIONAL_HEAD_NOUN_REGEX.test(trimmed)) return false;
+
+  if (ACADEMIC_OR_ELIGIBILITY_REGEX.test(trimmed)) return true;
+
+  const baseWithoutParens = trimmed.replace(/\s*[\(\[][^()\[\]]*[\)\]]\s*/g, ' ').trim();
+  if (ABSTRACT_DISCIPLINE_SUFFIX_REGEX.test(baseWithoutParens || trimmed)) return true;
+
+  return false;
+};
+
 export const sanitizeTargetRole = (role: string | undefined | null, fallback: string = ''): string => {
   if (!role) return fallback;
   let trimmed = splitFusedCamelCaseWords(role.trim()).replace(/\s+/g, ' ').trim();
@@ -152,7 +180,7 @@ export const sanitizeTargetRole = (role: string | undefined | null, fallback: st
   // Clean any remaining outer punctuation
   trimmed = trimmed.replace(/^[^\w\s(]+/, '').replace(/[^\w\s)]+$/, '').trim();
 
-  if (!trimmed || isHRRole(trimmed) || /^(not provided|unknown|no role|none|null|undefined)$/i.test(trimmed)) {
+  if (!trimmed || isHRRole(trimmed) || isNonRoleDescriptor(trimmed)) {
     return fallback;
   }
 
@@ -460,6 +488,60 @@ const detectRoleDomains = (text: string): string[] => {
     if (regex.test(text)) matched.push(domain);
   }
   return matched;
+};
+
+/**
+ * Classifies a sanitized occupational job role into a canonical career track category
+ * for analytics and Settings template quick selection. Returns null for non-role descriptors
+ * or strings that fail occupational role validation.
+ */
+export const classifyRoleCategory = (rawRole?: string | null): string | null => {
+  const clean = sanitizeTargetRole(rawRole);
+  if (!clean) return null;
+
+  const rLower = clean.toLowerCase();
+
+  if (/\b(full[\s-]?stack|mern|mean|lamp)\b/i.test(rLower)) {
+    return 'Fullstack Engineer';
+  }
+  if (/\b(ai|ml|genai|agentic|llm|nlp|computer\s+vision|machine\s+learning|deep\s+learning|data\s+scien\w*|data\s+engineer\w*|data\s+analy\w*)\b/i.test(rLower) || rLower.includes('ai-ml') || rLower.includes('ai/ml')) {
+    return 'AI & Data Engineer';
+  }
+  if (/\b(qa|quality\s+assurance|sdet|test(?:er|ing)?|automation\s+test\w*)\b/i.test(rLower)) {
+    return 'QA & Test Engineer';
+  }
+  if (/\b(devops|devsecops|mlops|sre|site\s+reliability|cloud|aws|gcp|azure|kubernetes|docker|infrastructure|platform)\b/i.test(rLower)) {
+    return 'DevOps & Cloud Engineer';
+  }
+  if (/\b(mobile|ios|android|flutter|react\s+native|swift|kotlin)\b/i.test(rLower)) {
+    return 'Mobile Developer';
+  }
+  if (/\b(front[\s-]?end|react(?:js)?|next\.?js|vue(?:js)?|angular|web\s+developer|typescript|javascript)\b/i.test(rLower)) {
+    return 'Frontend Developer';
+  }
+  if (/\b(ui[\s\/-]?ux|ux|ui|web(?:site)?\s+designer|product\s+designer|graphic\s+designer|visual\s+designer|interaction\s+designer|figma|designer)\b/i.test(rLower)) {
+    return 'Design & UI/UX';
+  }
+  if (/\b(back[\s-]?end|microservices?|node(?:\.?js)?|express|java|golang|go\s+developer|python\s+developer|django|flask|fastapi|rails|ruby|spring|php|laravel)\b/i.test(rLower) || /(?:^|\s)(?:\.net\b|c#(?=\s|$))/i.test(rLower)) {
+    return 'Backend Engineer';
+  }
+  if (/\b(cyber\s*security|infosec|security|appsec|pentest\w*)\b/i.test(rLower)) {
+    return 'Security Engineer';
+  }
+  if (/\b(product\s+(?:manager|owner|lead)|project\s+manager|program\s+manager|technical\s+program|scrum\s+master|business\s+analyst)\b/i.test(rLower)) {
+    return 'Product & Management';
+  }
+  if (/\b(sde\d*|swe\d*|mts|software|engineer|developer|programmer|coder|technical\s+staff|intern|internship|trainee|apprentice|associate|fellow|co-?op)\b/i.test(rLower)) {
+    return 'Software Engineer (SDE)';
+  }
+  if (PROFESSIONAL_DOMAINS.marketing.test(rLower)) {
+    return 'Marketing & Content';
+  }
+  if (PROFESSIONAL_DOMAINS.business.test(rLower)) {
+    return 'Business & Operations';
+  }
+
+  return null;
 };
 
 /**
