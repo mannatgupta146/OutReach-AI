@@ -6,6 +6,10 @@ This log serves as a persistent record of engineering decisions, bugs encountere
 
 ## 1. Technical Design Decisions
 
+### A-21. Flat Single-Card Hierarchy Across Settings Tabs
+- **Decision**: Flattened all 5 tabs (`profile`, `bio`, `links`, `template`, `roleTemplates`) in [`src/app/(app)/settings/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/settings/page.tsx) by eliminating redundant inner bordered white cards (`bg-white rounded-2xl border shadow-2xs`) and multi-layer wrapper boxes inside the outer `.glass-panel` container, replacing them with semantic `<section>` elements separated by subtle `border-t border-stone-200/80` dividers.
+- **Rationale**: Stacking bordered cards inside a bordered `.glass-panel` created repetitive nested boxes ("div inside div inside div"), wasted horizontal/vertical padding and added visual clutter across every Settings view. Keeping one outer wizard surface with crisp divider lines preserves visual grouping while significantly improving readability and layout density.
+
 ### A-20. Contextual Toast Iconography & Mongoose `returnDocument: 'after'`
 - **Decision**: Added an optional `icon` discriminator to `ToastMessage` in [`src/app/(app)/contacts/page.tsx`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/%28app%29/contacts/page.tsx) (mapping `send` to `<Send />`, `loading` to `<Loader2 />` and general warnings to `<AlertCircle />`) and replaced deprecated `{ new: true }` with `{ returnDocument: 'after' }` on `Contact.findOneAndUpdate` in [`src/app/api/send-email/route.ts`](file:///Users/mannatgupta146/Desktop/PROJECTS/OutReach%20AI/src/app/api/send-email/route.ts).
 - **Rationale**: Coupling toast icon selection strictly to `'warning'` caused active SMTP dispatch notifications to render an AI `<Sparkles />` icon; decoupling the icon from semantic color keeps visual feedback accurate. Replacing Mongoose's deprecated `new` option eliminates runtime deprecation warnings under Mongoose `^9.9.2`.
