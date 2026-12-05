@@ -2161,7 +2161,7 @@ function ContactsWorkspaceContent() {
 
       {/* MODAL: VIEW / EDIT SOURCE JOB CONTEXT */}
       {mounted && viewingContext && createPortal(
-        <div className="fixed inset-0 z-99999 bg-stone-900/50 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 animate-fade-in">
+        <div className="fixed inset-0 z-99999 bg-stone-900/20 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 animate-fade-in">
           <div className="bg-white border border-stone-200 shadow-2xl rounded-3xl w-full max-w-2xl h-130 max-h-[90vh] flex flex-col overflow-hidden animate-scale-in">
             {/* Header */}
             <div className="px-6 py-4.5 border-b border-stone-100 bg-stone-50/70 flex items-center justify-between shrink-0">
@@ -2358,7 +2358,7 @@ function ContactsWorkspaceContent() {
 
       {/* Advanced Filters Modal */}
       {mounted && isAdvancedFiltersOpen && createPortal(
-        <div className="fixed inset-0 z-99999 flex items-center justify-center bg-black/40 backdrop-blur-md p-4 animate-fade-in">
+        <div className="fixed inset-0 z-99999 flex items-center justify-center bg-stone-900/20 backdrop-blur-xs p-4 animate-fade-in">
           <div className="bg-white border border-stone-200/90 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden animate-scale-in">
             <div className="px-6 py-5 border-b border-stone-200 flex items-center justify-between bg-stone-50/80">
               <h2 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">
@@ -2500,7 +2500,7 @@ function ContactsWorkspaceContent() {
 
       {/* MODAL: ADD / EDIT LEAD */}
       {mounted && (showAddModal || showEditModal) && createPortal(
-        <div className="fixed inset-0 z-99999 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+        <div className="fixed inset-0 z-99999 bg-stone-900/20 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
           <div className="bg-white border border-stone-200/90 shadow-2xl rounded-3xl w-full max-w-md overflow-hidden animate-scale-in">
             <div className="px-6 py-5 border-b border-stone-200 bg-stone-50/80 flex items-center justify-between">
               <h3 className="text-lg font-black text-stone-900 tracking-tight flex items-center gap-2">

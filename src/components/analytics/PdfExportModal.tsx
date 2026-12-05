@@ -47,7 +47,7 @@ export function PdfExportModal({
   if (!isOpen || !mounted) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-99999 bg-black/40 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+    <div className="fixed inset-0 z-99999 bg-stone-900/20 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
       <div className="bg-white border border-stone-200/90 shadow-2xl rounded-3xl w-full max-w-md overflow-hidden animate-scale-in">
         {/* Header */}
         <div className="px-6 py-5 border-b border-stone-200 bg-stone-50/80 flex items-center justify-between">

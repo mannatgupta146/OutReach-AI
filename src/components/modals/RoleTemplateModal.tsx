@@ -248,7 +248,7 @@ export default function RoleTemplateModal({
     <div className="fixed inset-0 z-9999 flex items-center justify-center p-4 sm:p-6">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-stone-900/50 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-stone-900/20 backdrop-blur-xs transition-opacity"
         onClick={onClose}
       />
 
@@ -257,7 +257,7 @@ export default function RoleTemplateModal({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50/70 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-stone-900 text-white flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
               <Layers className="w-4 h-4" />
             </div>
             <div className="min-w-0">
@@ -316,13 +316,14 @@ export default function RoleTemplateModal({
                         key={label}
                         type="button"
                         onClick={() => handleSelectQuickCategory(label)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
                           isSelected
-                            ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                            ? 'bg-primary/10 text-primary border-primary/35 shadow-2xs'
                             : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-50 hover:border-stone-300'
                         }`}
                       >
-                        {label}
+                        {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />}
+                        <span>{label}</span>
                       </button>
                     );
                   })}
@@ -463,7 +464,7 @@ export default function RoleTemplateModal({
             type="button"
             disabled={isSaving}
             onClick={handleSubmit}
-            className="inline-flex items-center gap-1.5 px-4.5 py-2 rounded-xl text-xs font-bold bg-stone-900 hover:bg-stone-800 text-white transition-all cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-primary hover:bg-primary/95 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
           >
             {isSaving ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

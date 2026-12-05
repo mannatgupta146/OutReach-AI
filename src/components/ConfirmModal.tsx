@@ -68,7 +68,7 @@ export default function ConfirmModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-99999 flex items-center justify-center bg-black/40 backdrop-blur-md animate-fade-in p-4">
+    <div className="fixed inset-0 z-99999 flex items-center justify-center bg-stone-900/20 backdrop-blur-xs animate-fade-in p-4">
       <div 
         className="bg-white border border-stone-200/90 rounded-2xl p-6 w-full max-w-md shadow-2xl relative overflow-hidden"
       >

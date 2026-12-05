@@ -1189,7 +1189,7 @@ function SettingsContent() {
                           <button
                             type="button"
                             onClick={handleSaveEditPhone}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-900 hover:bg-stone-800 text-white cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-primary hover:bg-primary/95 text-white shadow-xs cursor-pointer transition-colors"
                           >
                             <Check className="w-3.5 h-3.5" />
                             <span>Save</span>
@@ -1569,7 +1569,7 @@ function SettingsContent() {
                   <button
                     type="button"
                     onClick={handleOpenCreateRoleModal}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-stone-900 hover:bg-stone-800 text-white transition-all shadow-2xs cursor-pointer shrink-0 self-start sm:self-auto"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-primary hover:bg-primary/95 text-white transition-all shadow-xs cursor-pointer shrink-0 self-start sm:self-auto"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Add Role Template</span>
@@ -1588,7 +1588,7 @@ function SettingsContent() {
                     <button
                       type="button"
                       onClick={handleOpenCreateRoleModal}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-stone-900 hover:bg-stone-800 text-white transition-all cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-primary hover:bg-primary/95 text-white transition-all shadow-xs cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Create First Role Template</span>
@@ -1627,12 +1627,12 @@ function SettingsContent() {
                                 type="button"
                                 onClick={() => setExpandedTplId(isExpanded ? null : tpl.id)}
                                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border ${isExpanded
-                                    ? 'bg-stone-900 text-white border-stone-900'
+                                    ? 'bg-secondary text-primary border-card-border shadow-xs'
                                     : 'bg-white text-stone-700 border-stone-200 hover:bg-stone-100 hover:text-stone-900'
                                   }`}
                                 title={isExpanded ? 'Collapse template preview' : 'View full template'}
                               >
-                                <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-white' : 'text-stone-500'}`} />
+                                <Eye className={`w-3.5 h-3.5 ${isExpanded ? 'text-primary' : 'text-stone-500'}`} />
                                 <span>{isExpanded ? 'Hide' : 'View'}</span>
                                 {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                               </button>
