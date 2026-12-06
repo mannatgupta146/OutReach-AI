@@ -172,7 +172,14 @@ export default function AnalyticsDashboard() {
 
   // Compute Time-Series Data (Emails Sent per view)
   const maxItems = 12;
-  const buckets: { key: string; date: string; count: number; contacts: any[] }[] = [];
+  const buckets: {
+    key: string;
+    date: string;
+    startLabel?: string;
+    endLabel?: string;
+    count: number;
+    contacts: any[];
+  }[] = [];
 
   const graphEndDate = new Date(latestDate);
   if (timeView === 'day') {
@@ -205,10 +212,14 @@ export default function AnalyticsDashboard() {
       lastDayOfWeek.setDate(firstDayOfWeek.getDate() + 6);
 
       const weekKey = `${firstDayOfWeek.getFullYear()}-${firstDayOfWeek.getMonth() + 1}-${firstDayOfWeek.getDate()}`;
-      const weekLabel = `${firstDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${lastDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
+      const startLabel = firstDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const endLabel = lastDayOfWeek.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const weekLabel = `${startLabel} - ${endLabel}`;
       buckets.push({
         key: weekKey,
         date: weekLabel,
+        startLabel,
+        endLabel,
         count: 0,
         contacts: []
       });
@@ -809,7 +820,19 @@ export default function AnalyticsDashboard() {
                 <h2 className="text-lg font-bold text-stone-900 flex items-center gap-2">
                   <Activity className="w-5 h-5 text-primary" /> Sending Velocity
                 </h2>
-                <p className="text-xs text-muted mt-1">Emails dispatched over the last 12 {timeView === 'day' ? 'days' : timeView === 'week' ? 'weeks' : 'months'}</p>
+                <div className="flex items-center gap-2 flex-wrap mt-1">
+                  <p className="text-xs text-muted">
+                    Emails dispatched over the last 12 {timeView === 'day' ? 'days' : timeView === 'week' ? 'weeks' : 'months'}
+                  </p>
+                  {timeView === 'week' && selectedKey && (() => {
+                    const activeBucket = chartData.find(b => b.key === selectedKey);
+                    return activeBucket ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold">
+                        Week: {activeBucket.date}
+                      </span>
+                    ) : null;
+                  })()}
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <div className="flex bg-stone-100 p-1 rounded-xl shadow-inner border border-stone-200/60">
@@ -846,37 +869,67 @@ export default function AnalyticsDashboard() {
                 <ChevronLeft className="w-5 h-5" />
               </button>
 
-              <div className="flex items-end justify-between w-full h-52 pb-4 px-2">
-                {chartData.length === 0 ? (
-                  <div className="w-full h-full flex items-center justify-center text-sm font-medium text-stone-400">
-                    No email sending data available yet.
-                  </div>
-                ) : (
-                  chartData.map((data, idx) => {
-                    const heightPercentage = (data.count / maxCount) * 100;
-                    return (
-                      <div
-                        key={idx}
-                        onClick={() => data.count > 0 && setSelectedKey(data.key)}
-                        className={`flex flex-col items-center flex-1 max-w-12 gap-2 group h-full justify-end ${data.count > 0 ? 'cursor-pointer' : 'cursor-default'}`}
-                      >
-                        {/* Tooltip on Hover or Active Data */}
-                        <div className={`transition-all duration-200 text-[11px] font-extrabold shadow-md border px-2.5 py-1 rounded-lg mb-1 pointer-events-none z-10 whitespace-nowrap ${data.count > 0 ? 'opacity-100 translate-y-0' : 'opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0'} ${selectedKey === data.key ? 'bg-primary text-white border-primary shadow-primary/30 scale-110' : 'bg-white text-stone-700 border-stone-200'} ${selectedKey && data.key !== selectedKey && data.count > 0 ? 'opacity-30' : ''}`}>
-                          {data.count} sent
-                        </div>
-                        {/* The Bar */}
+              <div className="flex-1 min-w-0 overflow-x-auto no-scrollbar">
+                <div className="flex items-end justify-between min-w-165 w-full h-56 pt-4 pb-1 px-2">
+                  {chartData.length === 0 ? (
+                    <div className="w-full h-full flex items-center justify-center text-sm font-medium text-stone-400">
+                      No email sending data available yet.
+                    </div>
+                  ) : (
+                    chartData.map((data, idx) => {
+                      const heightPercentage = (data.count / maxCount) * 100;
+                      const isSelected = selectedKey === data.key;
+                      const isDimmed = Boolean(selectedKey && !isSelected);
+                      const axisLabel = timeView === 'week' ? (data.startLabel || data.date) : data.date;
+                      return (
                         <div
-                          className={`w-full bg-primary/80 rounded-t-xl transition-all duration-300 ease-out shadow-sm shadow-primary/20 ${data.count > 0 ? 'group-hover:bg-primary group-hover:-translate-y-0.5' : ''} ${selectedKey === data.key ? 'bg-primary shadow-lg shadow-primary/40 -translate-y-1' : ''} ${selectedKey && data.key !== selectedKey ? 'opacity-30' : ''}`}
-                          style={{ height: `${Math.max(heightPercentage, 2)}%`, minHeight: '4px' }}
-                        ></div>
-                        {/* The Label */}
-                        <div className="text-[10px] font-bold text-stone-500 whitespace-nowrap w-full text-center pt-1 pb-0.5">
-                          {data.date}
+                          key={idx}
+                          onClick={() => data.count > 0 && setSelectedKey(data.key)}
+                          title={timeView === 'week' ? `Week of ${data.date} (${data.count} sent)` : `${data.date} (${data.count} sent)`}
+                          className={`flex flex-col items-center flex-1 min-w-0 h-full justify-end group ${data.count > 0 ? 'cursor-pointer' : 'cursor-default'}`}
+                        >
+                          {/* Bar + Count Badge Column */}
+                          <div className="flex flex-col items-center justify-end w-full flex-1 min-h-0 px-1">
+                            <div
+                              className={`transition-all duration-200 text-[10px] font-extrabold shadow-xs border px-2 py-0.5 rounded-md mb-1.5 pointer-events-none z-10 whitespace-nowrap ${
+                                data.count > 0
+                                  ? 'opacity-100 translate-y-0'
+                                  : 'opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0'
+                              } ${
+                                isSelected
+                                  ? 'bg-primary text-white border-primary shadow-primary/25 scale-105'
+                                  : 'bg-white text-stone-700 border-stone-200'
+                              } ${isDimmed && data.count > 0 ? 'opacity-40' : ''}`}
+                            >
+                              {data.count} sent
+                            </div>
+                            <div
+                              className={`w-full max-w-10 bg-primary/80 rounded-t-xl transition-all duration-300 ease-out shadow-sm shadow-primary/15 ${
+                                data.count > 0 ? 'group-hover:bg-primary group-hover:-translate-y-0.5' : ''
+                              } ${isSelected ? 'bg-primary shadow-md shadow-primary/35' : ''} ${
+                                isDimmed ? 'opacity-30' : ''
+                              }`}
+                              style={{ height: `${Math.max(heightPercentage, 3)}%`, minHeight: '4px' }}
+                            />
+                          </div>
+
+                          {/* Crisp Single-Line X-Axis Baseline */}
+                          <div className="w-full border-t border-stone-200/70 pt-2 flex items-center justify-center shrink-0">
+                            <span
+                              className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold leading-tight whitespace-nowrap transition-colors ${
+                                isSelected
+                                  ? 'bg-primary/10 text-primary'
+                                  : 'text-stone-500 group-hover:text-stone-800'
+                              }`}
+                            >
+                              {axisLabel}
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })
-                )}
+                      );
+                    })
+                  )}
+                </div>
               </div>
 
               {/* Right Button */}
