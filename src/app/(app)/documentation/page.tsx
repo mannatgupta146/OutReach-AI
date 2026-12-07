@@ -19,7 +19,6 @@ import {
   Copy,
   Check,
   ChevronDown,
-  ChevronRight,
   Sparkles,
   Target,
   Zap,
@@ -155,23 +154,14 @@ function DocsContent() {
     return (
       <li key={id}>
         <button
+          type="button"
           onClick={() => scrollToSection(id)}
-          className={`text-left transition-all duration-200 cursor-pointer flex items-center justify-between w-full py-1.5 px-2.5 rounded-lg text-xs group ${isActive || isHighlighted
-              ? 'text-amber-950 bg-amber-100/75 font-bold translate-x-1 shadow-2xs'
-              : 'text-stone-500 hover:text-stone-900 hover:translate-x-1 hover:bg-stone-100/80 font-medium'
+          className={`text-left transition-colors duration-200 cursor-pointer flex items-center w-full py-1.5 px-3 rounded-lg text-xs leading-snug ${isActive || isHighlighted
+              ? 'text-amber-950 bg-amber-100/75 font-bold shadow-2xs'
+              : 'text-stone-500 hover:text-stone-900 hover:bg-stone-100/80 font-medium'
             }`}
         >
-          <span className="truncate">{label}</span>
-          <div className="flex items-center shrink-0 ml-1.5">
-            {isActive || isHighlighted ? (
-              <div className="relative flex items-center justify-center">
-                <span className="absolute w-2 h-2 rounded-full bg-amber-400/50 animate-ping" />
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              </div>
-            ) : (
-              <ChevronRight className="w-3.5 h-3.5 text-stone-400 opacity-0 group-hover:opacity-100 transition-all duration-200 -translate-x-1 group-hover:translate-x-0" />
-            )}
-          </div>
+          <span>{label}</span>
         </button>
       </li>
     );
