@@ -973,6 +973,28 @@ function ContactsWorkspaceContent() {
         const data = await res.json();
         if (res.ok) {
           const currentSentId = targetId;
+          const freshSentContact: Contact = {
+            ...targetContact,
+            ...(data.contact || {}),
+            _id: targetId,
+            subject: data.contact?.subject ?? emailFields.subject,
+            body: data.contact?.body ?? emailFields.body,
+            status: 'sent',
+            sentAt: data.contact?.sentAt || new Date().toISOString()
+          };
+
+          // Clear single-send lock immediately on /api/send-email completion so the button
+          // never lingers in "Sending..." after the status/toast updates to Sent.
+          isSendingSingleRef.current = false;
+          sendingContactIdRef.current = null;
+          setSendingSingle(false);
+          setSendingContactId(null);
+
+          const storeSnapshot = (useAppStore.getState().contacts as Contact[]) || [];
+          const baseList = storeSnapshot.length > 0 ? storeSnapshot : contacts;
+          const updatedList = baseList.map((c: Contact) => (c._id === currentSentId ? freshSentContact : c));
+          syncContacts(updatedList);
+
           if (data.idempotent) {
             showToast({
               title: 'Already Sent 🚀',
@@ -989,64 +1011,61 @@ function ContactsWorkspaceContent() {
             });
           }
 
-          const updatedRes = await fetch('/api/contacts');
-          if (updatedRes.ok) {
-            const updatedData = await updatedRes.json();
-            const list = updatedData.contacts || [];
-            syncContacts(list);
+          if (statusFilter === 'all') {
+            // In 'all' section: stay anchored on the sent contact
+            setSelectedContact(freshSentContact);
+            localStorage.setItem('jobreach_contacts_selected', freshSentContact._id);
+            setEmailFields({
+              subject: sanitizeDisplayEmailText(freshSentContact.subject),
+              body: sanitizeDisplayEmailText(freshSentContact.body)
+            });
+          } else {
+            // In filtered sections (e.g. 'generated'): advance smoothly to the next contact in this queue
+            const remainingInFilter = updatedList.filter((c: Contact) => {
+              const matchesStatus = c.status === statusFilter;
+              const matchesSearch = !searchQuery ? true : (
+                c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (c.company || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (c.role || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+                (c.name || '').toLowerCase().includes(searchQuery.toLowerCase())
+              );
+              return matchesStatus && matchesSearch && c._id !== currentSentId;
+            });
 
-            if (statusFilter === 'all') {
-              // In 'all' section: stay anchored on the sent contact as requested
-              const freshSelf = list.find((c: Contact) => c._id === currentSentId);
-              if (freshSelf) {
-                setSelectedContact(freshSelf);
-                localStorage.setItem('jobreach_contacts_selected', freshSelf._id);
-                setEmailFields({
-                  subject: sanitizeDisplayEmailText(freshSelf.subject),
-                  body: sanitizeDisplayEmailText(freshSelf.body)
-                });
-              }
-            } else {
-              // In filtered sections (e.g. 'generated'): advance smoothly to the next contact in this queue
-              const remainingInFilter = list.filter((c: Contact) => {
-                const matchesStatus = c.status === statusFilter;
-                const matchesSearch = !searchQuery ? true : (
-                  c.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  (c.company || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  (c.role || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-                  (c.name || '').toLowerCase().includes(searchQuery.toLowerCase())
-                );
-                return matchesStatus && matchesSearch && c._id !== currentSentId;
+            if (remainingInFilter.length > 0) {
+              const prevIndex = filteredContacts.findIndex((c: Contact) => c._id === currentSentId);
+              const nextContact = (prevIndex >= 0 && prevIndex < remainingInFilter.length)
+                ? remainingInFilter[prevIndex]
+                : remainingInFilter[remainingInFilter.length - 1];
+
+              setSelectedContact(nextContact);
+              localStorage.setItem('jobreach_contacts_selected', nextContact._id);
+              setEmailFields({
+                subject: sanitizeDisplayEmailText(nextContact.subject),
+                body: sanitizeDisplayEmailText(nextContact.body)
               });
-
-              if (remainingInFilter.length > 0) {
-                // Advance to the contact at the same index in the list, or the last one if at the end
-                const prevIndex = filteredContacts.findIndex((c: Contact) => c._id === currentSentId);
-                const nextContact = (prevIndex >= 0 && prevIndex < remainingInFilter.length)
-                  ? remainingInFilter[prevIndex]
-                  : remainingInFilter[remainingInFilter.length - 1];
-
-                setSelectedContact(nextContact);
-                localStorage.setItem('jobreach_contacts_selected', nextContact._id);
-                setEmailFields({
-                  subject: sanitizeDisplayEmailText(nextContact.subject),
-                  body: sanitizeDisplayEmailText(nextContact.body)
-                });
-              } else {
-                // If no more contacts remain in this queue, stay on the sent contact
-                const freshSelf = list.find((c: Contact) => c._id === currentSentId);
-                if (freshSelf) {
-                  setSelectedContact(freshSelf);
-                  localStorage.setItem('jobreach_contacts_selected', freshSelf._id);
-                  setEmailFields({
-                    subject: sanitizeDisplayEmailText(freshSelf.subject),
-                    body: sanitizeDisplayEmailText(freshSelf.body)
-                  });
-                }
-              }
+            } else {
+              // If no more contacts remain in this queue, stay anchored on the sent contact
+              setSelectedContact(freshSentContact);
+              localStorage.setItem('jobreach_contacts_selected', freshSentContact._id);
+              setEmailFields({
+                subject: sanitizeDisplayEmailText(freshSentContact.subject),
+                body: sanitizeDisplayEmailText(freshSentContact.body)
+              });
             }
           }
         } else {
+          const failedContact: Contact = {
+            ...targetContact,
+            status: 'failed',
+            error: data.error || 'Failed to send email'
+          };
+          const storeSnapshot = (useAppStore.getState().contacts as Contact[]) || [];
+          const baseList = storeSnapshot.length > 0 ? storeSnapshot : contacts;
+          syncContacts(baseList.map((c: Contact) => (c._id === targetId ? failedContact : c)));
+          if (selectedContactRef.current?._id === targetId) {
+            setSelectedContact(failedContact);
+          }
           showToast({ title: 'Send Failed', text: data.error || 'Failed to send email', type: 'error' });
         }
       } catch (err: any) {
@@ -2132,23 +2151,30 @@ function ContactsWorkspaceContent() {
                     </button>
                   </div>
 
-                  <button
-                    onClick={sendSelectedEmail}
-                    disabled={sendingSingle || isSendingSingleRef.current || bulkStatus.inProgress || selectedContact.status === 'sending'}
-                    className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02]"
-                  >
-                    {sendingSingle ? (
-                      <>
-                        <Loader2 className="w-3 h-3 animate-spin text-white" />
-                        <span>Sending...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-3 h-3 text-white" />
-                        <span>{selectedContact.status === 'sent' ? 'Send Again' : 'Send Email'}</span>
-                      </>
-                    )}
-                  </button>
+                  {(() => {
+                    const isSelectedSending =
+                      (sendingSingle && sendingContactId === selectedContact._id) ||
+                      selectedContact.status === 'sending';
+                    return (
+                      <button
+                        onClick={sendSelectedEmail}
+                        disabled={isSelectedSending || sendingSingle || bulkStatus.inProgress}
+                        className="px-4 py-1.5 bg-primary hover:bg-primary/95 text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed hover:scale-[1.02]"
+                      >
+                        {isSelectedSending ? (
+                          <>
+                            <Loader2 className="w-3 h-3 animate-spin text-white" />
+                            <span>Sending...</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-3 h-3 text-white" />
+                            <span>{selectedContact.status === 'sent' ? 'Send Again' : 'Send Email'}</span>
+                          </>
+                        )}
+                      </button>
+                    );
+                  })()}
                 </div>
               )}
             </div>
