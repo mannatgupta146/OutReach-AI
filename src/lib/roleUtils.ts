@@ -118,21 +118,35 @@ const ABSTRACT_DISCIPLINE_SUFFIX_REGEX = /\b([a-z]{3,}ing|science|sciences|studi
 const GENERIC_NON_ROLE_ONLY_REGEX = /^(?:hiring|urgent|immediate|general|various|multiple|other|any|all|team|company|organization|department|careers?|opportunities|openings?|vacanc(?:y|ies)|positions?|roles?|jobs?|direct\s+opportunity|n\/a|na|tbd|none|unknown|not\s+provided)$/i;
 
 /**
+ * Matches competency/skill bullet phrases, proficiency statements, and descriptive sentence clauses
+ * that describe candidate requirements or prose rather than an occupational job title.
+ */
+const COMPETENCY_OR_SENTENCE_REGEX = /^(?:(?:strong|good|solid|deep|basic|excellent|prior|proven|hands[\s-]on|practical|sound|working)\s+)?(?:understanding|knowledge|familiarity|proficiency|expertise|experience|ability|grasp|command|mastery|awareness)\s+(?:of|with|in|on|about)\b|\b(?:concepts?|skills?|abilities|fundamentals|principles|thinking|mindset|capabilities|methodologies|best\s+practices)\s*$|\b(?:to\s+(?:join|build|develop|help|work|apply|design|manage|learn|grow|handle|solve)|who\s+(?:can|are|will|want)|we\s+are|is\s+looking|if\s+you|eager\s+to|passionate\s+(?:about|and))\b/i;
+
+/**
  * Detects strings that represent non-role metadata (academic qualifications, candidate eligibility,
- * bare discipline/department phrases lacking an occupational role noun, or generic posting labels).
+ * skill/competency sentences, bare discipline/department phrases lacking an occupational noun, or filler labels).
  */
 export const isNonRoleDescriptor = (role: string): boolean => {
   const trimmed = role.trim();
   if (!trimmed || trimmed.length < 2 || /^\d+$/.test(trimmed)) return true;
   if (GENERIC_NON_ROLE_ONLY_REGEX.test(trimmed)) return true;
 
+  const baseWithoutParens = trimmed.replace(/\s*[\(\[][^()\[\]]*[\)\]]\s*/g, ' ').trim();
+  const baseTarget = baseWithoutParens || trimmed;
+  if (COMPETENCY_OR_SENTENCE_REGEX.test(trimmed) || COMPETENCY_OR_SENTENCE_REGEX.test(baseTarget)) {
+    return true;
+  }
+
+  const substantiveWords = baseTarget.split(/\s+/).filter(w => w && !/^[&/+–—-]+$/.test(w));
+  if (substantiveWords.length > 7) return true;
+
   // Preserve legitimate roles when paired with an occupational title noun (e.g. "Graduate Software Engineer")
   if (OCCUPATIONAL_HEAD_NOUN_REGEX.test(trimmed)) return false;
 
   if (ACADEMIC_OR_ELIGIBILITY_REGEX.test(trimmed)) return true;
 
-  const baseWithoutParens = trimmed.replace(/\s*[\(\[][^()\[\]]*[\)\]]\s*/g, ' ').trim();
-  if (ABSTRACT_DISCIPLINE_SUFFIX_REGEX.test(baseWithoutParens || trimmed)) return true;
+  if (ABSTRACT_DISCIPLINE_SUFFIX_REGEX.test(baseTarget)) return true;
 
   return false;
 };
@@ -422,48 +436,81 @@ export const isRoleMatch = (contactRole?: string, targetRoleOrName?: string): bo
 export const extractRolesFromContext = (context?: string | null): string[] => {
   if (!context || !context.trim()) return [];
 
-  // Normalize delimiters (emojis, unicode bullet symbols, numbered markers, lettered items)
-  // so each potential vacancy starts on its own line even if pasted as a continuous block
+  const roles: string[] = [];
+  const addUniqueRole = (rawCandidate?: string | null) => {
+    if (!rawCandidate) return;
+    const candidate = sanitizeTargetRole(rawCandidate);
+    if (
+      candidate.length < 2 ||
+      candidate.length > 70 ||
+      !OCCUPATIONAL_HEAD_NOUN_REGEX.test(candidate) ||
+      isHRRole(candidate)
+    ) {
+      return;
+    }
+    const existingIdx = roles.findIndex(r => r.toLowerCase() === candidate.toLowerCase());
+    if (existingIdx === -1) {
+      roles.push(candidate);
+    } else if (roles[existingIdx] === roles[existingIdx].toUpperCase() && candidate !== candidate.toUpperCase()) {
+      // Prefer properly cased titles over ALL-CAPS headlines
+      roles[existingIdx] = candidate;
+    }
+  };
+
+  // Priority 1: Explicit labeled role fields (e.g. "🔹 Position: Software Engineer", "Role: Product Designer")
+  const explicitFieldRegex = /(?:^|\n)\s*(?:[🔹•\*\d\.\s📌👉▪️▫️▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—\(\)\[\]]+\s*)?(?:target\s*)?(?:position|role|job\s*title|designation|opening|vacancy)\s*[:\-–—|]\s*([^\n]+)/gi;
+  let fieldMatch: RegExpExecArray | null;
+  while ((fieldMatch = explicitFieldRegex.exec(context)) !== null) {
+    addUniqueRole(fieldMatch[1]);
+  }
+
+  // Priority 2: Headline hiring declarations (e.g. "WE'RE HIRING | SOFTWARE ENGINEER")
+  const headlineRoleRegex = /(?:^|\n)\s*[^\n]*?\b(?:we(?:'re|\s+are)\s+hiring|hiring\s+for|looking\s+for)\s*[:\-–—|]\s*([^\n]+)/gi;
+  let headlineMatch: RegExpExecArray | null;
+  while ((headlineMatch = headlineRoleRegex.exec(context)) !== null) {
+    addUniqueRole(headlineMatch[1]);
+  }
+
+  // Normalize delimiters (emojis, unicode bullet symbols, numbered markers)
+  // so each potential opening starts on its own line even if pasted inline
   const normalized = context.replace(
     /([🔹•\*▪️▫️👉▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—]|\b\d+[\.\)]\s+)/gu,
     '\n$1'
   );
 
   const lines = normalized.split('\n');
-  const roles: string[] = [];
 
-  // Broad professional title indicators across software engineering, data, design, infrastructure, product, and operations
-  const professionalRoleIndicators = /\b(engineer|developer|architect|designer|analyst|scientist|specialist|consultant|manager|lead|director|intern|internship|trainee|associate|fellow|qa|sdet|tester|programmer|coder|administrator|coordinator|strategist|officer|executive|operator|technician|writer|researcher|ui\/ux|frontend|backend|fullstack|sde|swe|devops|sre|ml|ai|nlp|cloud|security|infrastructure|product|data)\b/i;
+  // Non-vacancy sections whose bullet items describe skills, requirements, or eligibility rather than open roles
+  const nonRoleSectionHeader = /^(?:required\s+(?:technical\s+)?skills?|technical\s+skills?|skills?\s+required|requirements?|qualifications?|who\s+can\s+apply|eligibility|responsibilities|what\s+you(?:'ll|\s+will)\s+do|benefits?|perks?|how\s+to\s+apply|interested\s+candidates|share\s+your\s+resume|about\s+(?:us|the\s+company))\b/i;
+  const roleSectionHeader = /^(?:open\s*positions?|vacancies|job\s*openings?|we\s*are\s*hiring|hiring\s*for|current\s*openings?|opportunities)\b/i;
+  const sectionHeaderPattern = new RegExp(`(?:${nonRoleSectionHeader.source})|(?:${roleSectionHeader.source})|^(?:why\\s+join|locations?)\\b`, 'i');
 
-  // Generic section headers, banners, or company intros to reject
-  const sectionHeaderPattern = /^(?:open\s*positions?|vacancies|job\s*openings?|we\s*are\s*hiring|hiring\s*for|current\s*openings?|opportunities|why\s*join|requirements?|eligibility|about\s*us|how\s*to\s*apply|responsibilities|benefits?|perks?|locations?|interested\s*candidates|share\s*your\s*resume)\b/i;
-
+  let insideNonRoleSection = false;
   for (const line of lines) {
-    const trimmed = line.trim();
+    const trimmed = line.replace(/^[🔹•\*\-\d\.\s📌👉▪️▫️▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—]+/u, '').trim();
     if (!trimmed || trimmed.length > 120) continue;
+
+    // Strip decorative leading icons/emojis to inspect section headers accurately
+    const headerCandidate = trimmed.replace(/^[^\w]+/, '').trim();
+    if (nonRoleSectionHeader.test(headerCandidate)) {
+      insideNonRoleSection = true;
+      continue;
+    }
+    if (roleSectionHeader.test(headerCandidate)) {
+      insideNonRoleSection = false;
+      continue;
+    }
+    if (insideNonRoleSection) continue;
 
     // Parse lines matching: [optional bullet/number/emoji prefix] [Role Title] [optional vacancy count / bracketed tags]
     const match = trimmed.match(
-      /^(?:[🔹•\*\-\d\.\s📌👉▪️▫️▶️➡️✓✔📍✦✧■□🔘🔸🔺✨⭐►●○◆◇–—\(\)\[\]]+\s*)?([A-Za-z0-9\s/&+\-]+?)(?:\s*(?:[–—\-:|]\s*\d+\s*(?:positions?|vacancies|openings?|posts?|seats?|vacant)?|[\(\[][^()\[\]]{1,40}[\)\]]|[–—\-:|]\s*\d+|[–—\-:|]))*$/i
+      /^([A-Za-z0-9\s/&+\-]+?)(?:\s*(?:[–—\-:|]\s*\d+\s*(?:positions?|vacancies|openings?|posts?|seats?|vacant)?|[\(\[][^()\[\]]{1,40}[\)\]]|[–—\-:|]\s*\d+|[–—\-:|]))*$/i
     );
 
     if (match && match[1]) {
-      let candidate = match[1].trim();
-
-      // Clean leading and trailing punctuation and symbols, prefixes, and noise
-      candidate = sanitizeTargetRole(candidate);
-
-      // Validate candidate role: realistic length, professional indicator match, not a header, not an HR recruiter title
-      if (
-        candidate.length >= 4 &&
-        candidate.length <= 70 &&
-        professionalRoleIndicators.test(candidate) &&
-        !sectionHeaderPattern.test(candidate) &&
-        !isHRRole(candidate)
-      ) {
-        if (!roles.some(r => r.toLowerCase() === candidate.toLowerCase())) {
-          roles.push(candidate);
-        }
+      const candidate = match[1].trim();
+      if (!sectionHeaderPattern.test(candidate)) {
+        addUniqueRole(candidate);
       }
     }
   }

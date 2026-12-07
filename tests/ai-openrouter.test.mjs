@@ -644,6 +644,33 @@ test('sanitizeTargetRole and classifyRoleCategory reject non-role descriptors wh
   assert.equal(roleUtils.classifyRoleCategory('Technical Writer'), 'Technical Writer');
 });
 
+test('sanitizeTargetRole and extractRolesFromContext prioritize explicit job titles over skill requirement clauses', async () => {
+  const roleUtils = await import('../src/lib/roleUtils.ts');
+
+  // Competency statements and descriptive skill sentences must be rejected
+  assert.equal(roleUtils.sanitizeTargetRole('Understanding of distributed systems and API concepts'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('Basic understanding of Cloud & DevOps'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('Knowledge of relational databases'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('Good problem-solving and logical thinking skills'), '');
+  assert.equal(roleUtils.sanitizeTargetRole('Looking for passionate developers to join our growing team'), '');
+
+  // Explicit job title headers must be extracted cleanly without leaking skill bullets
+  const samplePosting = [
+    'WE ARE HIRING | SOFTWARE ENGINEER',
+    'Position: Software Engineer',
+    'Experience: Fresher to 1 Year',
+    'Required Technical Skills:',
+    'Strong understanding of Node.js and Express.js',
+    'Basic understanding of Cloud & DevOps',
+    'Understanding of REST APIs and backend development concepts',
+    'Who Can Apply:',
+    'B.Tech / MCA graduates'
+  ].join('\n');
+
+  const extracted = roleUtils.extractRolesFromContext(samplePosting);
+  assert.deepEqual(extracted, ['Software Engineer']);
+});
+
 
 
 
