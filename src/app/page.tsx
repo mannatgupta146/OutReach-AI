@@ -30,26 +30,26 @@ export default function LandingPage() {
         { opacity: 0, scale: 0.95 },
         { opacity: 1, scale: 1, duration: 1.5, ease: "power2.out" },
       )
-      .fromTo(
-        ".hero-navbar",
-        { y: -20, opacity: 0 },
-        {
-          y: 0,
-          opacity: 1,
-          duration: 1,
-          onComplete: () => {
-            const nav = document.querySelector('.hero-navbar');
-            if (nav) nav.classList.remove('pointer-events-none');
+        .fromTo(
+          ".hero-navbar",
+          { y: -20, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 1,
+            onComplete: () => {
+              const nav = document.querySelector('.hero-navbar');
+              if (nav) nav.classList.remove('pointer-events-none');
+            },
           },
-        },
-        "-=1.0",
-      )
-      .fromTo(
-        ".hero-left-col > *",
-        { y: 28, opacity: 0 },
-        { y: 0, opacity: 1, duration: 0.9, stagger: 0.12, ease: "power2.out" },
-        "-=0.9",
-      )
+          "-=1.0",
+        )
+        .fromTo(
+          ".hero-left-col > *",
+          { y: 28, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.9, stagger: 0.12, ease: "power2.out" },
+          "-=0.9",
+        )
 
       gsap.utils
         .toArray<HTMLElement>(".animate-on-scroll")
