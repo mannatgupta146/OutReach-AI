@@ -124,7 +124,7 @@ export default function WordMatrixBg({ phase }: WordMatrixBgProps) {
         <div
           className="absolute inset-0"
           style={{
-            opacity: !hasMounted || !isFlight && !isFading ? 0 : isFading ? 0 : 1,
+            opacity: !hasMounted || (!isFlight && !isFading) ? 0 : isFading ? 0 : 1,
             transform: !hasMounted
               ? "scale(1.02)"
               : isFading
