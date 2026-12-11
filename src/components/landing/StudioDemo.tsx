@@ -10,6 +10,15 @@ import {
   RotateCw,
   Send,
 } from "lucide-react"
+import {
+  extractRolesFromContext,
+  formatOptimalSubject,
+  inferCompanyFromEmail,
+  isGenericCompany,
+  isPersonalRecruiterName,
+  resolveOptimalTargetRole,
+  resolveRecruiterName,
+} from "@/lib/roleUtils"
 
 interface RoleOption {
   title: string
@@ -65,12 +74,12 @@ function buildPresetDescription(
 ): string {
   const article = articleForRole(roleTitle)
   if (sampleId === "multirole") {
-    return "Example Corp is hiring across engineering! Open roles: Frontend Engineer, Backend Developer, Full Stack Developer and AI / ML Engineer. Reach Recruiting Team at recruiting@example.com with your resume."
+    return "Example Corp is hiring across engineering! Open positions:\n- Frontend Engineer\n- Backend Developer\n- Full Stack Developer\n- AI / ML Engineer\nReach Talent Acquisition Team at alex.k@example.com with your resume."
   }
   if (sampleId === "screenshot") {
-    return `WE ARE HIRING at Demo Company! Looking for ${article} ${roleTitle} to ship our core web product. Contact Hiring Team at careers@example.org.`
+    return `WE ARE HIRING at Demo Company!\nPosition: ${roleTitle}\nSend your resume to careers@example.org.`
   }
-  return `Looking for ${article} ${roleTitle} to help build workflows for an early project. Send your portfolio directly to contact@gmail.example.`
+  return `Looking for ${article} ${roleTitle} to help build workflows for an early project. Send your portfolio directly to user058@gmail.example.`
 }
 
 interface SimulatedResult {
@@ -83,33 +92,36 @@ interface SimulatedResult {
   draft: string
 }
 
+function findBestProof(roleTitle: string, fallback: RoleOption): string {
+  const lower = roleTitle.toLowerCase()
+  const matched = ROLE_OPTIONS.find(
+    (opt) =>
+      opt.title.toLowerCase() === lower ||
+      opt.keywords.some((kw) => lower.includes(kw)),
+  )
+  return (matched ?? fallback).proof
+}
+
 function analyzeDescription(
   rawText: string,
   preferredRoleTitle: string,
 ): SimulatedResult {
   const cleanText = rawText.trim()
-  const lower = cleanText.toLowerCase()
 
   const emailMatch = cleanText.match(
     /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/,
   )
   const email = emailMatch?.[0] ?? "careers@example.com"
 
-  const isFreeInbox = /@(gmail|yahoo|outlook|hotmail|icloud|proton)\./i.test(
-    email,
-  )
-
+  // Extract any explicit recruiter phrase then resolve through real name-certainty rules
   const recruiterMatch = cleanText.match(
-    /(?:reach out to|contact|reach|email|send (?:your )?(?:resume|cv|profiles?|portfolio) (?:directly )?to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i,
+    /(?:reach out to|contact|reach|email|send (?:your )?(?:resume|cv|profiles?|portfolio) (?:directly )?to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2})/,
   )
-  const rawRecruiter = recruiterMatch?.[1]?.trim() ?? ""
-  const recruiter =
-    rawRecruiter &&
-    !/^(Hiring|Recruiting|Recruitment|Talent|Team|Careers|Resume|Portfolio|Your|Us|Founder)$/i.test(
-      rawRecruiter.split(/\s+/)[0] ?? "",
-    )
-      ? rawRecruiter
-      : "Hiring Team"
+  const recruiter = resolveRecruiterName(
+    recruiterMatch?.[1]?.trim() ?? "",
+    email,
+    cleanText,
+  )
 
   const leadingCompanyMatch = cleanText.match(
     /(?:^|[.!?\n]\s*)([A-Z][A-Za-z0-9]*(?:\s+[A-Z][A-Za-z0-9]*){0,2})\s+is\s+(?:hiring|looking|seeking|expanding)\b/,
@@ -117,42 +129,48 @@ function analyzeDescription(
   const prepCompanyMatch = cleanText.match(
     /(?:at|join)\s+([A-Z][A-Za-z0-9]*(?:\s+[A-Z][A-Za-z0-9]*){0,2})(?=\s*[!.,:\n]|$|\s+(?:to|for|is|and|or))/,
   )
-  const extractedCompany = (
+  const rawCompany = (
     leadingCompanyMatch?.[1] ??
     prepCompanyMatch?.[1] ??
     ""
   ).trim()
-
-  const company =
-    !extractedCompany || isFreeInbox ? "Direct Opportunity" : extractedCompany
-
-  const detectedRoles = ROLE_OPTIONS.filter((opt) =>
-    opt.keywords.some((kw) => lower.includes(kw)),
-  )
+  const validCompany = !isGenericCompany(rawCompany, email) ? rawCompany : ""
+  const inferredCompany = inferCompanyFromEmail(email, validCompany)
+  const resolvedCompany =
+    inferredCompany && inferredCompany !== "your company"
+      ? inferredCompany
+      : validCompany
+  const isDirect =
+    !resolvedCompany || isGenericCompany(resolvedCompany, email)
+  const company = isDirect ? "Direct Opportunity" : resolvedCompany
 
   const preferredOption =
     ROLE_OPTIONS.find((r) => r.title === preferredRoleTitle) ?? ROLE_OPTIONS[0]
 
-  let chosenOption = preferredOption
-  if (detectedRoles.length > 0) {
-    chosenOption =
-      detectedRoles.find((r) => r.title === preferredOption.title) ??
-      detectedRoles[0]
-  }
+  const extractedRoles = extractRolesFromContext(cleanText)
+  const matchedRole =
+    resolveOptimalTargetRole({
+      currentRole: extractedRoles[0] ?? "",
+      rawContext: cleanText,
+      profileTargetRole: preferredOption.title,
+      profileBio: preferredOption.proof,
+    }) || preferredOption.title
 
-  const firstName =
-    recruiter !== "Hiring Team" ? recruiter.split(/\s+/)[0] : ""
-  const greeting = firstName ? `Hi ${firstName},` : "Hi there,"
-  const isDirect = company === "Direct Opportunity"
+  const greeting = isPersonalRecruiterName(recruiter)
+    ? `Hi ${recruiter},`
+    : "Hi there,"
 
-  const subject = isDirect
-    ? `${chosenOption.title} Role - Application`
-    : `${chosenOption.title} Opportunity - ${company}`
+  const subject = formatOptimalSubject({
+    targetRole: matchedRole,
+    company: isDirect ? "" : company,
+    candidateName: "Your Name",
+  })
 
-  const article = articleForRole(chosenOption.title)
+  const article = articleForRole(matchedRole)
+  const proof = findBestProof(matchedRole, preferredOption)
   const opening = isDirect
-    ? `I noticed you are looking for ${article} ${chosenOption.title} and wanted to reach out directly. ${chosenOption.proof}`
-    : `I noticed ${company} is hiring ${article} ${chosenOption.title} and wanted to reach out directly. ${chosenOption.proof}`
+    ? `I noticed you are looking for ${article} ${matchedRole} and wanted to reach out directly. ${proof}`
+    : `I noticed ${company} is hiring ${article} ${matchedRole} and wanted to reach out directly. ${proof}`
 
   const closing = isDirect
     ? "I have attached my resume and would welcome the opportunity to discuss your team goals or complete an initial technical assessment. Would you be open to exploring next steps?"
@@ -162,8 +180,8 @@ function analyzeDescription(
     recruiter,
     company,
     email,
-    matchedRole: chosenOption.title,
-    totalDetected: detectedRoles.length,
+    matchedRole,
+    totalDetected: extractedRoles.length,
     subject,
     draft: `${greeting}\n\n${opening}\n\n${closing}\n\nBest regards,\nYour Name`,
   }
@@ -256,10 +274,7 @@ export default function StudioDemo() {
   }
 
   return (
-    <div
-      id="studio"
-      className="hero-stage scroll-mt-24 mt-12 overflow-hidden rounded-2xl border border-card-border bg-card shadow-[0_24px_64px_-28px_rgba(28,25,23,0.12)] lg:mt-14"
-    >
+    <div className="hero-stage overflow-hidden rounded-2xl border border-card-border bg-card shadow-[0_24px_64px_-28px_rgba(28,25,23,0.12)]">
       {/* Clean Workspace Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border bg-secondary/45 px-5 py-3.5 sm:px-7">
         <div className="flex items-center gap-2.5">
@@ -349,7 +364,7 @@ export default function StudioDemo() {
             type="button"
             onClick={() => runSimulation(description, selectedRole)}
             disabled={isSimulating || !description.trim()}
-            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-stone-900 px-5 text-xs font-bold uppercase tracking-wider text-white transition-all hover:bg-orange disabled:opacity-50"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange px-5 text-xs font-bold uppercase tracking-wider text-white! shadow-xs transition-all hover:brightness-105 disabled:opacity-50"
           >
             {isSimulating ? (
               <>
@@ -470,7 +485,7 @@ export default function StudioDemo() {
                 {wordCount} / 150 words
               </span>
               <span className="rounded-md bg-secondary px-2.5 py-1">
-                Resume attached
+                Role PDF attached
               </span>
               {(customDraft !== null ||
                 sendStatus === "sent" ||
