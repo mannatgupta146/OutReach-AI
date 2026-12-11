@@ -3,7 +3,6 @@
 import Link from "next/link"
 import {
   ArrowRight,
-  ArrowUpRight,
   FileText,
   Mail,
   Send,
@@ -15,10 +14,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger"
 
 gsap.registerPlugin(ScrollTrigger)
 import SmoothScroller from "@/components/SmoothScroller"
-import ParticleHero from "@/components/landing/ParticleHero"
+import FooterWordmark from "@/components/landing/FooterWordmark"
 import Preloader from "@/components/landing/Preloader"
 import StudioDemo from "@/components/landing/StudioDemo"
-import "@/lib/threeTimer"
 
 const CRAFT_LEDGER: readonly {
   tag: string
@@ -53,7 +51,6 @@ const CRAFT_LEDGER: readonly {
 
 export default function LandingPage() {
   const containerRef = useRef<HTMLDivElement>(null)
-  const footerRef = useRef<HTMLElement>(null)
   const heroTlRef = useRef<gsap.core.Timeline | null>(null)
   const [isPreloaderDone, setIsPreloaderDone] = useState(false)
 
@@ -112,23 +109,6 @@ export default function LandingPage() {
           )
         })
 
-      if (footerRef.current) {
-        gsap.fromTo(
-          footerRef.current,
-          { y: 36 },
-          {
-            y: 0,
-            opacity: 1,
-            ease: "power2.out",
-            scrollTrigger: {
-              trigger: footerRef.current,
-              start: "top 95%",
-              end: "top top",
-              scrub: 1,
-            },
-          },
-        )
-      }
     }, containerRef)
 
     return () => {
@@ -179,21 +159,9 @@ export default function LandingPage() {
                 >
                   Standards
                 </a>
-                <Link
-                  href="/documentation"
-                  className="transition-colors hover:text-stone-900"
-                >
-                  Docs
-                </Link>
               </div>
 
               <div className="pointer-events-auto flex items-center gap-2.5">
-                <Link
-                  href="/contacts"
-                  className="hidden rounded-lg border border-card-border bg-card px-3.5 py-1.5 text-xs font-semibold text-stone-700 transition-colors hover:border-stone-300 hover:text-stone-900 sm:inline-flex"
-                >
-                  Contacts
-                </Link>
                 <Link
                   href="/dashboard"
                   className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white transition-colors hover:bg-orange"
@@ -269,7 +237,7 @@ export default function LandingPage() {
           {/* CONCISE PIPELINE ARCHITECTURE STRIP */}
           <section
             id="flow"
-            className="animate-on-scroll border-t border-card-border bg-secondary/50 px-6 py-20 lg:py-24"
+            className="animate-on-scroll scroll-mt-20 bg-background px-6 py-20 lg:py-24"
           >
             <div className="mx-auto max-w-6xl">
               <div className="mb-12 flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -281,12 +249,12 @@ export default function LandingPage() {
                     Built to go from post to inbox without friction.
                   </h2>
                 </div>
-                <Link
-                  href="/documentation"
+                <a
+                  href="#craft"
                   className="inline-flex items-center gap-1.5 text-sm font-bold text-stone-700 transition-colors hover:text-orange"
                 >
-                  Explore full architecture <ArrowUpRight className="h-4 w-4" />
-                </Link>
+                  See standards <ArrowRight className="h-4 w-4" />
+                </a>
               </div>
 
               <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -349,44 +317,48 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* DARK CONTRAST ENGINEERING SPEC LEDGER */}
+          {/* LIGHT-CONSISTENT ENGINEERING SPEC LEDGER */}
           <section
             id="craft"
-            className="animate-on-scroll relative overflow-hidden bg-stone-900 px-6 py-24 text-white"
+            className="animate-on-scroll scroll-mt-20 relative overflow-hidden bg-background px-6 pt-20 pb-8 text-stone-900"
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-20"
+              className="pointer-events-none absolute inset-0 opacity-55"
               style={{
                 backgroundImage:
-                  "radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)",
+                  "radial-gradient(#e4dfd3 1px, transparent 1px)",
                 backgroundSize: "24px 24px",
+                maskImage:
+                  "radial-gradient(ellipse 85% 75% at 50% 50%, rgba(0,0,0,0.8) 20%, transparent 100%)",
+                WebkitMaskImage:
+                  "radial-gradient(ellipse 85% 75% at 50% 50%, rgba(0,0,0,0.8) 20%, transparent 100%)",
               }}
             />
 
             <div className="relative z-10 mx-auto max-w-6xl">
               <div className="mb-12 max-w-2xl">
-                <p className="mb-3 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange-soft">
+                <p className="mb-3 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
                   Engineering Discipline
                 </p>
-                <h2 className="text-3xl font-extrabold tracking-tight text-white md:text-5xl">
+                <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 md:text-5xl">
                   Designed to respect the recruiter&apos;s inbox and your own.
                 </h2>
               </div>
 
-              <div className="divide-y divide-stone-800 border-y border-stone-800">
+              <div className="divide-y divide-card-border rounded-2xl border border-card-border bg-card px-6 shadow-xs sm:px-8">
                 {CRAFT_LEDGER.map((row) => (
                   <div
                     key={row.tag}
                     className="grid grid-cols-1 gap-3 py-6 md:grid-cols-12 md:items-center md:gap-8"
                   >
-                    <span className="font-mono text-xs font-bold tracking-wider text-orange-soft md:col-span-3">
+                    <span className="font-mono text-xs font-bold tracking-wider text-orange md:col-span-3">
                       {row.tag}
                     </span>
-                    <h3 className="text-lg font-bold text-white md:col-span-4">
+                    <h3 className="text-lg font-bold text-stone-900 md:col-span-4">
                       {row.title}
                     </h3>
-                    <p className="text-sm leading-relaxed text-stone-300 md:col-span-5">
+                    <p className="text-sm leading-relaxed text-stone-600 md:col-span-5">
                       {row.detail}
                     </p>
                   </div>
@@ -394,7 +366,7 @@ export default function LandingPage() {
               </div>
 
               <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
-                <p className="font-mono text-xs uppercase tracking-[0.14em] text-stone-400">
+                <p className="font-mono text-xs uppercase tracking-[0.14em] text-stone-500">
                   Own your MongoDB, LLM provider keys &amp; Gmail OAuth
                 </p>
                 <Link
@@ -407,51 +379,8 @@ export default function LandingPage() {
             </div>
           </section>
 
-          {/* PARTICLE TEXT FINALE & CLEAN FOOTER (Unobstructed "Find your next Opportunity") */}
-          <section
-            ref={footerRef}
-            className="relative z-20 isolate flex h-svh min-h-140 w-full flex-col items-center justify-end overflow-hidden border-t border-card-border bg-background px-6 pb-8 shadow-[0_-20px_40px_-15px_rgba(0,0,0,0.04)]"
-          >
-            <div className="pointer-events-none absolute inset-0 z-0 opacity-100">
-              <ParticleHero mode="text-only" />
-            </div>
-
-            <footer className="relative z-10 mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-4 border-t border-card-border/80 pt-5 font-mono text-xs uppercase tracking-[0.14em] text-stone-500 sm:flex-row">
-              <span>OutReach AI · Workspace</span>
-              <div className="flex flex-wrap items-center justify-center gap-6">
-                <Link
-                  href="/dashboard"
-                  className="transition-colors hover:text-stone-900"
-                >
-                  Dashboard
-                </Link>
-                <Link
-                  href="/contacts"
-                  className="transition-colors hover:text-stone-900"
-                >
-                  Contacts
-                </Link>
-                <Link
-                  href="/analytics"
-                  className="transition-colors hover:text-stone-900"
-                >
-                  Analytics
-                </Link>
-                <Link
-                  href="/settings"
-                  className="transition-colors hover:text-stone-900"
-                >
-                  Settings
-                </Link>
-                <Link
-                  href="/documentation"
-                  className="transition-colors hover:text-orange"
-                >
-                  Docs
-                </Link>
-              </div>
-            </footer>
-          </section>
+          {/* EDITORIAL ARCHITECTURAL WORDMARK FOOTER */}
+          <FooterWordmark />
         </main>
       </SmoothScroller>
     </>

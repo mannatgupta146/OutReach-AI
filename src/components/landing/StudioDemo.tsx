@@ -258,7 +258,7 @@ export default function StudioDemo() {
   return (
     <div
       id="studio"
-      className="hero-stage mt-12 overflow-hidden rounded-2xl border border-card-border bg-card shadow-[0_24px_64px_-28px_rgba(28,25,23,0.12)] lg:mt-14"
+      className="hero-stage scroll-mt-24 mt-12 overflow-hidden rounded-2xl border border-card-border bg-card shadow-[0_24px_64px_-28px_rgba(28,25,23,0.12)] lg:mt-14"
     >
       {/* Clean Workspace Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border bg-secondary/45 px-5 py-3.5 sm:px-7">
@@ -340,7 +340,7 @@ export default function StudioDemo() {
                 }}
                 placeholder="Paste any hiring post with company, roles and email..."
                 aria-label="Job description input for outreach simulation"
-                className="h-[220px] w-full resize-none rounded-xl border border-card-border bg-card p-4 text-xs leading-relaxed text-stone-700 outline-none transition-colors focus:border-orange/60 focus:ring-2 focus:ring-orange/15"
+                className="h-55 w-full resize-none rounded-xl border border-card-border bg-card p-4 text-xs leading-relaxed text-stone-700 outline-none transition-colors focus:border-orange/60 focus:ring-2 focus:ring-orange/15"
               />
             </div>
           </div>
@@ -434,9 +434,9 @@ export default function StudioDemo() {
               </div>
             </div>
 
-            {/* Explicit h-[330px] (immune to 14.5px root font-size) keeps full drafts visible with zero scrollbar */}
+            {/* Locked container (h-82.5) keeps full drafts visible without scrollbars and clips any overflow cleanly */}
             <div
-              className={`h-[330px] overflow-hidden rounded-xl border transition-colors ${
+              className={`h-82.5 overflow-hidden rounded-xl border transition-colors ${
                 isEditingDraft
                   ? "border-orange/50 bg-background ring-2 ring-orange/15"
                   : "border-card-border bg-background/50"
@@ -447,10 +447,10 @@ export default function StudioDemo() {
                   value={currentDraft}
                   onChange={(e) => setCustomDraft(e.target.value)}
                   aria-label="Editable simulated email draft"
-                  className="h-full w-full resize-none overflow-y-auto bg-transparent p-4 text-sm leading-relaxed text-stone-800 outline-none sm:p-5"
+                  className="h-full w-full resize-none overflow-y-auto bg-transparent p-4 text-sm leading-relaxed text-stone-800 outline-none"
                 />
               ) : (
-                <div className="h-full w-full overflow-y-auto whitespace-pre-line p-4 text-sm leading-relaxed text-stone-700 sm:p-5">
+                <div className="h-full w-full overflow-y-auto whitespace-pre-line p-4 text-sm leading-relaxed text-stone-700">
                   {currentDraft}
                 </div>
               )}
