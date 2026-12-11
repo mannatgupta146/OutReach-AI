@@ -52,6 +52,7 @@ CANDIDATE PROFILE FOR ROLE MATCHING:
 ${candidateTracks ? `- Relevant Resume Tracks: ${candidateTracks}\n` : ''}- Background & Skills: ${candidateBio}
 
 CRITICAL MULTI-ROLE SELECTION RULE:
+- ONLY extract roles actually advertised in the image. When the posting advertises a single specific opening (even if its discipline differs from the candidate's profile target role), extract that advertised role verbatim - NEVER substitute or copy the CANDIDATE PROFILE Target Job Role when it does not appear in the image.
 If the image lists MULTIPLE open positions or vacancies:
 NEVER blindly pick the first role in the list. You MUST compare all listed roles against the CANDIDATE PROFILE above and dynamically select the single best matching role that aligns with the candidate's core technical discipline and target role. Preserve the exact role title and seniority (e.g. Intern, Trainee, Junior, Senior) as written in the image.
 
@@ -101,7 +102,7 @@ Return the extracted details in JSON format exactly matching this structure: { "
         profileBio: candidateBio,
         resumeTemplates: profile?.resumeTemplates
       });
-      const role = optimalRole || sanitizeTargetRole(candidateTargetRole) || '';
+      const role = optimalRole || '';
 
       const escapedEmail = email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       let contact = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });

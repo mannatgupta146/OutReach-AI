@@ -49,6 +49,7 @@ CANDIDATE PROFILE FOR ROLE MATCHING:
 ${candidateTracks ? `- Relevant Resume Tracks: ${candidateTracks}\n` : ''}- Background & Skills: ${candidateBio}
 
 CRITICAL MULTI-ROLE SELECTION RULE:
+- ONLY extract roles actually advertised in DATA. When a posting advertises a single specific opening (even if its discipline differs from the candidate's profile target role), extract that advertised role verbatim - NEVER substitute or copy the CANDIDATE PROFILE Target Job Role when it does not appear in DATA.
 When a job announcement, hiring list, or context mentions MULTIPLE open positions, job tracks, or vacancies:
 1. NEVER blindly default to the first title in the list.
 2. Dynamically analyze ALL candidate roles found in the context against the provided CANDIDATE PROFILE (Target Job Role, Relevant Resume Tracks, Background & Skills).
@@ -137,7 +138,7 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
           profileBio: candidateBio,
           resumeTemplates: profile?.resumeTemplates
         });
-        const finalRole = optimalRole || sanitizeTargetRole(candidateTargetRole) || '';
+        const finalRole = optimalRole || '';
 
         const escapedEmail = data.email.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         let contact = await Contact.findOne({ email: { $regex: new RegExp(`^${escapedEmail}$`, 'i') } });

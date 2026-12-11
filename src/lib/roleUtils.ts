@@ -471,6 +471,14 @@ export const extractRolesFromContext = (context?: string | null): string[] => {
     addUniqueRole(headlineMatch[1]);
   }
 
+  // Priority 3: Natural prose hiring declarations (e.g. "We're looking for a talented Product Designer to help...")
+  const normalizedQuotes = context.replace(/[’‘]/g, "'");
+  const proseRoleRegex = /(?:^|[\n.!?])\s*[^\n.!?]{0,60}?\b(?:we(?:'re|\s+are)\s+(?:looking\s+for|seeking|hiring)|looking\s+for|hiring|seeking|need)\s+(?:a|an)\s+(?:(?:talented|passionate|skilled|experienced|creative|dedicated|strong|driven|ambitious|motivated|versatile)\s+)?([A-Za-z0-9][A-Za-z0-9\s/&+\-]{1,55}?)(?=\s+(?:to\s+\w+|who\s+\w+|for\s+(?:our|a|the|an)|with\s+(?:a|an|\d+|quick|strong|good)|across\s+|in\s+|at\s+|based\s+)|[.,;\n—]|$)/gi;
+  let proseMatch: RegExpExecArray | null;
+  while ((proseMatch = proseRoleRegex.exec(normalizedQuotes)) !== null) {
+    addUniqueRole(proseMatch[1]);
+  }
+
   // Normalize delimiters (emojis, unicode bullet symbols, numbered markers)
   // so each potential opening starts on its own line even if pasted inline
   const normalized = context.replace(
@@ -643,8 +651,21 @@ export const resolveOptimalTargetRole = ({
   if (!rawContext || !rawContext.trim()) return cleanCurrent;
 
   const detectedRoles = extractRolesFromContext(rawContext);
-  if (detectedRoles.length <= 1) {
-    return cleanCurrent || (detectedRoles[0] ? sanitizeTargetRole(detectedRoles[0]) : '');
+  if (detectedRoles.length === 0) {
+    return cleanCurrent;
+  }
+  if (detectedRoles.length === 1) {
+    const onlyRole = sanitizeTargetRole(detectedRoles[0]);
+    if (!cleanCurrent) return onlyRole;
+    if (
+      onlyRole &&
+      profileTargetRole &&
+      cleanRoleUniversal(cleanCurrent) === cleanRoleUniversal(profileTargetRole) &&
+      cleanRoleUniversal(onlyRole) !== cleanRoleUniversal(profileTargetRole)
+    ) {
+      return onlyRole;
+    }
+    return cleanCurrent || onlyRole;
   }
 
   // Derive candidate profile context

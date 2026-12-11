@@ -671,6 +671,40 @@ test('sanitizeTargetRole and extractRolesFromContext prioritize explicit job tit
   assert.deepEqual(extracted, ['Software Engineer']);
 });
 
+test('extractRolesFromContext and resolveOptimalTargetRole preserve single prose-advertised role over unrelated profile target role', async () => {
+  const roleUtils = await import('../src/lib/roleUtils.ts');
+
+  const prosePosting = [
+    'We’re looking for a talented UI/UX Designer to help redesign two existing mobile applications across iOS and Android with a quick turnaround.',
+    'Project Details:',
+    '• Scope: Redesign of 2 existing mobile apps (cleaner flows, modern UI polish, and consistent cross-platform UX)',
+    '• Platforms: iOS & Android',
+    'apply here: careers@example.com'
+  ].join('\n');
+
+  assert.deepEqual(roleUtils.extractRolesFromContext(prosePosting), ['UI/UX Designer']);
+  assert.equal(
+    roleUtils.resolveOptimalTargetRole({
+      currentRole: '',
+      rawContext: prosePosting,
+      profileTargetRole: 'Software Engineer',
+      profileBio: 'Full stack web engineer',
+      resumeTemplates: []
+    }),
+    'UI/UX Designer'
+  );
+  assert.equal(
+    roleUtils.resolveOptimalTargetRole({
+      currentRole: 'Software Engineer',
+      rawContext: prosePosting,
+      profileTargetRole: 'Software Engineer',
+      profileBio: 'Full stack web engineer',
+      resumeTemplates: []
+    }),
+    'UI/UX Designer'
+  );
+});
+
 
 
 
