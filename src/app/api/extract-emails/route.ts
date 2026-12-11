@@ -5,7 +5,7 @@ import connectDB from '@/lib/db';
 import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, extractEmailsFromText, resolveOptimalTargetRole, partitionEmailContexts, harmonizeClusterExtractedData } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, normalizeTextForEmailExtraction, extractEmailsFromText, resolveOptimalTargetRole, partitionEmailContexts, harmonizeClusterExtractedData, resolveRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -95,7 +95,7 @@ CRITICAL ROLE TITLE PURITY CONSTRAINTS:
 - Ensure proper word spacing between distinct title words (never fuse adjacent TitleCase words together without spaces when line breaks or formatting join words). Preserve genuine technical proper nouns (like JavaScript, TypeScript, DevOps, GraphQL).
 - NEVER append hiring noise, employment terms, or joining tags to the role title (e.g. NEVER include "- Entry Level Role", "- Immediate Joiner", "- Remote", "- Full Time", "- 2024 Batch"). If the post states "Full Stack Intern - Entry Level Role", extract strictly "Full Stack Intern".
 - If the posting lists a specialization track separated by a hyphen (e.g. "Engineering Intern - Applied AI Agents"), format the specialization in clean parentheses: "Engineering Intern (Applied AI Agents)" so subject lines remain clean and readable.
-If a name is missing, use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
+For "name", extract ONLY an individual recruiter or hiring manager's personal name explicitly written in the text (e.g. "Priya", "Alex Mercer"). NEVER use generic organizational, team, or department labels (such as "Talent Acquisition Team", "Recruitment Team", "HR Team", "Hiring Team", "People Operations", or "Staffing Desk") as a personal name. If no personal name is written in the text body, NEVER guess, slice, or infer a name from public free email handles (such as @gmail.com, @yahoo.com, @outlook.com, @hotmail.com, @icloud.com) or alphanumeric usernames—always return "Hiring Team" for those. You may infer "Jane Doe" / "Rahul K" from a separated firstname.lastname or firstname.initial prefix ONLY on corporate/company domains; otherwise use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
 CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com (e.g. marktomake24@gmail.com) and no company is explicitly mentioned in the text, you MUST leave the company as empty string (""). NEVER output "Gmail", "Google", "Yahoo", or "Outlook" as the company name.
 
 CANDIDATE PROFILE FOR ROLE MATCHING:
@@ -164,9 +164,10 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           profileBio: candidateBio,
           resumeTemplates: profile?.resumeTemplates
         });
+        const resolvedName = resolveRecruiterName(data.name, data.email, data.rawContext);
         const contact = await Contact.create({
           email: data.email,
-          name: formatRecruiterName(data.name),
+          name: resolvedName,
           company: finalComp,
           role: optimalRole,
           rawContext: data.rawContext,
@@ -174,7 +175,7 @@ ${JSON.stringify(extractionDataArray.map(d => ({ email: d.email, context: d.rawC
           extractedAt: new Date()
         });
         contactsCreatedOrUpdated.push(contact);
-        console.log(`[PDF-Extractor] 💾 Lead saved: ${data.email} | Name: "${data.name || 'Hiring Team'}" | Company: "${inferredComp}" | Role: "${optimalRole || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
+        console.log(`[PDF-Extractor] 💾 Lead saved: ${data.email} | Name: "${resolvedName}" | Company: "${inferredComp}" | Role: "${optimalRole || 'Unspecified'}" [Source: ${aiFailed ? 'Heuristic Rule Fallback' : 'AI Extracted'}]`);
       } catch (err: any) {
         if (err.code === 11000) {
           console.warn(`[PDF-Extractor] ⏩ Skipping duplicate email during creation: ${data.email}`);

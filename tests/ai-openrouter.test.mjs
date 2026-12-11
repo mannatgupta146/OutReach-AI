@@ -705,6 +705,34 @@ test('extractRolesFromContext and resolveOptimalTargetRole preserve single prose
   );
 });
 
+test('isPersonalRecruiterName, inferRecruiterNameFromEmail and resolveRecruiterName distinguish organizational labels from personal names', async () => {
+  const roleUtils = await import('../src/lib/roleUtils.ts');
+
+  assert.equal(roleUtils.isPersonalRecruiterName('Talent Acquisition Team'), false);
+  assert.equal(roleUtils.isPersonalRecruiterName('Recruitment Team'), false);
+  assert.equal(roleUtils.isPersonalRecruiterName('Hiring Team'), false);
+  assert.equal(roleUtils.isPersonalRecruiterName('People Operations'), false);
+  assert.equal(roleUtils.isPersonalRecruiterName('Prabal'), true);
+  assert.equal(roleUtils.isPersonalRecruiterName('Jean-Luc'), true);
+
+  assert.equal(roleUtils.inferRecruiterNameFromEmail('alex.k@example.com'), 'Alex K');
+  assert.equal(roleUtils.inferRecruiterNameFromEmail('jane_doe@example.org'), 'Jane Doe');
+  assert.equal(roleUtils.inferRecruiterNameFromEmail('jane.doe@gmail.com'), '');
+  assert.equal(roleUtils.inferRecruiterNameFromEmail('talent.team@example.com'), '');
+  assert.equal(roleUtils.inferRecruiterNameFromEmail('careers@example.com'), '');
+
+  assert.equal(roleUtils.resolveRecruiterName('Talent Acquisition Team', 'alex.k@example.com'), 'Alex K');
+  assert.equal(roleUtils.resolveRecruiterName('Talent Acquisition Team', 'careers@example.com'), 'Hiring Team');
+  assert.equal(roleUtils.resolveRecruiterName('', 'jane.doe@example.org'), 'Jane Doe');
+  assert.equal(roleUtils.resolveRecruiterName('', 'jane.doe@gmail.com'), 'Hiring Team');
+  assert.equal(roleUtils.resolveRecruiterName('Priya Nair', 'hr@example.com'), 'Priya Nair');
+
+  const unstatedWebmailPosting = 'Position: Web Developer\nSend your resume to samplehandle058@gmail.com';
+  const statedWebmailPosting = 'Position: Web Developer\nReach out to Jordan Lee at samplehandle058@gmail.com';
+  assert.equal(roleUtils.resolveRecruiterName('Sample', 'samplehandle058@gmail.com', unstatedWebmailPosting), 'Hiring Team');
+  assert.equal(roleUtils.resolveRecruiterName('Jordan Lee', 'samplehandle058@gmail.com', statedWebmailPosting), 'Jordan Lee');
+});
+
 
 
 

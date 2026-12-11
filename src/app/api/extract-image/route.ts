@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { extractFromImage } from '@/lib/ai';
-import { sanitizeTargetRole, isGenericCompany, formatRecruiterName, normalizeTextForEmailExtraction, resolveOptimalTargetRole } from '@/lib/roleUtils';
+import { sanitizeTargetRole, isGenericCompany, normalizeTextForEmailExtraction, resolveOptimalTargetRole, resolveRecruiterName, isPersonalRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -45,6 +45,7 @@ CRITICAL ROLE TITLE PURITY CONSTRAINTS:
 - Ensure proper word spacing between distinct title words (never fuse adjacent TitleCase words together without spaces when line breaks or OCR join words). Preserve genuine technical proper nouns (like JavaScript, TypeScript, DevOps, GraphQL).
 - NEVER append hiring noise, employment terms, or joining tags to the role title (e.g. NEVER include "- Entry Level Role", "- Immediate Joiner", "- Remote", "- Full Time", "- 2024 Batch"). If the post states "Full Stack Intern - Entry Level Role", extract strictly "Full Stack Intern".
 - If the posting lists a specialization track separated by a hyphen (e.g. "Engineering Intern - Applied AI Agents"), format the specialization in clean parentheses: "Engineering Intern (Applied AI Agents)" so subject lines remain clean and readable.
+For "name", extract ONLY an individual recruiter or hiring manager's personal name explicitly visible in the image text (e.g. "Priya", "Alex Mercer"). NEVER use generic organizational, team, or department labels (such as "Talent Acquisition Team", "Recruitment Team", "HR Team", "Hiring Team", "People Operations", or "Staffing Desk") as a personal name. If no personal name is visible in the text body, NEVER guess, slice, or infer a name from public free email handles (such as @gmail.com, @yahoo.com, @outlook.com, @hotmail.com, @icloud.com) or alphanumeric usernames—always return "Hiring Team" for those. You may infer "Jane Doe" / "Rahul K" from a separated firstname.lastname or firstname.initial prefix ONLY on corporate/company domains; otherwise use "Hiring Team".
 CRITICAL: NEVER infer or output generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com and no company is mentioned in the image, leave the company field blank ("").
 
 CANDIDATE PROFILE FOR ROLE MATCHING:
@@ -92,7 +93,7 @@ Return the extracted details in JSON format exactly matching this structure: { "
       if (!email) continue;
 
       const rawContext = normalizeTextForEmailExtraction(typeof lead.rawContext === 'object' ? JSON.stringify(lead.rawContext) : String(lead.rawContext || ''));
-      const name = lead.name || '';
+      const resolvedName = resolveRecruiterName(lead.name, email, rawContext);
       const rawComp = lead.company || '';
       const company = !isGenericCompany(rawComp, email) ? rawComp.trim() : '';
       const optimalRole = resolveOptimalTargetRole({
@@ -111,7 +112,9 @@ Return the extracted details in JSON format exactly matching this structure: { "
         duplicateCount++;
         // Update context & parsed fields
         contact.rawContext = rawContext || contact.rawContext;
-        if (name) contact.name = formatRecruiterName(name);
+        if (isPersonalRecruiterName(resolvedName) || !contact.name || !isPersonalRecruiterName(contact.name)) {
+          contact.name = resolvedName;
+        }
         if (company) contact.company = company;
         if (role) contact.role = role;
         if (contact.status === 'failed') {
@@ -124,14 +127,14 @@ Return the extracted details in JSON format exactly matching this structure: { "
         contact = await Contact.create({
           email,
           rawContext,
-          name: formatRecruiterName(name),
+          name: resolvedName,
           company,
           role,
           status: 'extracted',
           extractedAt: new Date()
         });
       }
-      console.log(`[Extract-Image] 💾 Lead ${contact.isNew ? 'created' : 'updated'}: ${email} | Name: "${name || 'Hiring Team'}" | Company: "${company}" | Role: "${role || 'Unspecified'}"`);
+      console.log(`[Extract-Image] 💾 Lead ${contact.isNew ? 'created' : 'updated'}: ${email} | Name: "${resolvedName}" | Company: "${company}" | Role: "${role || 'Unspecified'}"`);
       contactsCreatedOrUpdated.push(contact);
     }
 

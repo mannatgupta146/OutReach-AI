@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, resolveOptimalTargetRole, sanitizeTargetRole } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, resolveOptimalTargetRole, sanitizeTargetRole, resolveRecruiterName, isPersonalRecruiterName, isPublicFreeEmailDomain, isNameExplicitlyInContext } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -189,14 +189,26 @@ export async function POST(req: NextRequest) {
       signatureBlock += `\n\n${formattedLinks}`;
     }
 
-    const tplName = formatRecruiterName(contact.name) || 'Hiring Team';
-    const hasPersonalRecruiterName = contact.name && !/^(hiring\s*team|hiring\s*manager|unknown|not provided|n\/a|none)$/i.test(contact.name.trim());
-    const displayRecruiterName = hasPersonalRecruiterName ? formatRecruiterName(contact.name) : '';
+    const rawEmailLocal = (contact.email?.split(',')[0]?.split('@')[0] || '').toLowerCase();
+    const firstStoredNameToken = (contact.name || '').trim().split(/\s+/)[0]?.toLowerCase().replace(/[^a-z]/g, '') || '';
+    const isUnverifiedFreeMailHandleGuess = Boolean(
+      isPersonalRecruiterName(contact.name) &&
+      isPublicFreeEmailDomain(contact.email) &&
+      contact.rawContext?.trim() &&
+      !isNameExplicitlyInContext(contact.name, contact.rawContext) &&
+      firstStoredNameToken.length >= 2 &&
+      rawEmailLocal.includes(firstStoredNameToken)
+    );
+    const tplName = isUnverifiedFreeMailHandleGuess
+      ? 'Hiring Team'
+      : resolveRecruiterName(contact.name, contact.email, contact.rawContext);
+    const hasPersonalRecruiterName = isPersonalRecruiterName(tplName);
+    const displayRecruiterName = hasPersonalRecruiterName ? tplName : '';
     const cleanContactRole = sanitizeTargetRole(contact.role);
     if (cleanContactRole && cleanContactRole !== contact.role) {
       contact.role = cleanContactRole;
     }
-    const tplRole = cleanContactRole || matchedTpl?.roleCategory || profile?.targetRole || 'Fullstack Engineer';
+    const tplRole = cleanContactRole || matchedTpl?.roleCategory || profile?.targetRole || 'Software Engineer';
     const tplCompany = inferCompanyFromEmail(contact.email, contact.company);
     const isSpecificCompany = tplCompany && tplCompany !== 'your company' && tplCompany !== 'Direct Opportunity' && !isGenericCompany(tplCompany, contact.email);
     const effectiveCompany = isSpecificCompany ? tplCompany : '';
@@ -225,7 +237,7 @@ ${matchedTpl ? `\nTARGET ROLE TEMPLATE REFERENCE (Contextual background for ${ma
 
 RECRUITER / JOB CONTEXT:
 Target Email(s): ${contact.email}
-Lead Name: ${formatRecruiterName(contact.name) || 'Not provided'}
+Lead Name: ${hasPersonalRecruiterName ? displayRecruiterName : 'Hiring Team'}
 Company: ${contact.company && contact.company !== 'Direct Opportunity' && !isGenericCompany(contact.company, contact.email) ? contact.company : effectiveCompany ? effectiveCompany : 'Not provided'}
 Target Job Role: ${contact.role || tplRole || 'Not provided'}
 Context Block:
@@ -237,8 +249,8 @@ YOUR TASKS:
    - CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. NEVER write "at Gmail", "at Google", or "at Yahoo".
    - IF NO COMPANY IS PROVIDED (e.g. freelance work, contract gigs, stealth projects, or leads using public @gmail.com addresses): NEVER use the phrase "your company" or "at your company". Instead, write naturally referring to "your team", "your project", or refer directly to the role/opportunity (e.g. "I noticed you are looking for a [Role]", "I would welcome the opportunity to contribute to your team as a [Role]", "I am reaching out regarding the [Role] opening").
    - Lead Name vs Email Greeting:
-     - In the JSON output "name" field, if the recruiter's personal name is missing, use "Hiring Team".
-     - CRITICAL SALUTATION CONSTRAINT: NEVER start the email body with "Hi Hiring Team," or "Dear Hiring Team,". If a recruiter's personal name is available (e.g. "Prabal", "Aqsa"), greet them by first name ("Hi [Name],"). If NO personal recruiter name is known (or if Lead Name is "Hiring Team" or "Not provided"), open the email body naturally with "Hi there," or "Hello,". Cold emails must NEVER say "Hi Hiring Team," or "Hi [Company] Hiring Team," as it sounds robotic and automated.
+     - In the JSON output "name" field, extract ONLY an individual human name explicitly named in the context (inferring from separated email prefixes like "jane.doe@" ONLY on corporate/company domains—NEVER guess from @gmail.com / @yahoo.com / free email handles when unstated in text), or use "Hiring Team" when no personal name exists. Never put team/department designations like "Talent Acquisition Team" or "Recruitment Team" as a personal name.
+     - CRITICAL SALUTATION CONSTRAINT: NEVER start the email body with "Hi Hiring Team,", "Dear Hiring Team,", "Hi Talent Acquisition Team,", "Hi Recruitment Team,", "Hi HR Team,", or any organizational/team greeting. If a recruiter's personal name is available (e.g. "Prabal", "Aqsa"), greet them by first name ("Hi [Name],"). If NO personal recruiter name is known (or if Lead Name is a team/department designation such as "Hiring Team", "Talent Acquisition Team", or "Not provided"), open the email body naturally with "Hi there," or "Hello,".
 2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role with these strict rules:
 
 WRITING RULES (follow exactly):
@@ -258,8 +270,8 @@ WRITING RULES (follow exactly):
 - STRONG HOOK & NO DEGREE/STUDENT RECITAL OPENINGS:
   ❌ STRICTLY FORBIDDEN: NEVER start the email by reciting candidate degrees, academic credentials, or generic student bios (e.g. NEVER write "I am a B.E. CSE graduate and...", "I am a student at...", or "My name is...").
   ✅ REQUIRED: Open immediately with enthusiasm for the specific opportunity and target role (e.g. "I noticed ${effectiveCompany || 'your team'} is looking for a ${tplRole}, and I am writing to express my interest in the opening." or "I came across ${effectiveCompany || 'your team'}'s focus on scalable systems and wanted to reach out regarding the ${tplRole} opening."). Connect candidate technical strengths directly to the role requirements.
-- STRICT NATURAL SALUTATION RULE (NO "HI HIRING TEAM"): When a recruiter's personal name is known, address them warmly (e.g. "Hi Prabal," or "Hi Jean-Luc,"). When NO personal recruiter name is provided or if the recipient is unknown or "Hiring Team", you MUST greet them with "Hi there," or "Hello,". NEVER write "Hi Hiring Team," "Dear Hiring Team," "Hello Hiring Team," "Hi [Company] Hiring Team," or "Hi Hiring Manager," anywhere in the email body.
-- STRICT TARGET ROLE SUBJECT LINE: The subject line MUST explicitly name the clean Target Job Role: "${tplRole}". Use format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, format as "${tplRole} - ${candidateName}".
+- STRICT NATURAL SALUTATION RULE (NO GENERIC TEAM GREETINGS): When an individual recruiter's personal name is known, address them warmly (e.g. "Hi Prabal," or "Hi Jean-Luc,"). When NO personal recruiter name is provided or if the recipient label is a generic team/department placeholder (such as "Hiring Team", "Talent Acquisition Team", "Recruitment Team", or "HR"), you MUST greet them naturally with "Hi there," or "Hello,". NEVER write "Hi Hiring Team,", "Dear Hiring Team,", "Hi Talent Acquisition Team,", "Hi Recruitment Team,", "Hi [Company] Team,", or "Hi Hiring Manager," anywhere in the email body.
+- STRICT TARGET ROLE SPELLING & SUBJECT LINE: Refer to the role in both the subject line and body using its exact verified title "${tplRole}" (preserve exact spacing/wording of "${tplRole}" without altering it to alternate spellings). Subject format: "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}" or "Application for ${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}". If no company is provided, format as "${tplRole} - ${candidateName}".
   CRITICAL SUBJECT LINE CONSTRAINTS:
   - NEVER prepend field labels like "Role - ", "Role: ", "Position - ", "Job Title: " (NEVER write "Role - Software Engineer", write "Software Engineer").
   - NEVER include trailing hiring noise, joining tags, or employment metadata (NEVER write "- Entry Level Role", "- Immediate Joiner").
@@ -409,9 +421,13 @@ Return ONLY valid JSON matching the schema below.`;
       let res = textStr
         .replace(/\*\*\[Target Role\]\*\*/gi, tplRole)
         .replace(/\*\*\[Job Title\]\*\*/gi, tplRole)
+        .replace(/\*\*\[Role\]\*\*/gi, tplRole)
+        .replace(/\*\*\[Position\]\*\*/gi, tplRole)
         .replace(/\*\*\[Your Name\]\*\*/gi, candidateName)
         .replace(/\[Target Role\]/gi, tplRole)
         .replace(/\[Job Title\]/gi, tplRole)
+        .replace(/\[Role\]/gi, tplRole)
+        .replace(/\[Position\]/gi, tplRole)
         .replace(/\[Your Name\]/gi, candidateName)
         .replace(/\[Name\]/gi, candidateName);
 
@@ -471,8 +487,9 @@ Return ONLY valid JSON matching the schema below.`;
       console.log(`[Generate-Email] ⚡ 100% EXACT ROLE MATCH for lead ${contact.email} (Role: "${contact.role}"). Using pre-approved template "${matchedTpl?.name || matchedTpl?.roleCategory}" directly (0 AI tokens consumed).`);
       let bodyText = replacePlaceholders(templateToUse);
 
+      const templateGreeting = hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,';
       if (!/^(Hi|Dear|Hello|Hey)\b/i.test(bodyText.trim())) {
-        bodyText = `Hi ${tplName},\n\n${bodyText.trim()}`;
+        bodyText = `${templateGreeting}\n\n${bodyText.trim()}`;
       }
 
       if (!/(?:(?:Best|Warm|Kind)\s+regards|Sincerely|Cheers|Regards(?![\s]+(?:to|for|about|with|regarding)))[\s,]/i.test(bodyText)) {
@@ -579,7 +596,7 @@ Return ONLY valid JSON matching the schema below.`;
       fallbackBody = deduplicateEmailBody(fallbackBody);
 
       aiResult = {
-        name: contact.name || tplName,
+        name: tplName,
         company: effectiveCompany,
         role: contact.role || tplRole,
         subject: cleanText(fallbackSubject),
@@ -605,8 +622,11 @@ Return ONLY valid JSON matching the schema below.`;
       }
     }
 
-    // Save generated details to contact with dash sanitization & leak cleaning
-    contact.name = formatRecruiterName(aiResult.name || contact.name || tplName);
+    // Save generated details to contact with resolved personal/team name & dash sanitization
+    const candidateResolvedName = resolveRecruiterName(aiResult.name || tplName, contact.email, contact.rawContext);
+    contact.name = isUnverifiedFreeMailHandleGuess && !isNameExplicitlyInContext(aiResult.name, contact.rawContext)
+      ? 'Hiring Team'
+      : candidateResolvedName;
     aiResult.name = contact.name;
     if (aiResult.company && aiResult.company !== 'your company' && aiResult.company !== 'Direct Opportunity' && !isGenericCompany(aiResult.company, contact.email)) {
       contact.company = aiResult.company;

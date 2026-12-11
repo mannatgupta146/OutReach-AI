@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, formatRecruiterName, resolveOptimalTargetRole, harmonizeClusterExtractedData } from '@/lib/roleUtils';
+import { sanitizeTargetRole, inferCompanyFromEmail, isGenericCompany, resolveOptimalTargetRole, harmonizeClusterExtractedData, resolveRecruiterName, isPersonalRecruiterName } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,7 +41,7 @@ CRITICAL ROLE TITLE PURITY CONSTRAINTS:
 - Ensure proper word spacing between distinct title words (never fuse adjacent TitleCase words together without spaces when line breaks or formatting join words). Preserve genuine technical proper nouns (like JavaScript, TypeScript, DevOps, GraphQL).
 - NEVER append hiring noise, employment terms, or joining tags to the role title (e.g. NEVER include "- Entry Level Role", "- Immediate Joiner", "- Remote", "- Full Time", "- 2024 Batch"). If the post states "Full Stack Intern - Entry Level Role", extract strictly "Full Stack Intern".
 - If the posting lists a specialization track separated by a hyphen (e.g. "Engineering Intern - Applied AI Agents"), format the specialization in clean parentheses: "Engineering Intern (Applied AI Agents)" so subject lines remain clean and readable.
-If a name is missing, use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
+For "name", extract ONLY an individual recruiter or hiring manager's personal name explicitly written in the text (e.g. "Priya", "Alex Mercer"). NEVER use generic organizational, team, or department labels (such as "Talent Acquisition Team", "Recruitment Team", "HR Team", "Hiring Team", "People Operations", or "Staffing Desk") as a personal name. If no personal name is written in the text body, NEVER guess, slice, or infer a name from public free email handles (such as @gmail.com, @yahoo.com, @outlook.com, @hotmail.com, @icloud.com) or alphanumeric usernames—always return "Hiring Team" for those. You may infer "Jane Doe" / "Rahul K" from a separated firstname.lastname or firstname.initial prefix ONLY on corporate/company domains; otherwise use "Hiring Team". If a company is missing, infer it ONLY from corporate/business email domains (e.g., john@acme.com -> "Acme").
 CRITICAL: NEVER infer or use generic public email providers (such as Gmail, Yahoo, Outlook, Hotmail, iCloud, Proton) as the company name. If a lead uses @gmail.com (e.g. marktomake24@gmail.com) and no company is explicitly mentioned in the text, you MUST leave the company as empty string (""). NEVER output "Gmail", "Google", "Yahoo", or "Outlook" as the company name.
 
 CANDIDATE PROFILE FOR ROLE MATCHING:
@@ -114,22 +114,8 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
           companyInferred = Boolean(finalCompany);
         }
 
-        let finalName = (data.name || '').trim();
-        let nameInferred = false;
-        if (!finalName) {
-          const prefix = (data.email.split('@')[0] || '');
-          if (prefix.includes('.') || prefix.includes('_')) {
-            const parts = prefix.split(/[._]/).filter(Boolean);
-            if (parts.length >= 2 && !['hr', 'jobs', 'careers', 'admin', 'info', 'contact', 'recruiting', 'talent'].includes(parts[0].toLowerCase())) {
-              finalName = parts.map((p: string) => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
-              nameInferred = true;
-            } else {
-              finalName = 'Hiring Team';
-            }
-          } else {
-            finalName = 'Hiring Team';
-          }
-        }
+        const finalName = resolveRecruiterName(data.name, data.email, data.rawContext);
+        const nameInferred = !isPersonalRecruiterName(data.name) && isPersonalRecruiterName(finalName);
 
         const optimalRole = resolveOptimalTargetRole({
           currentRole: data.role,
@@ -148,17 +134,19 @@ ${JSON.stringify(batch.map((d: any) => ({ email: d.email, context: d.rawContext 
             contact.rawContext = data.rawContext || contact.rawContext;
             if (finalCompany) contact.company = finalCompany;
             if (finalRole) contact.role = finalRole;
-            if (finalName && finalName !== 'Hiring Team') contact.name = formatRecruiterName(finalName);
+            if (isPersonalRecruiterName(finalName) || !contact.name || !isPersonalRecruiterName(contact.name)) {
+              contact.name = finalName;
+            }
             await contact.save();
             contactsCreatedOrUpdated.push(contact);
-            console.log(`[Process-Batch] 🔄 Updated existing lead: ${data.email} | Company: "${finalCompany}" | Role: "${finalRole}"`);
+            console.log(`[Process-Batch] 🔄 Updated existing lead: ${data.email} | Name: "${contact.name}" | Company: "${finalCompany}" | Role: "${finalRole}"`);
           } else {
             console.warn(`[Process-Batch] ⏩ Preserving existing contact in '${contact.status}' status: ${data.email}`);
           }
         } else {
           contact = await Contact.create({
             email: data.email,
-            name: formatRecruiterName(finalName),
+            name: finalName,
             company: finalCompany,
             role: finalRole,
             rawContext: data.rawContext,

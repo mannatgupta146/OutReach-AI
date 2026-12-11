@@ -73,6 +73,172 @@ export const formatRecruiterName = (rawName?: string | null): string => {
     .join(' ');
 };
 
+const NON_PERSONAL_EMAIL_LOCAL_TOKENS = new Set([
+  'hr', 'job', 'jobs', 'career', 'careers', 'admin', 'administrator',
+  'info', 'contact', 'contacts', 'recruiting', 'recruitment', 'recruit',
+  'talent', 'talents', 'hiring', 'team', 'teams', 'staff', 'staffing',
+  'people', 'office', 'help', 'support', 'hello', 'hey', 'hi', 'mail',
+  'email', 'apply', 'application', 'applications', 'resume', 'resumes',
+  'cv', 'enquiry', 'enquiries', 'inquiry', 'inquiries', 'sales',
+  'marketing', 'growth', 'tech', 'dev', 'developer', 'engineering',
+  'eng', 'product', 'design', 'media', 'press', 'legal', 'billing',
+  'finance', 'accounts', 'founder', 'founders', 'ceo', 'cto', 'coo',
+  'ops', 'operations', 'no', 'reply', 'noreply', 'donotreply', 'us',
+  'all', 'in', 'india', 'global', 'work', 'biz', 'service', 'services',
+  'test', 'demo', 'app', 'bot', 'system', 'auto', 'mailer'
+]);
+
+/**
+ * Determines whether a contact name represents an actual individual person
+ * rather than an organizational designation, department title, or generic placeholder.
+ */
+export const isPersonalRecruiterName = (rawName?: string | null): boolean => {
+  if (!rawName || !rawName.trim()) return false;
+  const trimmed = rawName.trim().replace(/\s+/g, ' ');
+
+  if (/^(unknown|not\s*provided|n\/a|na|none|null|nil|unspecified|tbd|recruiter|recruiting|recruitment|hiring|team|there|sir|madam|dear)$/i.test(trimmed)) {
+    return false;
+  }
+
+  // Organizational, HR, or talent acquisition titles are not individual personal names
+  if (isHRRole(trimmed)) {
+    return false;
+  }
+
+  // Collective department/mailbox/group descriptors are organizational designations
+  if (/\b(team|department|dept|division|group|desk|office|unit|cell|committee|panel|board|staff|crew|careers?|jobs?|recruitment|recruiting|staffing|talent|onboarding|placement|admin|administration|support|helpdesk|info|contact|noreply|no-reply|enquir(?:y|ies)|inquir(?:y|ies))\b/i.test(trimmed)) {
+    return false;
+  }
+
+  // Reject emails, URLs, or numeric IDs mistakenly placed in the name field
+  if (/[@:/\\0-9]/.test(trimmed)) {
+    return false;
+  }
+
+  return true;
+};
+
+/**
+ * Checks whether an email belongs to a public consumer webmail provider
+ * (e.g. gmail, yahoo, outlook, hotmail) rather than a corporate domain.
+ */
+export const isPublicFreeEmailDomain = (email?: string | null): boolean => {
+  if (!email) return false;
+  const firstEmail = email.split(',')[0]?.trim() || '';
+  const domainPart = (firstEmail.split('@')[1] || '').toLowerCase().trim();
+  const baseDomain = domainPart.split('.')[0] || '';
+  if (!baseDomain) return false;
+  return (
+    GENERIC_EMAIL_DOMAINS.has(baseDomain) ||
+    new Set(['yahoo', 'ymail', 'live', 'msn', 'aol', 'me']).has(baseDomain)
+  );
+};
+
+/**
+ * Checks whether an extracted candidate name appears as a whole word in the
+ * non-email portions of raw job context text (ensuring it wasn't guessed from an email handle).
+ */
+export const isNameExplicitlyInContext = (
+  candidateName?: string | null,
+  rawContext?: string | null
+): boolean => {
+  if (!candidateName || !rawContext) return false;
+  const nonEmailContext = rawContext
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ');
+  if (!nonEmailContext.trim()) return false;
+
+  const tokens = candidateName
+    .trim()
+    .split(/[\s.-]+/)
+    .map(t => t.replace(/[^a-zA-Z]/g, ''))
+    .filter(t => t.length >= 2);
+
+  if (tokens.length === 0) return false;
+  return tokens.some(token => {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`\\b${escaped}\\b`, 'i').test(nonEmailContext);
+  });
+};
+
+/**
+ * Infers a formatted personal recruiter name from an email local-part ONLY when
+ * on a corporate/business domain and delineated cleanly (e.g. "jane.doe@acme.com" -> "Jane Doe").
+ * Returns empty string for public free webmail addresses (e.g. Gmail, Yahoo) and role mailboxes.
+ */
+export const inferRecruiterNameFromEmail = (email?: string | null): string => {
+  if (!email || isPublicFreeEmailDomain(email)) return '';
+  const firstEmail = email.split(',')[0]?.trim() || '';
+  const localPart = (firstEmail.split('@')[0] || '').trim();
+  if (!localPart || !/[._-]/.test(localPart)) return '';
+
+  const parts = localPart.split(/[._-]+/).filter(Boolean);
+  if (parts.length < 2 || parts.length > 4) return '';
+
+  // Require purely alphabetic segments with at least one full word (>= 2 chars)
+  if (!parts.every(part => /^[a-zA-Z]{1,25}$/.test(part))) return '';
+  if (!parts.some(part => part.length >= 2)) return '';
+
+  // Reject if any segment corresponds to a functional/team mailbox keyword
+  if (parts.some(part => NON_PERSONAL_EMAIL_LOCAL_TOKENS.has(part.toLowerCase()))) {
+    return '';
+  }
+
+  return formatRecruiterName(parts.join(' '));
+};
+
+/**
+ * Resolves a lead's canonical display name safely:
+ * 1) Rejects organizational labels/placeholders and attempts corporate prefix inference if available.
+ * 2) When rawContext is supplied, verifies un-delimited personal names: for public free webmail
+ *    (e.g. @gmail.com), rejects names guessed purely from email handles unless explicitly stated in text.
+ * 3) Falls back to "Hiring Team" whenever identity is uncertain.
+ */
+export const resolveRecruiterName = (
+  rawName?: string | null,
+  email?: string | null,
+  rawContext?: string | null
+): string => {
+  if (isPersonalRecruiterName(rawName)) {
+    const formatted = formatRecruiterName(rawName);
+    if (!rawContext || !rawContext.trim()) {
+      return formatted;
+    }
+
+    // Stated directly in the posting body (outside email/URL strings) -> verified human name
+    if (isNameExplicitlyInContext(formatted, rawContext)) {
+      return formatted;
+    }
+
+    // Never trust unstated AI guesses derived from public free email addresses (e.g. Gmail handles)
+    if (isPublicFreeEmailDomain(email)) {
+      return 'Hiring Team';
+    }
+
+    // On corporate domains, trust either structured first.last inference or clean single-word alphabetic match
+    const corporateInferred = inferRecruiterNameFromEmail(email);
+    if (corporateInferred) {
+      return corporateInferred;
+    }
+
+    const firstEmail = (email || '').split(',')[0]?.trim() || '';
+    const localPart = (firstEmail.split('@')[0] || '').toLowerCase().trim();
+    const firstNameToken = formatted.split(/\s+/)[0]?.toLowerCase() || '';
+    if (
+      /^[a-z]{2,25}$/.test(localPart) &&
+      !NON_PERSONAL_EMAIL_LOCAL_TOKENS.has(localPart) &&
+      localPart === firstNameToken
+    ) {
+      return formatted;
+    }
+
+    return 'Hiring Team';
+  }
+
+  const inferred = inferRecruiterNameFromEmail(email);
+  return inferred || 'Hiring Team';
+};
+
 /**
  * Sanitizes a target role string. If it is empty, non-technical, or an HR/Recruiter title,
  * returns fallback (or empty string).
@@ -464,8 +630,8 @@ export const extractRolesFromContext = (context?: string | null): string[] => {
     addUniqueRole(fieldMatch[1]);
   }
 
-  // Priority 2: Headline hiring declarations (e.g. "WE'RE HIRING | SOFTWARE ENGINEER")
-  const headlineRoleRegex = /(?:^|\n)\s*[^\n]*?\b(?:we(?:'re|\s+are)\s+hiring|hiring\s+for|looking\s+for)\s*[:\-–—|]\s*([^\n]+)/gi;
+  // Priority 2: Headline hiring declarations (e.g. "WE'RE HIRING | SOFTWARE ENGINEER", "HIRING | BACKEND DEVELOPER")
+  const headlineRoleRegex = /(?:^|\n)\s*[^\n]*?\b(?:we(?:'re|\s+are)\s+hiring|hiring(?:\s+for)?|looking\s+for)\s*[:\-–—|]\s*([^\n]+)/gi;
   let headlineMatch: RegExpExecArray | null;
   while ((headlineMatch = headlineRoleRegex.exec(context)) !== null) {
     addUniqueRole(headlineMatch[1]);
