@@ -12,7 +12,7 @@ import {
   runGeminiText,
   runMistralText,
   resolveCohereModel,
-  resolveOpenRouterModels,
+  resolveOpenRouterModelsAsync,
   resolveGroqModel,
   resolveGeminiModel,
   resolveMistralModel,
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       }
       case 'openrouter': {
         const key = (process.env.OPENROUTER_API_KEY || '').trim();
-        const models = resolveOpenRouterModels('text');
+        const models = await resolveOpenRouterModelsAsync('text');
         modelUsed = models.join(', ');
         if (!key || key.includes('your_')) throw new Error('OPENROUTER_API_KEY is not configured');
         responseText = await runOpenRouterText(prompt, key, models);

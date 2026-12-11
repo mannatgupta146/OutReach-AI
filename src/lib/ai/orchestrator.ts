@@ -1,6 +1,6 @@
 import type { JsonSchema, PrimaryAIProvider, ProviderDiagnosticResult } from './types.ts';
 import { validateStructuredResult } from './utils.ts';
-import { diagnoseOpenRouter, resolveOpenRouterModels, runOpenRouterStructured, runOpenRouterText, runOpenRouterVision } from './openrouter.ts';
+import { diagnoseOpenRouter, resolveOpenRouterModelsAsync, runOpenRouterStructured, runOpenRouterText, runOpenRouterVision } from './openrouter.ts';
 import { diagnoseCohere, resolveCohereModel, runCohereStructured, runCohereText, runCohereVision } from './cohere.ts';
 import { diagnoseGroq, resolveGroqModel, runGroqStructured, runGroqText, runGroqVision } from './groq.ts';
 import { diagnoseGemini, resolveGeminiModel, runGeminiStructured, runGeminiText, runGeminiVision } from './gemini.ts';
@@ -21,7 +21,9 @@ export async function generateText(
   const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModels = resolveOpenRouterModels('text');
+  const openrouterModels = openrouterKey && !openrouterKey.includes('your_')
+    ? await resolveOpenRouterModelsAsync('text')
+    : [];
 
   const cohereKey = (process.env.COHERE_API_KEY || '').trim();
   const cohereModel = resolveCohereModel('text');
@@ -114,7 +116,9 @@ export async function generateStructuredData(
   const groqModel = resolveGroqModel();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModels = resolveOpenRouterModels('structured');
+  const openrouterModels = openrouterKey && !openrouterKey.includes('your_') && openrouterKey !== 'your_openrouter_api_key_here'
+    ? await resolveOpenRouterModelsAsync('structured')
+    : [];
 
   const cohereKey = (process.env.COHERE_API_KEY || '').trim();
   const cohereModel = resolveCohereModel('structured');
@@ -209,7 +213,9 @@ export async function extractFromImage(
   const groqModel = (process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b').trim();
 
   const openrouterKey = (process.env.OPENROUTER_API_KEY || '').trim();
-  const openrouterModels = resolveOpenRouterModels('vision');
+  const openrouterModels = openrouterKey && !openrouterKey.includes('your_') && openrouterKey !== 'your_openrouter_api_key_here'
+    ? await resolveOpenRouterModelsAsync('vision')
+    : [];
 
   const cohereKey = (process.env.COHERE_API_KEY || '').trim();
   const cohereModel = resolveCohereModel('vision');

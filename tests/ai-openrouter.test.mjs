@@ -28,7 +28,7 @@ const jsonResponse = (body, status = 200, headers = {}) =>
     headers: { 'content-type': 'application/json', ...headers }
   });
 
-const openRouterResponse = (content, finishReason = 'stop', status = 200, model = 'inclusionai/ling-3.2-flash:free') =>
+const openRouterResponse = (content, finishReason = 'stop', status = 200, model = 'meta/muse-ember-1.1:free') =>
   jsonResponse(
     status === 200
       ? {
@@ -41,8 +41,9 @@ const openRouterResponse = (content, finishReason = 'stop', status = 200, model 
   );
 
 before(() => {
+  ai.resetOpenRouterDynamicState();
   process.env.OPENROUTER_API_KEY = 'test-openrouter';
-  process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
+  process.env.OPENROUTER_MODEL = 'meta/muse-ember-1.1:free';
   process.env.GEMINI_API_KEY = '';
   process.env.GROQ_API_KEY = '';
   process.env.MISTRAL_API_KEY = '';
@@ -50,8 +51,9 @@ before(() => {
 });
 
 beforeEach(() => {
+  ai.resetOpenRouterDynamicState();
   process.env.OPENROUTER_API_KEY = 'test-openrouter';
-  process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
+  process.env.OPENROUTER_MODEL = 'meta/muse-ember-1.1:free';
   process.env.GEMINI_API_KEY = '';
   process.env.GROQ_API_KEY = '';
   process.env.MISTRAL_API_KEY = '';
@@ -80,7 +82,7 @@ test('Scenario 1: Successful OpenRouter request with models array (max 3 models)
   const res = await ai.generateText('test prompt', false, 'openrouter');
   assert.equal(res, 'Hello from OpenRouter');
   assert.ok(Array.isArray(capturedBody.models), 'Request body should contain models array');
-  assert.equal(capturedBody.models[0], 'inclusionai/ling-3.2-flash:free');
+  assert.equal(capturedBody.models[0], 'meta/muse-ember-1.1:free');
   assert.equal(capturedBody.models.length, 3, 'Must contain exactly 3 models (API limit)');
   assert.ok(capturedBody.models.length <= 3, 'Must have 3 items or fewer');
   assert.equal(capturedBody.models.includes('openrouter/free'), false, 'Must not include openrouter/free');
@@ -345,7 +347,7 @@ test('Scenario 13: extractFromImage sends image to vision model and parses struc
   assert.ok(capturedBody.models.length <= 3, 'Vision models array must have 3 items or fewer');
   assert.equal(capturedBody.models.includes('openrouter/free'), false, 'Must not include openrouter/free');
   assert.ok(
-    capturedBody.models.every((m) => m.includes('vision') || m.includes('ling') || m.includes('vl')),
+    capturedBody.models.every((m) => m.includes('vision') || m.includes('vl') || m.includes('muse-ember') || m.includes('gemma-4')),
     'Should only route to vision-capable models'
   );
   assert.equal(capturedBody.messages[0].content[1].type, 'image_url');
@@ -441,7 +443,7 @@ test('generateStructuredData preserves optional fields as nullable strict proper
 });
 
 test('No OpenRouter request ever sends more than three models regardless of configuration', async () => {
-  process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
+  process.env.OPENROUTER_MODEL = 'meta/muse-ember-1.1:free';
   process.env.OPENROUTER_FALLBACK_MODELS = 'model-one,model-two,model-three,model-four,openrouter/free';
 
   let capturedBody = null;
@@ -466,14 +468,14 @@ test('No OpenRouter request ever sends more than three models regardless of conf
 
 test('resolveOpenRouterModels resolves compliant models for text, structured, and vision tasks', () => {
   delete process.env.OPENROUTER_FALLBACK_MODELS;
-  process.env.OPENROUTER_MODEL = 'inclusionai/ling-3.2-flash:free';
+  process.env.OPENROUTER_MODEL = 'meta/muse-ember-1.1:free';
 
   // Text task
   const textModels = ai.resolveOpenRouterModels('text');
   assert.equal(textModels.length, 3);
   assert.deepEqual(textModels, [
-    'inclusionai/ling-3.2-flash:free',
-    'baidu/ernie-5.5-flash-preview:free',
+    'meta/muse-ember-1.1:free',
+    'recursive/flint-v1.1:free',
     'nvidia/nemotron-3.5-super-vl:free'
   ]);
   assert.equal(textModels.includes('openrouter/free'), false);
@@ -482,22 +484,29 @@ test('resolveOpenRouterModels resolves compliant models for text, structured, an
   const structuredModels = ai.resolveOpenRouterModels('structured');
   assert.equal(structuredModels.length, 3);
   assert.deepEqual(structuredModels, [
-    'inclusionai/ling-3.2-flash:free',
-    'baidu/ernie-5.5-flash-preview:free',
+    'meta/muse-ember-1.1:free',
+    'recursive/flint-v1.1:free',
     'nvidia/nemotron-3.5-super-vl:free'
   ]);
   assert.equal(structuredModels.includes('openrouter/free'), false);
 
-  // Vision task
+  // Vision task excludes text-only models
   const visionModels = ai.resolveOpenRouterModels('vision');
   assert.ok(visionModels.length <= 3);
   assert.deepEqual(visionModels, [
-    'inclusionai/ling-3.2-flash:free',
-    'nvidia/nemotron-3.5-super-vl:free'
+    'meta/muse-ember-1.1:free',
+    'nvidia/nemotron-3.5-super-vl:free',
+    'google/gemma-4-31b-it:free'
   ]);
   assert.equal(visionModels.includes('openrouter/free'), false);
-  // Verify no text-only models were leaked into vision
-  assert.equal(visionModels.includes('baidu/ernie-5.5-flash-preview:free'), false);
+  assert.equal(visionModels.includes('recursive/flint-v1.1:free'), false);
+
+  // Discontinued model slug (particle-1:free) is automatically avoided
+  process.env.OPENROUTER_MODEL = 'particle-ai/particle-1:free';
+  const normalizedFromDiscontinued = ai.resolveOpenRouterModels('text');
+  assert.equal(normalizedFromDiscontinued.includes('particle-ai/particle-1:free'), false);
+  assert.equal(normalizedFromDiscontinued.includes('particle-ai/particle-1'), false);
+  assert.equal(normalizedFromDiscontinued[0], 'meta/muse-ember-1.1:free');
 });
 
 test('OpenRouter multi-model payload passes verified active fallbacks and allow_fallbacks', async () => {
@@ -510,8 +519,8 @@ test('OpenRouter multi-model payload passes verified active fallbacks and allow_
   const res = await ai.generateText('test prompt', false, 'openrouter');
   assert.equal(res, 'succeeded with active models');
   assert.deepEqual(capturedBody.models, [
-    'inclusionai/ling-3.2-flash:free',
-    'baidu/ernie-5.5-flash-preview:free',
+    'meta/muse-ember-1.1:free',
+    'recursive/flint-v1.1:free',
     'nvidia/nemotron-3.5-super-vl:free'
   ]);
   assert.equal(capturedBody.provider.allow_fallbacks, true);
@@ -731,6 +740,137 @@ test('isPersonalRecruiterName, inferRecruiterNameFromEmail and resolveRecruiterN
   const statedWebmailPosting = 'Position: Web Developer\nReach out to Jordan Lee at samplehandle058@gmail.com';
   assert.equal(roleUtils.resolveRecruiterName('Sample', 'samplehandle058@gmail.com', unstatedWebmailPosting), 'Hiring Team');
   assert.equal(roleUtils.resolveRecruiterName('Jordan Lee', 'samplehandle058@gmail.com', statedWebmailPosting), 'Jordan Lee');
+});
+
+test('syncOpenRouterFreeModels dynamically filters zero-pricing :free models and never converts to paid slugs', async () => {
+  process.env.OPENROUTER_MODEL = 'auto';
+  delete process.env.OPENROUTER_FALLBACK_MODELS;
+
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), 'https://openrouter.ai/api/v1/models');
+    return jsonResponse({
+      data: [
+        {
+          id: 'paid/pro-model',
+          context_length: 128000,
+          pricing: { prompt: '0.000001', completion: '0.000002' },
+          supported_parameters: ['structured_outputs', 'response_format'],
+          architecture: { modality: 'text+image->text' }
+        },
+        {
+          id: 'free-only/non-zero-price:free',
+          context_length: 128000,
+          pricing: { prompt: '0.00000007', completion: '0.0000005' },
+          supported_parameters: ['response_format'],
+          architecture: { modality: 'text->text' }
+        },
+        {
+          id: 'acme/fast-text:free',
+          context_length: 262144,
+          pricing: { prompt: '0', completion: '0' },
+          supported_parameters: ['response_format'],
+          architecture: { modality: 'text->text' }
+        },
+        {
+          id: 'acme/structured-vision:free',
+          context_length: 1000000,
+          pricing: { prompt: '0', completion: '0' },
+          supported_parameters: ['structured_outputs', 'response_format', 'reasoning'],
+          architecture: { modality: 'text+image->text' }
+        }
+      ]
+    });
+  };
+
+  const synced = await ai.syncOpenRouterFreeModels(true);
+  assert.deepEqual(
+    synced.map((m) => m.id),
+    ['acme/fast-text:free', 'acme/structured-vision:free']
+  );
+
+  const structuredResolved = ai.resolveOpenRouterModels('structured');
+  assert.equal(structuredResolved[0], 'acme/structured-vision:free');
+  assert.equal(structuredResolved.every((id) => id.endsWith(':free')), true);
+
+  const visionResolved = ai.resolveOpenRouterModels('vision');
+  assert.equal(visionResolved.includes('acme/fast-text:free'), false);
+  assert.equal(visionResolved[0], 'acme/structured-vision:free');
+});
+
+test('requestOpenRouter automatically evicts discontinued 404 :free models, refreshes catalog and retries with free replacement', async () => {
+  process.env.OPENROUTER_MODEL = 'vendor/discontinued-model:free';
+  process.env.OPENROUTER_FALLBACK_MODELS = 'none';
+
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const urlStr = String(url);
+    if (urlStr.includes('/api/v1/models')) {
+      calls.push({ type: 'models' });
+      return jsonResponse({
+        data: [
+          {
+            id: 'vendor/discontinued-model:free',
+            context_length: 256000,
+            pricing: { prompt: '0', completion: '0' },
+            supported_parameters: ['response_format'],
+            architecture: { modality: 'text->text' }
+          },
+          {
+            id: 'vendor/fresh-replacement:free',
+            context_length: 512000,
+            pricing: { prompt: '0', completion: '0' },
+            supported_parameters: ['structured_outputs', 'response_format', 'reasoning'],
+            architecture: { modality: 'text->text' }
+          }
+        ]
+      });
+    }
+
+    const body = JSON.parse(init.body);
+    calls.push({ type: 'chat', models: body.models });
+    if (calls.filter((c) => c.type === 'chat').length === 1) {
+      return jsonResponse(
+        { error: { message: 'No endpoints found for vendor/discontinued-model:free. Free access has ended.', code: 404 } },
+        404
+      );
+    }
+    return openRouterResponse('Recovered from live free pool', 'stop', 200, 'vendor/fresh-replacement:free');
+  };
+
+  const result = await ai.generateText('hello', false, 'openrouter');
+  assert.equal(result, 'Recovered from live free pool');
+  assert.equal(ai.getDiscontinuedOpenRouterModels().includes('vendor/discontinued-model:free'), true);
+  assert.equal(ai.getDiscontinuedOpenRouterModels().includes('vendor/discontinued-model'), false);
+  const chatCalls = calls.filter((c) => c.type === 'chat');
+  assert.equal(chatCalls.length, 2);
+  assert.equal(chatCalls[1].models[0], 'vendor/fresh-replacement:free');
+  assert.equal(chatCalls[1].models.includes('vendor/discontinued-model'), false);
+});
+
+test('requestOpenRouter sends minimal reasoning effort and recovers when a reasoning model returns empty length-truncated output', async () => {
+  process.env.OPENROUTER_MODEL = 'meta/muse-ember-1.1:free';
+  delete process.env.OPENROUTER_FALLBACK_MODELS;
+
+  const bodies = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    bodies.push(body);
+    if (bodies.length === 1) {
+      return jsonResponse({
+        model: 'meta/muse-ember-1.1:free',
+        choices: [{ finish_reason: 'length', message: { content: '', reasoning_details: ['long chain'] } }]
+      });
+    }
+    return openRouterResponse('{"ok": true}', 'stop', 200, body.models[0]);
+  };
+
+  const out = await ai.generateStructuredData('Return JSON', false, undefined, 'openrouter');
+  assert.deepEqual(out, { ok: true });
+  assert.equal(bodies.length, 2);
+  assert.deepEqual(bodies[0].reasoning, { effort: 'minimal', exclude: true });
+  assert.equal(bodies[0].max_tokens, 6144);
+  assert.equal(bodies[1].max_tokens, 8192);
+  assert.notEqual(bodies[1].models[0], 'meta/muse-ember-1.1:free');
 });
 
 

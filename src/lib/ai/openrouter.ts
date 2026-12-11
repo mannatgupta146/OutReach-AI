@@ -1,60 +1,237 @@
 import type { JsonSchema, OpenRouterMessage, ProviderDiagnosticResult } from './types.ts';
 import { cleanAndParseJSON, sanitizeErrorDetail, toJsonSchema, validateStructuredResult } from './utils.ts';
 
+const OPENROUTER_MODELS_API = 'https://openrouter.ai/api/v1/models';
+const OPENROUTER_MODELS_CACHE_TTL_MS = Number(process.env.OPENROUTER_MODELS_CACHE_TTL_MS) || 15 * 60 * 1000;
+
+export interface DynamicOpenRouterModel {
+  id: string;
+  contextLength: number;
+  supportsStructured: boolean;
+  supportsResponseFormat: boolean;
+  supportsVision: boolean;
+  hasReasoning: boolean;
+  isStealthPreview: boolean;
+}
+
+const KNOWN_DISCONTINUED_FREE_MODELS = new Set<string>([
+  'openrouter/free',
+  'particle-ai/particle-1:free',
+  'baidu/ernie-5.5-flash-preview:free',
+  'inclusionai/ling-3.2-flash:free',
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'qwen/qwen-2.5-coder-32b-instruct:free',
+  'meta-llama/llama-3.2-11b-vision-instruct:free',
+  'meta-llama/llama-3.1-8b-instruct:free',
+  'meta-llama/llama-3-8b-instruct:free'
+]);
+
+const DEFAULT_FALLBACK_FREE_TEXT_MODELS = [
+  'meta/muse-ember-1.1:free',
+  'recursive/flint-v1.1:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'google/gemma-4-31b-it:free',
+  'liquid/lfm-3-1.7b:free'
+];
+
+const DEFAULT_FALLBACK_FREE_VISION_MODELS = [
+  'meta/muse-ember-1.1:free',
+  'nvidia/nemotron-3.5-super-vl:free',
+  'google/gemma-4-31b-it:free',
+  'google/gemma-4-26b-a4b-it:free'
+];
+
+let runtimeDiscontinuedModels = new Set<string>(KNOWN_DISCONTINUED_FREE_MODELS);
+let cachedCatalogModels: DynamicOpenRouterModel[] = [];
+let catalogLastFetchedAt = 0;
+let inflightCatalogSync: Promise<DynamicOpenRouterModel[]> | null = null;
+
+function isRetiredFreeModel(modelId: string): boolean {
+  const normalized = modelId.trim();
+  if (!normalized || normalized === 'none') return true;
+  if (runtimeDiscontinuedModels.has(normalized)) return true;
+  if (normalized.includes('llama-3.1')) return true;
+  return false;
+}
+
+export function markOpenRouterModelDiscontinued(modelId: string): void {
+  const trimmed = (modelId || '').trim();
+  if (!trimmed || trimmed === 'none') return;
+  runtimeDiscontinuedModels.add(trimmed);
+  cachedCatalogModels = cachedCatalogModels.filter((m) => m.id !== trimmed);
+}
+
+export function getDiscontinuedOpenRouterModels(): string[] {
+  return Array.from(runtimeDiscontinuedModels);
+}
+
+export function resetOpenRouterDynamicState(): void {
+  runtimeDiscontinuedModels = new Set<string>(KNOWN_DISCONTINUED_FREE_MODELS);
+  cachedCatalogModels = [];
+  catalogLastFetchedAt = 0;
+  inflightCatalogSync = null;
+}
+
+function rankCatalogModelsForTask(
+  models: DynamicOpenRouterModel[],
+  taskType: 'text' | 'structured' | 'vision'
+): string[] {
+  const active = models.filter((m) => !isRetiredFreeModel(m.id));
+  const pool = taskType === 'vision'
+    ? active.filter((m) => m.supportsVision)
+    : active;
+
+  const scored = [...pool].sort((a, b) => {
+    const score = (m: DynamicOpenRouterModel): number => {
+      let s = 0;
+      if (!m.isStealthPreview) s += 100;
+      if (taskType === 'structured') {
+        if (m.supportsStructured) s += 60;
+        if (m.supportsResponseFormat) s += 40;
+      } else if (taskType === 'vision') {
+        if (m.supportsResponseFormat) s += 35;
+        if (m.supportsStructured) s += 25;
+      } else {
+        if (m.supportsResponseFormat) s += 30;
+        if (m.supportsStructured) s += 20;
+      }
+      // Mild preference for larger context windows within reasonable bounds
+      s += Math.min(20, Math.floor((m.contextLength || 0) / 100000));
+      return s;
+    };
+    return score(b) - score(a);
+  });
+
+  return scored.map((m) => m.id);
+}
+
+/**
+ * Fetches OpenRouter's public /api/v1/models catalog and caches active zero-cost `:free` models.
+ * Rejects any paid models and never strips `:free` suffixes.
+ */
+export async function syncOpenRouterFreeModels(forceRefresh = false): Promise<DynamicOpenRouterModel[]> {
+  const now = Date.now();
+  if (!forceRefresh && cachedCatalogModels.length > 0 && now - catalogLastFetchedAt < OPENROUTER_MODELS_CACHE_TTL_MS) {
+    return cachedCatalogModels;
+  }
+
+  if (inflightCatalogSync) {
+    return inflightCatalogSync;
+  }
+
+  inflightCatalogSync = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch(OPENROUTER_MODELS_API, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' },
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        throw new Error(`OpenRouter models catalog returned HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      const rawList = Array.isArray(json?.data) ? json.data : [];
+
+      const freePool: DynamicOpenRouterModel[] = [];
+      for (const item of rawList) {
+        if (!item || typeof item.id !== 'string') continue;
+        const id = item.id.trim();
+        // Strictly enforce `:free` suffix and zero prompt/completion pricing
+        if (!id.endsWith(':free')) continue;
+        if (Number(item.pricing?.prompt) !== 0 || Number(item.pricing?.completion) !== 0) continue;
+        if (isRetiredFreeModel(id)) continue;
+
+        const params = Array.isArray(item.supported_parameters)
+          ? item.supported_parameters.map((p: unknown) => String(p).toLowerCase())
+          : [];
+        const modality = String(item.architecture?.modality || '').toLowerCase();
+        const inputModalities = Array.isArray(item.architecture?.input_modalities)
+          ? item.architecture.input_modalities.map((m: unknown) => String(m).toLowerCase())
+          : [];
+
+        freePool.push({
+          id,
+          contextLength: Number(item.context_length) || 0,
+          supportsStructured: params.includes('structured_outputs'),
+          supportsResponseFormat: params.includes('response_format'),
+          supportsVision: modality.includes('image') || inputModalities.includes('image'),
+          hasReasoning: params.includes('reasoning') || params.includes('include_reasoning'),
+          isStealthPreview: id.startsWith('~')
+        });
+      }
+
+      if (freePool.length > 0) {
+        cachedCatalogModels = freePool;
+        catalogLastFetchedAt = Date.now();
+        console.log(`[OpenRouter] 🔄 Synced ${freePool.length} active zero-cost :free models from live catalog.`);
+      }
+      return cachedCatalogModels;
+    } catch (err: any) {
+      console.warn(`[OpenRouter] ⚠️ Could not sync live free models catalog (${err?.message || 'unknown error'}). Using active fallback pool.`);
+      return cachedCatalogModels;
+    } finally {
+      clearTimeout(timer);
+      inflightCatalogSync = null;
+    }
+  })();
+
+  return inflightCatalogSync;
+}
+
 export function resolveOpenRouterModels(
   taskType: 'text' | 'structured' | 'vision' = 'text',
   rawModel?: string
 ): string[] {
   const customModel = (rawModel || process.env.OPENROUTER_MODEL || '').trim();
   const rawFallbackEnv = process.env.OPENROUTER_FALLBACK_MODELS;
-  const isExplicitlySingle = rawFallbackEnv !== undefined && (rawFallbackEnv.trim() === '' || rawFallbackEnv.trim().toLowerCase() === 'none');
+  const isExplicitlySingle =
+    rawFallbackEnv !== undefined &&
+    (rawFallbackEnv.trim() === '' || rawFallbackEnv.trim().toLowerCase() === 'none');
+
+  const dynamicTaskPool = rankCatalogModelsForTask(cachedCatalogModels, taskType);
+  const fallbackPool = (taskType === 'vision'
+    ? DEFAULT_FALLBACK_FREE_VISION_MODELS
+    : DEFAULT_FALLBACK_FREE_TEXT_MODELS
+  ).filter((m) => !isRetiredFreeModel(m));
+
+  const prioritizedPool = Array.from(new Set([...dynamicTaskPool, ...fallbackPool]));
 
   let primary = customModel;
-  // Normalize deprecated or inactive free model slugs to active default
-  if (
-    !primary ||
-    primary === 'openrouter/free' ||
-    primary === 'baidu/ernie-5.5-flash-preview:free' ||
-    primary === 'meta-llama/llama-3.3-70b-instruct:free' ||
-    primary === 'qwen/qwen-2.5-coder-32b-instruct:free' ||
-    primary === 'meta-llama/llama-3.2-11b-vision-instruct:free' ||
-    primary === 'meta-llama/llama-3.1-8b-instruct:free' ||
-    primary === 'meta-llama/llama-3-8b-instruct:free' ||
-    primary.includes('llama-3.1')
-  ) {
-    primary = taskType === 'vision'
-      ? 'nvidia/nemotron-3.5-super-vl:free'
-      : 'particle-ai/particle-1:free';
+  // Normalize empty, 'auto', or discontinued/retired free slugs cleanly to the active pool top model
+  if (!primary || primary.toLowerCase() === 'auto' || isRetiredFreeModel(primary)) {
+    primary = prioritizedPool[0] || (taskType === 'vision' ? 'nvidia/nemotron-3.5-super-vl:free' : 'meta/muse-ember-1.1:free');
   }
 
-  if (isExplicitlySingle) {
+  // Only honor single-model mode when the user configured a live custom model (not auto/empty/retired)
+  if (isExplicitlySingle && customModel && customModel.toLowerCase() !== 'auto' && !isRetiredFreeModel(customModel)) {
     return [primary];
   }
 
   const envFallbacks = (rawFallbackEnv || '')
     .split(',')
     .map((m) => m.trim())
-    .filter((m) => Boolean(m) && m !== 'openrouter/free' && m !== 'none');
+    .filter((m) => Boolean(m) && !isRetiredFreeModel(m));
 
-  let defaultFallbacks: string[];
-  if (taskType === 'vision') {
-    defaultFallbacks = [
-      'nvidia/nemotron-3.5-super-vl:free',
-      'inclusionai/ling-3.2-flash:free'
-    ];
-  } else {
-    // Text and structured extraction fallbacks: fast Flash models first, Nemotron as resilient backup
-    defaultFallbacks = [
-      'baidu/ernie-5.5-flash-preview:free',
-      'nvidia/nemotron-3.5-super-vl:free',
-      'inclusionai/ling-3.2-flash:free'
-    ];
-  }
-
-  const combined = [primary, ...envFallbacks, ...defaultFallbacks];
-  // Deduplicate while preserving order, strip openrouter/free, and enforce MAX 3 models strictly per OpenRouter API constraints
-  const filtered = Array.from(new Set(combined.filter((m) => Boolean(m) && m !== 'openrouter/free')));
+  const combined = [primary, ...envFallbacks, ...prioritizedPool];
+  // Deduplicate while preserving order, excluding retired models, and strictly cap at 3 per OpenRouter API constraints
+  const filtered = Array.from(new Set(combined.filter((m) => Boolean(m) && !isRetiredFreeModel(m))));
   return filtered.slice(0, 3);
+}
+
+/**
+ * Ensures the live OpenRouter free model catalog is fresh before resolving models in runtime environments,
+ * while remaining side-effect-free when running inside `node --test` suites unless explicitly synced.
+ */
+export async function resolveOpenRouterModelsAsync(
+  taskType: 'text' | 'structured' | 'vision' = 'text',
+  rawModel?: string
+): Promise<string[]> {
+  if (!process.env.NODE_TEST_CONTEXT) {
+    await syncOpenRouterFreeModels(false);
+  }
+  return resolveOpenRouterModels(taskType, rawModel);
 }
 
 export function resolveOpenRouterModel(rawModel?: string): string {
@@ -166,6 +343,8 @@ export async function requestOpenRouter(
   let payload: Record<string, unknown> = {};
   let attempts = 0;
   let currentModels = [...modelsList];
+  let includeReasoningEffort = true;
+  let currentMaxTokens = maxTokens;
 
   const releaseSlot = await acquireOpenRouterSlot(Math.min(timeoutMs, 5000));
 
@@ -199,13 +378,13 @@ export async function requestOpenRouter(
       }
 
       const requestBody: Record<string, unknown> = {
-        models: modelsList,
+        models: currentModels,
         messages,
-        max_tokens: maxTokens,
+        max_tokens: currentMaxTokens,
         provider: providerConfig,
-        reasoning: {
-          exclude: true
-        }
+        reasoning: includeReasoningEffort
+          ? { effort: 'minimal', exclude: true }
+          : { exclude: true }
       };
       if (responseFormat) {
         requestBody.response_format = responseFormat;
@@ -255,6 +434,90 @@ export async function requestOpenRouter(
           if (timeLeft > backoffMs + 1000) {
             console.warn(`[OpenRouter] HTTP 429 received (${isProviderError ? 'upstream provider transient throttle' : `Retry-After (${retrySec}s)`}). Retrying once after ${backoffMs}ms (budget remaining: ${timeLeft}ms)...`);
             await new Promise((r) => setTimeout(r, backoffMs));
+            continue;
+          }
+        }
+      }
+
+      // Auto-evict discontinued/unavailable free models on HTTP 404, refresh catalog and retry with live free alternatives
+      if (!response.ok && attempts < 3) {
+        const errorPayload = payload.error && typeof payload.error === 'object'
+          ? payload.error as Record<string, unknown>
+          : {};
+        const errorMsg = String(errorPayload.message || '');
+        const isDiscontinuedFree =
+          response.status === 404 ||
+          /no endpoints found|unavailable for free|free.*(?:ended|discontinued)|paid version/i.test(errorMsg);
+
+        if (isDiscontinuedFree) {
+          const matchedDead = currentModels.filter((m) => errorMsg.includes(m));
+          const toEvict = matchedDead.length > 0 ? matchedDead : currentModels;
+          for (const deadModel of toEvict) {
+            // Never automatically strip ':free'; evict dead slug completely and fall back within zero-cost pool
+            if (deadModel.endsWith(':free')) {
+              markOpenRouterModelDiscontinued(deadModel);
+            }
+          }
+          console.warn(`[OpenRouter] 🗑️ Evicted discontinued free model(s): [${toEvict.join(', ')}]. Refreshing live free model pool...`);
+
+          const timeLeft = deadline - Date.now();
+          if (timeLeft > 1500) {
+            await syncOpenRouterFreeModels(true).catch(() => []);
+            const replacementModels = resolveOpenRouterModels(taskType).filter(
+              (m) => !currentModels.includes(m)
+            );
+            const fallbackPool = replacementModels.length > 0
+              ? replacementModels
+              : resolveOpenRouterModels(taskType);
+
+            const hasNewCandidate = fallbackPool.some((m) => !currentModels.includes(m));
+            if (fallbackPool.length > 0 && hasNewCandidate) {
+              currentModels = fallbackPool.slice(0, 3);
+              console.log(`[OpenRouter] 🔁 Retrying seamlessly with replacement free model(s): [${currentModels.join(', ')}]`);
+              continue;
+            }
+          }
+        }
+      }
+
+      // If an endpoint rejects reasoning.effort, fall back cleanly to { exclude: true } without failing
+      if (response.status === 400 && includeReasoningEffort && attempts < 3) {
+        const errorPayload = payload.error && typeof payload.error === 'object'
+          ? payload.error as Record<string, unknown>
+          : {};
+        const errorMsg = String(errorPayload.message || '');
+        if (/reasoning|effort/i.test(errorMsg)) {
+          includeReasoningEffort = false;
+          console.warn('[OpenRouter] ⚠️ Endpoint rejected reasoning.effort; retrying with reasoning.exclude=true only.');
+          continue;
+        }
+      }
+
+      // If a reasoning model consumes all max_tokens internally (finish_reason === 'length' with empty content),
+      // bump token headroom / rotate away from the stalled model and retry within budget
+      if (response.ok && attempts < 3) {
+        const choicesList = Array.isArray(payload.choices) ? payload.choices : [];
+        const firstChoice = choicesList[0] && typeof choicesList[0] === 'object'
+          ? choicesList[0] as Record<string, unknown>
+          : {};
+        const firstMessage = firstChoice.message && typeof firstChoice.message === 'object'
+          ? firstChoice.message
+          : {};
+        const firstFinish = typeof firstChoice.finish_reason === 'string' ? firstChoice.finish_reason : '';
+        const textOut = extractOpenRouterContent(firstMessage);
+
+        if (firstFinish === 'length' && !textOut) {
+          const exhaustedModel = typeof payload.model === 'string' ? payload.model : currentModels[0];
+          const timeLeft = deadline - Date.now();
+          if (timeLeft > 2000) {
+            currentMaxTokens = Math.min(8192, currentMaxTokens * 2);
+            const remainingModels = currentModels.filter((m) => m !== exhaustedModel);
+            const poolCandidates = resolveOpenRouterModels(taskType).filter((m) => m !== exhaustedModel);
+            const rotated = Array.from(new Set([...remainingModels, ...poolCandidates, exhaustedModel])).slice(0, 3);
+            if (rotated.length > 0) {
+              currentModels = rotated;
+            }
+            console.warn(`[OpenRouter] ⚠️ "${exhaustedModel}" exhausted ${maxTokens} tokens reasoning with empty content (finish_reason: length). Retrying with max_tokens=${currentMaxTokens} and models=[${currentModels.join(', ')}]...`);
             continue;
           }
         }
@@ -358,7 +621,7 @@ export async function runOpenRouterStructured(prompt: string, apiKey: string, mo
     apiKey,
     models,
     [{ role: 'user', content: prompt }],
-    4096,
+    6144,
     schema,
     OPENROUTER_TIMEOUT_MS,
     true,
@@ -395,7 +658,7 @@ export async function runOpenRouterVision(prompt: string, base64Image: string, m
 
 export async function diagnoseOpenRouter(): Promise<ProviderDiagnosticResult> {
   const key = (process.env.OPENROUTER_API_KEY || '').trim();
-  const models = resolveOpenRouterModels('text');
+  const models = await resolveOpenRouterModelsAsync('text');
   const configured = Boolean(key && !key.includes('your_'));
   if (!configured) {
     return { provider: 'openrouter', name: 'OpenRouter', model: models.join(', '), configured: false, status: 'not_configured', message: 'API key not configured' };
