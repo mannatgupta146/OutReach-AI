@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import gsap from "gsap"
 import { LANDING_ORANGE } from "@/lib/brand"
+import WordMatrixBg, { type WordMatrixPhase } from "@/components/landing/WordMatrixBg"
 
 const WARMUP_SECONDS = 3
 const WARMUP_STEP_MS = 550
@@ -15,6 +16,7 @@ interface PreloaderProps {
 export default function Preloader({ onComplete }: PreloaderProps) {
   const [isLoading, setIsLoading] = useState(true)
   const [isReadyToFly, setIsReadyToFly] = useState(false)
+  const [isMatrixFading, setIsMatrixFading] = useState(false)
   const [countdown, setCountdown] = useState(WARMUP_SECONDS)
 
   const svgRef = useRef<SVGSVGElement>(null)
@@ -120,10 +122,17 @@ export default function Preloader({ onComplete }: PreloaderProps) {
         },
       })
 
-      // 1. SMOOTH CAMERA PAN (2.0s - 3.5s)
-      // The camera stays on screen 1 initially, then gracefully glides to screen 2.
-      // It takes a full 1.5 seconds to glide over, arriving at 3.5s,
-      // waiting a full second before the plane swoops in and crashes at 4.5s.
+      // Lock initial "OutReach AI" off-screen on the right page at tiny telemetry-word scale
+      gsap.set(".text-overlay", {
+        x: "100vw",
+        scale: 0.12,
+        opacity: 0,
+        force3D: true,
+        transformOrigin: "center center",
+      })
+
+      // 1. SMOOTH CAMERA PAN TO RIGHT-SIDE PAGE (2.0s - 3.5s)
+      // Camera, telemetry world parallax and right-page label glide across together
       tl.to(
         "#preloader-svg",
         {
@@ -134,15 +143,50 @@ export default function Preloader({ onComplete }: PreloaderProps) {
         2.0,
       )
 
-      // We slide the HTML text overlay in perfectly synced with the SVG virtual camera pan
       tl.to(
-        ".text-overlay",
+        ".word-matrix-parallax",
         {
-          x: 0,
+          x: "-6vw",
           duration: 1.5,
           ease: "power2.inOut",
         },
         2.0,
+      )
+
+      // 2a. Glide "OutReach AI" in from the right page cleanly alongside the camera pan (2.0s - 3.4s)
+      tl.to(
+        ".text-overlay",
+        {
+          x: 0,
+          duration: 1.4,
+          ease: "power2.inOut",
+          force3D: true,
+        },
+        2.0,
+      )
+
+      // 2b. Fade into view at tiny background-word opacity first while arriving (2.0s - 3.0s)
+      tl.to(
+        ".text-overlay",
+        {
+          opacity: 0.35,
+          duration: 1.0,
+          ease: "sine.out",
+        },
+        2.0,
+      )
+
+      // 2c. Only after arriving small on the right page, smoothly expand scale & contrast to full foreground size (3.05s - 4.42s)
+      tl.to(
+        ".text-overlay",
+        {
+          scale: 1,
+          opacity: 1,
+          duration: 1.37,
+          ease: "power2.inOut",
+          force3D: true,
+        },
+        3.05,
       )
 
       // Swap the solid plane for the shattered pieces at the exact moment of impact
@@ -152,8 +196,8 @@ export default function Preloader({ onComplete }: PreloaderProps) {
       // Instantly hide the dashed flight path at impact!
       tl.set(".dashed-path", { opacity: 0 }, 4.5)
 
-      // Cinematic Slow-Motion Burst
-      // Pieces gently float outwards and dissolve into nothingness in slow motion
+      // Cinematic Burst
+      // Pieces float outwards and dissolve cleanly
       tl.to(
         ".plane-piece",
         {
@@ -162,36 +206,44 @@ export default function Preloader({ onComplete }: PreloaderProps) {
           rotation: () => gsap.utils.random(-180, 180),
           opacity: 0,
           transformOrigin: "center",
-          duration: 2.5,
+          duration: 2.0,
           ease: "power1.out",
         },
         4.5,
       )
 
-      // 4. GRAVITY FALL FOR LETTERS (7.0s - 2.5 second gap after impact!)
-      // Only the text falls, because the plane pieces have already dissolved!
+      // Dissolve ambient telemetry words radially outward on the 4.5s crash impact
+      tl.call(
+        () => {
+          setIsMatrixFading(true)
+        },
+        [],
+        4.5,
+      )
+
+      // 4. GRAVITY FALL FOR LETTERS (6.35s - right as shattered pieces dissolve)
       tl.to(
         ".crash-letter",
         {
           y: 1000,
           rotation: () => gsap.utils.random(-180, 180),
-          duration: 1.2,
+          duration: 0.95,
           ease: "power3.in",
           stagger: {
-            amount: 0.4,
+            amount: 0.3,
             from: "random",
           },
         },
-        7.0,
+        6.35,
       )
 
-      // 5. FADE OUT (8.6s) - Fade out only AFTER the gravity fall is completely finished
+      // 5. FADE OUT OVERLAY (7.25s) - Lift cleanly right as letters clear the bottom edge
       tl.to(
         ".preloader-overlay",
         {
           opacity: 0,
-          duration: 0.8,
-          ease: "power2.inOut",
+          duration: 0.55,
+          ease: "power2.out",
           onStart: () => {
             if (!hasRevealedRef.current) {
               hasRevealedRef.current = true
@@ -199,7 +251,7 @@ export default function Preloader({ onComplete }: PreloaderProps) {
             }
           },
         },
-        8.6,
+        7.25,
       )
     }, overlayRef)
 
@@ -213,34 +265,47 @@ export default function Preloader({ onComplete }: PreloaderProps) {
 
   const outreachLetters = "OutReach".split("")
   const aiLetters = "AI".split("")
+  const matrixPhase: WordMatrixPhase = isMatrixFading
+    ? "fading"
+    : isReadyToFly
+      ? "flight"
+      : "countdown"
 
   return (
     <div
       ref={overlayRef}
       className="preloader-overlay fixed inset-0 z-50 flex items-center justify-center bg-background overflow-hidden"
     >
-      {/* Pre-flight readiness countdown pill shown briefly until document + fonts settle */}
-      {!isReadyToFly && (
-        <div className="relative z-20 flex flex-col items-center gap-3 animate-fade-in">
-          <div className="w-12 h-12 rounded-full border-2 border-stone-200 bg-white shadow-xs flex items-center justify-center">
-            <span
-              key={countdown}
-              className="text-xl font-black tabular-nums text-stone-800 animate-in fade-in zoom-in-95 duration-200"
-            >
-              {countdown}
-            </span>
-          </div>
-          <span className="text-[11px] font-bold uppercase tracking-widest text-stone-400">
-            Loading...
+      <WordMatrixBg phase={matrixPhase} />
+      <style>{`.preloader-bg-word { opacity: 0; transform: translateX(100vw) scale(0.12); transform-origin: center center; }`}</style>
+
+      {/* Pre-flight readiness countdown pill centered cleanly while background words and title remain hidden */}
+      <div
+        aria-hidden={isReadyToFly}
+        className={`relative z-20 flex flex-col items-center gap-3 pointer-events-none transition-all duration-500 ease-out ${
+          isReadyToFly
+            ? "opacity-0 scale-90 -translate-y-2"
+            : "opacity-100 scale-100 translate-y-0"
+        }`}
+      >
+        <div className="w-12 h-12 rounded-full border-2 border-stone-200 bg-white shadow-xs flex items-center justify-center">
+          <span
+            key={countdown}
+            className="text-xl font-black tabular-nums text-stone-800 animate-in fade-in zoom-in-95 duration-200"
+          >
+            {countdown}
           </span>
         </div>
-      )}
+        <span className="text-[11px] font-bold uppercase tracking-widest text-stone-400">
+          Loading...
+        </span>
+      </div>
 
       {/* VIRTUAL CAMERA: Starts at X=0, pans to X=1000 once ready */}
       <svg
         ref={svgRef}
         id="preloader-svg"
-        className={`absolute inset-0 w-full h-full pointer-events-none z-10 transition-opacity duration-200 ${
+        className={`absolute inset-0 w-full h-full pointer-events-none z-10 transition-opacity duration-300 ease-out ${
           isReadyToFly ? "opacity-100" : "opacity-0"
         }`}
         viewBox="0 0 1000 400"
@@ -467,12 +532,9 @@ export default function Preloader({ onComplete }: PreloaderProps) {
         </g>
       </svg>
 
-      {/* HTML Text Overlay - Starts positioned off-screen to the right (100vw), slides in perfectly synced with the camera pan */}
+      {/* HTML Text Overlay - Enters from the right page at tiny background scale and grows smoothly before impact */}
       <div
-        className={`text-overlay absolute inset-0 flex items-center justify-center pointer-events-none ${
-          isReadyToFly ? "opacity-100" : "opacity-0"
-        }`}
-        style={{ transform: "translateX(100vw)" }}
+        className="text-overlay preloader-bg-word absolute inset-0 z-5 flex items-center justify-center pointer-events-none will-change-transform"
       >
         <h1 className="flex gap-2 text-7xl md:text-9xl font-black tracking-tighter drop-shadow-sm">
           <div className="flex">

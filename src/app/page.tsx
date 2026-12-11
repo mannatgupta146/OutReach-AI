@@ -15,40 +15,43 @@ import "@/lib/threeTimer"
 export default function LandingPage() {
   const containerRef = useRef<HTMLDivElement>(null)
   const footerRef = useRef<HTMLElement>(null)
+  const heroTlRef = useRef<gsap.core.Timeline | null>(null)
+  const [isPreloaderDone, setIsPreloaderDone] = useState(false)
   const [activeHover, setActiveHover] = useState<"none" | "logo" | "button">(
     "none",
   )
 
   useEffect(() => {
-    // Delay the hero animations slightly to wait for the extended preloader to finish
     const ctx = gsap.context(() => {
-      // The preloader fade out starts at 8.6s, so we sync the landing page entrance!
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" }, delay: 8.6 })
+      // Hold hero entrance paused until Preloader signals fade-out / completion
+      const tl = gsap.timeline({ defaults: { ease: "power3.out" }, paused: true })
+      heroTlRef.current = tl
 
       tl.fromTo(
         ".hero-particle-container",
-        { opacity: 0, scale: 0.95 },
-        { opacity: 1, scale: 1, duration: 1.5, ease: "power2.out" },
+        { opacity: 0, scale: 0.96 },
+        { opacity: 1, scale: 1, duration: 0.95, ease: "power2.out" },
+        0,
       )
         .fromTo(
           ".hero-navbar",
-          { y: -20, opacity: 0 },
+          { y: -16, opacity: 0 },
           {
             y: 0,
             opacity: 1,
-            duration: 1,
+            duration: 0.65,
             onComplete: () => {
               const nav = document.querySelector('.hero-navbar');
               if (nav) nav.classList.remove('pointer-events-none');
             },
           },
-          "-=1.0",
+          0.05,
         )
         .fromTo(
           ".hero-left-col > *",
-          { y: 28, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.9, stagger: 0.12, ease: "power2.out" },
-          "-=0.9",
+          { y: 20, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.65, stagger: 0.07, ease: "power2.out" },
+          0.05,
         )
 
       gsap.utils
@@ -92,12 +95,21 @@ export default function LandingPage() {
       }
     }, containerRef)
 
-    return () => ctx.revert()
+    return () => {
+      heroTlRef.current = null
+      ctx.revert()
+    }
   }, [])
+
+  useEffect(() => {
+    if (isPreloaderDone) {
+      heroTlRef.current?.play()
+    }
+  }, [isPreloaderDone])
 
   return (
     <>
-      <Preloader />
+      <Preloader onComplete={() => setIsPreloaderDone(true)} />
       <SmoothScroller>
         <main ref={containerRef} className="relative z-10 w-full">
           <nav className="absolute top-0 left-0 w-full px-6 py-6 flex items-center justify-between z-50 hero-navbar opacity-0 pointer-events-none">
