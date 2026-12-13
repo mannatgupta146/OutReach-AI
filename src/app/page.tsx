@@ -28,31 +28,31 @@ const CRAFT_LEDGER: readonly {
   title: string
   detail: string
 }[] = [
-  {
-    tag: "01 · LENGTH & VOICE",
-    title: "Concise pitches under 150 words",
-    detail:
-      "Generated drafts follow a direct hook, proof, flexible assessment CTA and signature in plain ASCII English with natural salutations instead of robotic Hiring Team greetings.",
-  },
-  {
-    tag: "02 · CLEAN EXTRACTION",
-    title: "Prompt guardrails and identity checks",
-    detail:
-      "System instructions ban semicolons and em dashes without post-hoc rewrites, while extraction ignores bare skill bullets and never guesses names from free webmail handles.",
-  },
-  {
-    tag: "03 · MODEL RELIABILITY",
-    title: "5-Provider cascade with live free sync",
-    detail:
-      "Routes across OpenRouter (auto-syncing active zero-cost :free models with 404 eviction and minimal reasoning), Cohere, Groq, Gemini and Mistral.",
-  },
-  {
-    tag: "04 · SENDING & TRACKING",
-    title: "Zero-cost templates and paced Gmail",
-    detail:
-      "Exact role matches reuse saved Settings templates without AI calls, attach role-specific PDFs, enforce idempotency locks and chart delivery velocity in Analytics.",
-  },
-]
+    {
+      tag: "01 · LENGTH & VOICE",
+      title: "Concise pitches under 150 words",
+      detail:
+        "Generated drafts follow a direct hook, proof, flexible assessment CTA and signature in plain ASCII English with natural salutations instead of robotic Hiring Team greetings.",
+    },
+    {
+      tag: "02 · CLEAN EXTRACTION",
+      title: "Prompt guardrails and identity checks",
+      detail:
+        "System instructions ban semicolons and em dashes without post-hoc rewrites, while extraction ignores bare skill bullets and never guesses names from free webmail handles.",
+    },
+    {
+      tag: "03 · MODEL RELIABILITY",
+      title: "5-Provider cascade with live free sync",
+      detail:
+        "Routes across OpenRouter (auto-syncing active zero-cost :free models with 404 eviction and minimal reasoning), Cohere, Groq, Gemini and Mistral.",
+    },
+    {
+      tag: "04 · SENDING & TRACKING",
+      title: "Zero-cost templates and paced Gmail",
+      detail:
+        "Exact role matches reuse saved Settings templates without AI calls, attach role-specific PDFs, enforce idempotency locks and chart delivery velocity in Analytics.",
+    },
+  ]
 
 export default function LandingPage() {
   const [isPreloaderDone, setIsPreloaderDone] = useState(false)
@@ -70,8 +70,6 @@ export default function LandingPage() {
 function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const heroTlRef = useRef<gsap.core.Timeline | null>(null)
-  const videoRunwayRef = useRef<HTMLDivElement>(null)
-  const videoExpandRef = useRef<HTMLDivElement>(null)
   const lenis = useLenis()
 
   const scrollToSection = useCallback(
@@ -88,6 +86,15 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
     },
     [lenis],
   )
+
+  useEffect(() => {
+    if (!lenis) return
+    const syncScroll = () => ScrollTrigger.update()
+    lenis.on("scroll", syncScroll)
+    return () => {
+      lenis.off("scroll", syncScroll)
+    }
+  }, [lenis])
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -114,61 +121,38 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
       )
         .fromTo(
           ".hero-stagger > *",
-          { y: 18, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.6, stagger: 0.06, ease: "power2.out" },
+          { y: 16, opacity: 0 },
+          { y: 0, opacity: 1, duration: 0.55, stagger: 0.05, ease: "power2.out" },
           0.04,
         )
         .fromTo(
           ".hero-spec-panel",
-          { y: 20, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.7, ease: "power2.out" },
-          0.12,
+          { y: 22, scale: 0.985, opacity: 0 },
+          {
+            y: 0,
+            scale: 1,
+            opacity: 1,
+            duration: 0.65,
+            ease: "power3.out",
+          },
+          0.1,
         )
-
-      if (videoRunwayRef.current && videoExpandRef.current) {
-        const expandEl = videoExpandRef.current
-        const applyVideoSpread = (progress: number) => {
-          // Smooth curve: 0 -> 1 over first 34%, hold fullscreen 34%..66%, return 1 -> 0 by 100%
-          let t = 1
-          if (progress < 0.34) {
-            const k = progress / 0.34
-            t = 1 - Math.pow(1 - k, 3)
-          } else if (progress > 0.66) {
-            const k = (progress - 0.66) / 0.34
-            t = 1 - (k * k * (3 - 2 * k))
-          }
-          const vw = window.innerWidth
-          const baseMax = Math.min(896, vw - 32)
-          // Full-page width takeover across viewport (stage max-h keeps player controls in view)
-          const fullMax = Math.max(baseMax, vw - 24)
-          expandEl.style.maxWidth = `${Math.round(baseMax + (fullMax - baseMax) * t)}px`
-        }
-
-        applyVideoSpread(0)
-        ScrollTrigger.create({
-          trigger: videoRunwayRef.current,
-          start: "top 32%",
-          end: "bottom 92%",
-          scrub: true,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => applyVideoSpread(self.progress),
-        })
-      }
 
       gsap.utils
         .toArray<HTMLElement>(".animate-on-scroll")
         .forEach((section) => {
           gsap.fromTo(
             section,
-            { y: 36, opacity: 0 },
+            { y: 18, opacity: 0 },
             {
               y: 0,
               opacity: 1,
-              duration: 0.75,
-              ease: "power3.out",
+              duration: 0.45,
+              ease: "power2.out",
               scrollTrigger: {
                 trigger: section,
-                start: "top 88%",
+                start: "top 96%",
+                fastScrollEnd: true,
               },
             },
           )
@@ -251,8 +235,8 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
         </div>
       </nav>
 
-      {/* ARCHITECTURAL EDITORIAL HERO (overflow-x-clip keeps position:sticky intact) */}
-      <section className="relative overflow-x-clip pt-28 pb-10 lg:pt-36 lg:pb-14">
+      {/* ARCHITECTURAL EDITORIAL HERO */}
+      <section className="relative overflow-x-clip pt-24 pb-10 lg:pt-28 lg:pb-14">
         {/* Soft warm radial dot grid fading smoothly at perimeter */}
         <div
           aria-hidden="true"
@@ -269,7 +253,7 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
 
         <div className="relative z-10 mx-auto max-w-6xl px-6">
           {/* Clean Centered Editorial Headline + Launch CTAs */}
-          <div className="hero-stagger mx-auto mb-10 max-w-3xl text-center">
+          <div className="hero-stagger mx-auto mb-9 max-w-3xl text-center">
             <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-orange">
               OutReach AI · Gmail &amp; MongoDB
             </p>
@@ -302,16 +286,17 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Full-Page Scroll-Expand Runway: Expands to fill viewport on scroll, then returns to normal size */}
-        <div ref={videoRunwayRef} className="relative z-20 h-[170vh] w-full">
-          <div className="sticky top-16 flex w-full justify-center px-3 pt-4 sm:px-6">
+          {/* Cohesive Light-Editorial Walkthrough Player Aligned To Container Grid */}
+          <div className="relative mt-2">
             <div
-              ref={videoExpandRef}
-              className="mx-auto w-full will-change-[max-width]"
-              style={{ maxWidth: "896px" }}
-            >
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-6 -top-6 -bottom-8 opacity-75"
+              style={{
+                background:
+                  "radial-gradient(ellipse 68% 55% at 50% 45%, rgba(249,115,22,0.09), transparent 72%)",
+              }}
+            />
+            <div className="relative z-10">
               <WalkthroughVideo autoStart={isPreloaderDone} />
             </div>
           </div>
@@ -321,7 +306,7 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
       {/* DEDICATED INTERACTIVE WORKFLOW SIMULATOR SECTION */}
       <section
         id="studio"
-        className="animate-on-scroll scroll-mt-20 bg-background px-6 pt-16 pb-16 lg:pt-20 lg:pb-20"
+        className="animate-on-scroll scroll-mt-20 bg-background px-6 pt-10 pb-16 lg:pt-14 lg:pb-20"
       >
         <div className="mx-auto max-w-6xl">
           <div className="mb-8 flex flex-col justify-between gap-3 md:flex-row md:items-end">
