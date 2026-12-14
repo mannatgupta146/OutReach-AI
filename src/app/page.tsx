@@ -7,7 +7,7 @@ import {
   FileText,
   Mail,
   Send,
-  Sparkles,
+  Target,
 } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import gsap from "gsap"
@@ -381,7 +381,7 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
             <div className="rounded-2xl border border-card-border bg-card p-6 shadow-xs">
               <div className="mb-4 flex items-center justify-between">
                 <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange/12 text-orange">
-                  <Sparkles className="h-5 w-5" />
+                  <Target className="h-5 w-5" />
                 </span>
                 <span className="font-mono text-xs text-stone-400">
                   ROLE MATCH
