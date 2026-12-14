@@ -1,17 +1,10 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
-import {
-  ArrowRight,
-  CheckCircle2,
-  Cpu,
-  GitBranch,
-  Layers,
-  RefreshCw,
-  ShieldCheck,
-  Zap,
-} from "lucide-react"
-import Link from "next/link"
+import { useEffect, useRef, type ReactNode } from "react"
+import gsap from "gsap"
+import { ScrollTrigger } from "gsap/ScrollTrigger"
+
+gsap.registerPlugin(ScrollTrigger)
 
 export interface ProviderSpec {
   id: string
@@ -21,13 +14,6 @@ export interface ProviderSpec {
   models: readonly string[]
   note: string
   logo: ReactNode
-}
-
-interface ProviderDetailSpec {
-  priority: string
-  roleSummary: string
-  highlights: readonly string[]
-  modelTags: Record<string, string>
 }
 
 function OpenRouterLogo() {
@@ -157,77 +143,121 @@ export const AI_PROVIDERS: readonly ProviderSpec[] = [
   },
 ]
 
-const PROVIDER_DETAILS: Record<string, ProviderDetailSpec> = {
-  openrouter: {
-    priority: "01",
-    roleSummary: "Zero-cost default gateway with live catalog discovery",
-    highlights: ["15m Catalog Sync", "Effort: Minimal", "Never Strips :free"],
-    modelTags: {
-      "meta/muse-ember-1.1:free": "Structured JSON",
-      "recursive/flint-v1.1:free": "Reasoning + JSON",
-      "nvidia/nemotron-3.5-super-vl:free": "Vision OCR",
-    },
+const ENGINE_MECHANICS: readonly {
+  index: string
+  kicker: string
+  title: string
+  detail: string
+}[] = [
+  {
+    index: "A",
+    kicker: "Zero-Token Cache",
+    title: "Exact role matches skip the LLM completely",
+    detail:
+      "When a parsed job title matches one of your saved Settings Role Templates, subject, copy and Role PDF populate locally at zero cost.",
   },
-  gemini: {
-    priority: "02",
-    roleSummary: "Schema-locked extraction & multimodal screenshot OCR",
-    highlights: ["Response Schema", "Multimodal OCR", "Quota Auto-Hop"],
-    modelTags: {
-      "gemini-3-flash-preview": "Primary Schema",
-      "gemini-3.8-flash": "High-Speed Text",
-    },
+  {
+    index: "B",
+    kicker: "Catalog Safety",
+    title: "15-minute live :free sync with 404 eviction",
+    detail:
+      "Refreshes active zero-cost OpenRouter endpoints automatically without ever stripping :free suffixes into paid usage.",
   },
-  groq: {
-    priority: "03",
-    roleSummary: "Sub-second LPU JSON drafting & batch lead cleanup",
-    highlights: ["LPU Inference", "json_object Mode", "Batch Extraction"],
-    modelTags: {
-      "qwen/qwen3.8-27b": "Structured Drafts",
-      "openai/gpt-oss-20b": "Fast Fallback",
-    },
+  {
+    index: "C",
+    kicker: "Workspace Control",
+    title: "One-click primary engine switcher in header",
+    detail:
+      "Set OpenRouter, Gemini, Groq, Cohere or Mistral as your primary writer directly inside the app navbar at any time.",
   },
-  cohere: {
-    priority: "04",
-    roleSummary: "Strict V2 structured JSON schema & document vision",
-    highlights: ["V2 Chat API", "Thinking Strip", "Strict Schema"],
-    modelTags: {
-      "command-a-plus-05-2026": "V2 Structured JSON",
-      "command-a-vision-07-2025": "Image Extraction",
-    },
+  {
+    index: "D",
+    kicker: "Live Diagnostics",
+    title: "Real-time 5-key latency & JSON probe",
+    detail:
+      "Run live checks inside AI Models & Debugger to inspect HTTP status, active model resolution and response latency across keys.",
   },
-  mistral: {
-    priority: "05",
-    roleSummary: "Resilient EU failover tier with small-model 429 recovery",
-    highlights: ["429 Backoff", "Pixtral Vision", "EU Hosted"],
-    modelTags: {
-      "open-mistral-7b": "Lightweight JSON",
-      "mistral-medium-latest": "Nuanced Prose",
-      "pixtral-12b-2409": "Screenshot OCR",
-    },
-  },
-}
+]
 
 /**
- * Interactive 5-provider AI cascade workbench showcasing full model identifiers
- * without truncation, live failover simulation and zero-token Settings reuse.
+ * Scroll-choreographed dual-track editorial card showcase for OutReach AI's
+ * 5-provider cascade and zero-cost routing guarantees.
+ * Top track glides right-to-left and bottom track glides left-to-right on scroll.
  */
 export default function AIModelsShowcase() {
-  const [activeIndex, setActiveIndex] = useState(0)
-  const activeProvider = AI_PROVIDERS[activeIndex] ?? AI_PROVIDERS[0]
-  const details =
-    PROVIDER_DETAILS[activeProvider.id] ?? PROVIDER_DETAILS.openrouter
+  const sectionRef = useRef<HTMLElement>(null)
+  const providerViewportRef = useRef<HTMLDivElement>(null)
+  const providerTrackRef = useRef<HTMLDivElement>(null)
+  const mechanicsViewportRef = useRef<HTMLDivElement>(null)
+  const mechanicsTrackRef = useRef<HTMLDivElement>(null)
 
-  const handleSimulateFailover = () => {
-    setActiveIndex((prev) => (prev + 1) % AI_PROVIDERS.length)
-  }
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      if (
+        !sectionRef.current ||
+        !providerViewportRef.current ||
+        !providerTrackRef.current ||
+        !mechanicsViewportRef.current ||
+        !mechanicsTrackRef.current
+      ) {
+        return
+      }
+
+      const sectionEl = sectionRef.current
+      const pViewport = providerViewportRef.current
+      const pTrack = providerTrackRef.current
+      const mViewport = mechanicsViewportRef.current
+      const mTrack = mechanicsTrackRef.current
+
+      const getProviderTravel = () =>
+        Math.max(80, pTrack.scrollWidth - (pViewport.clientWidth - 48))
+      const getMechanicsTravel = () =>
+        Math.max(80, mTrack.scrollWidth - (mViewport.clientWidth - 48))
+
+      gsap.fromTo(
+        pTrack,
+        { x: 32 },
+        {
+          x: () => -getProviderTravel(),
+          ease: "none",
+          scrollTrigger: {
+            trigger: sectionEl,
+            start: "top 88%",
+            end: "bottom 18%",
+            scrub: 0.7,
+            invalidateOnRefresh: true,
+          },
+        },
+      )
+
+      gsap.fromTo(
+        mTrack,
+        { x: () => -getMechanicsTravel() },
+        {
+          x: 24,
+          ease: "none",
+          scrollTrigger: {
+            trigger: sectionEl,
+            start: "top 88%",
+            end: "bottom 18%",
+            scrub: 0.7,
+            invalidateOnRefresh: true,
+          },
+        },
+      )
+    }, sectionRef)
+
+    return () => ctx.revert()
+  }, [])
 
   return (
     <section
+      ref={sectionRef}
       id="models"
-      className="animate-on-scroll scroll-mt-20 bg-background px-6 py-16 lg:py-20"
+      className="scroll-mt-20 overflow-x-clip bg-background py-14 lg:py-20"
     >
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
+      <div className="mx-auto mb-9 max-w-6xl px-6">
+        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div className="max-w-2xl">
             <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
               5-Provider AI Engine
@@ -237,258 +267,111 @@ export default function AIModelsShowcase() {
             </h2>
           </div>
 
-          <Link
-            href="/documentation?section=ai-personalization"
-            className="inline-flex items-center gap-1.5 text-sm font-bold text-stone-700 transition-colors hover:text-orange"
-          >
-            Inspect AI architecture <ArrowRight className="h-4 w-4" />
-          </Link>
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-stone-400">
+            Scroll to glide cascade tracks
+          </p>
         </div>
+      </div>
 
-        {/* Unified Interactive Cascade Workbench */}
-        <div className="overflow-hidden rounded-2xl border border-card-border bg-card shadow-[0_24px_64px_-32px_rgba(28,25,23,0.14)]">
-          {/* Top Cascade Telemetry Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-card-border bg-background/75 px-5 py-3.5 sm:px-6">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-orange/12 px-2.5 py-1 font-bold text-orange">
-                <GitBranch className="h-3 w-3" />
-                Failover Order
-              </span>
-              <div className="hidden items-center gap-1.5 sm:flex">
-                {AI_PROVIDERS.map((provider, idx) => {
-                  const isCurrent = idx === activeIndex
-                  const isBypassed = idx < activeIndex
-                  return (
-                    <div key={provider.id} className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setActiveIndex(idx)}
-                        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-semibold transition-colors ${
-                          isCurrent
-                            ? "border-orange bg-orange text-stone-50!"
-                            : isBypassed
-                              ? "border-dashed border-stone-300 bg-background text-stone-400 line-through"
-                              : "border-card-border bg-card text-stone-600 hover:border-stone-300 hover:text-stone-900"
-                        }`}
-                      >
-                        <span>0{idx + 1}</span>
-                        <span>{provider.name}</span>
-                      </button>
-                      {idx < AI_PROVIDERS.length - 1 && (
-                        <ArrowRight className="h-3 w-3 text-stone-300" />
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSimulateFailover}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-card-border bg-card px-3 py-1.5 font-mono text-[11px] font-bold text-stone-700 shadow-2xs transition-colors hover:border-orange/50 hover:text-orange"
+      {/* Track 1: 5 Provider Index Plates (glides right-to-left on downward scroll) */}
+      <div
+        ref={providerViewportRef}
+        className="mx-auto max-w-7xl overflow-hidden px-6"
+        style={{
+          maskImage:
+            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
+          WebkitMaskImage:
+            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
+        }}
+      >
+        <div
+          ref={providerTrackRef}
+          className="flex w-max gap-5 will-change-transform"
+        >
+          {AI_PROVIDERS.map((provider, idx) => (
+            <article
+              key={provider.id}
+              className="group flex w-80 shrink-0 flex-col justify-between rounded-2xl border border-card-border bg-card p-6 shadow-[0_18px_45px_-30px_rgba(28,25,23,0.16)] transition-colors duration-300 hover:border-stone-300 sm:w-84"
             >
-              <RefreshCw className="h-3 w-3" />
-              Simulate Rate-Limit Hop
-            </button>
-          </div>
-
-          {/* Interactive Split View: Left Provider Stack + Right Full Model Inspector */}
-          <div className="grid grid-cols-1 lg:grid-cols-12">
-            {/* Left Selector Column (5 cols) */}
-            <div className="divide-y divide-card-border border-b border-card-border lg:col-span-5 lg:border-r lg:border-b-0">
-              {AI_PROVIDERS.map((provider, idx) => {
-                const isActive = idx === activeIndex
-                const spec = PROVIDER_DETAILS[provider.id]
-                return (
-                  <button
-                    key={provider.id}
-                    type="button"
-                    onClick={() => setActiveIndex(idx)}
-                    className={`group relative flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors sm:px-6 ${
-                      isActive
-                        ? "bg-orange/4.5"
-                        : "bg-card hover:bg-background/70"
-                    }`}
-                  >
-                    {isActive && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute top-0 bottom-0 left-0 w-1 bg-orange"
-                      />
-                    )}
-
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border bg-background shadow-2xs transition-colors ${
-                          isActive
-                            ? "border-orange/45"
-                            : "border-card-border group-hover:border-stone-300"
-                        }`}
-                      >
-                        {provider.logo}
-                      </span>
-
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] font-bold text-stone-400">
-                            {spec.priority}
-                          </span>
-                          <h3 className="truncate text-sm font-extrabold text-stone-900">
-                            {provider.name}
-                          </h3>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-stone-500">
-                          {spec.roleSummary}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span
-                      className={`shrink-0 rounded-md px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider ${
-                        isActive
-                          ? "bg-orange text-stone-50!"
-                          : "border border-card-border bg-background text-stone-500"
-                      }`}
-                    >
-                      {provider.badge}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Right Active Provider Detail Panel (7 cols — zero clipped slugs) */}
-            <div className="flex flex-col justify-between gap-5 bg-background/55 p-6 sm:p-7 lg:col-span-7">
-              <div className="space-y-5">
-                {/* Active Provider Identity */}
-                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-dashed border-card-border pb-4">
-                  <div className="flex items-center gap-3.5">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-card-border bg-card shadow-xs">
-                      {activeProvider.logo}
+              <div>
+                <div className="mb-5 flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-card-border bg-background">
+                      {provider.logo}
                     </span>
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-extrabold text-stone-900">
-                          {activeProvider.name}
-                        </h3>
-                        <span className="inline-flex items-center gap-1 rounded-full bg-success/12 px-2.5 py-0.5 font-mono text-[10px] font-bold text-success">
-                          <CheckCircle2 className="h-3 w-3" />
-                          {activeIndex === 0
-                            ? "Active Primary"
-                            : `Failover Hop #${activeIndex + 1}`}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-stone-600">
-                        {activeProvider.note}
-                      </p>
+                      <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-orange">
+                        {provider.badge}
+                      </span>
+                      <h3 className="text-base font-extrabold tracking-tight text-stone-900">
+                        {provider.name}
+                      </h3>
                     </div>
                   </div>
+
+                  <span className="font-mono text-2xl font-black leading-none tracking-tighter text-stone-200 transition-colors group-hover:text-orange/35">
+                    0{idx + 1}
+                  </span>
                 </div>
 
-                {/* Unclipped Active Model Slugs */}
-                <div>
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-stone-500">
-                      Configured Model Pool ({activeProvider.models.length})
-                    </span>
-                    <span className="font-mono text-[10px] font-semibold text-stone-400">
-                      {activeIndex === 0
-                        ? "Zero-Cost :free Sync"
-                        : "Auto Quota Failover"}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {activeProvider.models.map((modelId) => (
-                      <div
-                        key={modelId}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-card-border bg-card px-3.5 py-2.5 shadow-2xs"
-                      >
-                        <code className="break-all font-mono text-xs font-semibold text-stone-900">
-                          {modelId}
-                        </code>
-                        <span className="rounded-md bg-secondary px-2 py-0.5 font-mono text-[10px] font-bold text-stone-600">
-                          {details.modelTags[modelId] ?? "Active Route"}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Guardrail Highlights + Next Hop Preview */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-card-border pt-4">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {details.highlights.map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 rounded-lg border border-card-border bg-card px-2.5 py-1 font-mono text-[10.5px] font-semibold text-stone-700"
+                <div className="mb-5 space-y-1.5">
+                  {provider.models.map((modelId) => (
+                    <code
+                      key={modelId}
+                      className="block w-full rounded-lg border border-card-border bg-background px-3 py-1.5 font-mono text-[11px] font-semibold text-stone-800"
                     >
-                      <ShieldCheck className="h-3 w-3 text-orange" />
-                      {tag}
-                    </span>
+                      {modelId}
+                    </code>
                   ))}
                 </div>
-
-                <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-semibold text-stone-500">
-                  <Zap className="h-3 w-3 text-orange" />
-                  Next fallback:{" "}
-                  <strong className="text-stone-800">
-                    {
-                      AI_PROVIDERS[(activeIndex + 1) % AI_PROVIDERS.length]
-                        .name
-                    }
-                  </strong>
-                </span>
               </div>
-            </div>
-          </div>
+
+              <p className="border-t border-dashed border-card-border pt-3.5 text-xs leading-relaxed text-stone-600">
+                {provider.note}
+              </p>
+            </article>
+          ))}
         </div>
+      </div>
 
-        {/* Bottom Highlight Bar: Zero-Token Template Reuse + Live Debugger */}
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="flex items-start gap-3.5 rounded-2xl border border-card-border bg-card p-5 shadow-2xs">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange/12 text-orange">
-              <Layers className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-sm font-bold text-stone-900">
-                  Exact Role Matches Consume Zero AI Tokens
-                </h4>
-                <span className="rounded-full bg-success/12 px-2 py-0.5 font-mono text-[10px] font-bold text-success">
-                  0ms · 0 Tokens
+      {/* Track 2: 4 Engine Mechanics Plates (glides left-to-right on downward scroll) */}
+      <div
+        ref={mechanicsViewportRef}
+        className="mx-auto mt-5 max-w-7xl overflow-hidden px-6"
+        style={{
+          maskImage:
+            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
+          WebkitMaskImage:
+            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
+        }}
+      >
+        <div
+          ref={mechanicsTrackRef}
+          className="flex w-max gap-5 will-change-transform"
+        >
+          {ENGINE_MECHANICS.map((item) => (
+            <article
+              key={item.index}
+              className="flex w-80 shrink-0 flex-col justify-between gap-3 rounded-2xl border border-card-border bg-card/85 p-5 shadow-2xs sm:w-96"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-stone-500">
+                  {item.kicker}
+                </span>
+                <span className="font-mono text-xs font-black text-orange">
+                  /{item.index}
                 </span>
               </div>
-              <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                When an extracted role matches a saved Settings Role Template,
-                OutReach AI populates your pre-approved copy and subject directly
-                without spending LLM credits.
-              </p>
-            </div>
-          </div>
 
-          <div className="flex items-start gap-3.5 rounded-2xl border border-card-border bg-card p-5 shadow-2xs">
-            <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-              <Cpu className="h-4 w-4" />
-            </span>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h4 className="text-sm font-bold text-stone-900">
-                  Built-In Engine Switcher &amp; Live Latency Debugger
-                </h4>
-                <span className="rounded-full bg-secondary px-2 py-0.5 font-mono text-[10px] font-bold text-stone-600">
-                  5-Key Test
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                Choose any primary provider inside the workspace header, run
-                diagnostics across keys via AI Models &amp; Debugger and fall back
-                automatically if one API throttles.
+              <h4 className="text-sm font-extrabold leading-snug text-stone-900">
+                {item.title}
+              </h4>
+
+              <p className="text-xs leading-relaxed text-stone-600">
+                {item.detail}
               </p>
-            </div>
-          </div>
+            </article>
+          ))}
         </div>
       </div>
     </section>
