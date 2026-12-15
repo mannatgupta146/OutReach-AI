@@ -2,7 +2,6 @@
 
 import Link from "next/link"
 import {
-  ArrowDownRight,
   ArrowRight,
   FileText,
   Mail,
@@ -252,40 +251,29 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
         />
 
         <div className="relative z-10 mx-auto max-w-6xl px-6">
-          {/* Clean Centered Editorial Headline + Launch CTAs */}
-          <div className="hero-stagger mx-auto mb-9 max-w-3xl text-center">
-            <p className="mb-3 font-mono text-[11px] font-bold uppercase tracking-[0.2em] text-orange">
-              OutReach AI · Gmail &amp; MongoDB
-            </p>
-
-            <h1 className="mb-4 text-4xl font-black leading-[1.03] tracking-[-0.035em] text-stone-900 sm:text-5xl lg:text-[58px]">
+          {/* Clean Centered Editorial Hero Header Aligned With Navbar Pill & Player */}
+          <div className="hero-stagger mx-auto mb-8 max-w-3xl text-center">
+            <h1 className="mb-4 text-4xl font-black leading-[1.03] tracking-[-0.038em] text-stone-900 sm:text-5xl lg:text-[62px]">
               From job post to{" "}
               <span className="text-orange">recruiter inbox.</span>
             </h1>
 
-            <p className="mx-auto mb-7 max-w-xl text-base leading-relaxed text-stone-600 sm:text-[17px]">
-              Extract leads from screenshots, PDFs or raw posts, match your best
-              role and send tailored emails straight from Gmail.
+            <p className="mx-auto mb-6 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-[17px]">
+              Drop hiring screenshots, PDFs or raw posts. Match your best role,
+              attach role-specific resumes and send straight from Gmail.
             </p>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex justify-center">
               <Link
                 href="/dashboard"
-                className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange px-6 text-sm font-bold text-white! shadow-md shadow-orange/20 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105"
+                className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange px-7 text-sm font-bold text-stone-50! shadow-md shadow-orange/20 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105"
               >
                 Open Workspace
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
-              <button
-                type="button"
-                onClick={() => scrollToSection("studio")}
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-card-border bg-card px-5 text-sm font-bold text-stone-700 shadow-xs transition-colors hover:border-stone-300 hover:text-stone-900"
-              >
-                Live Simulator
-                <ArrowDownRight className="h-4 w-4 text-orange" />
-              </button>
             </div>
           </div>
+
           {/* Cohesive Light-Editorial Walkthrough Player Aligned To Container Grid */}
           <div className="relative mt-2">
             <div
