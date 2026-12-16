@@ -28,6 +28,7 @@ import { AI_PROVIDERS } from "@/components/landing/AIModelsShowcase"
 interface ChapterSpec {
   id: number
   tabLabel: string
+  shortHint: string
   shortTitle: string
   routeLabel: string
   caption: string
@@ -41,8 +42,9 @@ const CHAPTERS: readonly ChapterSpec[] = [
   {
     id: 0,
     tabLabel: "01 Profile",
+    shortHint: "Phone, links & PDFs",
     shortTitle: "01 Profile & PDFs",
-    routeLabel: "/settings · Profile, Links & Resumes",
+    routeLabel: "Settings · Profile, Links & Resumes",
     caption:
       "Add your phone number, social links and default or role-specific resume PDFs.",
     startMs: 0,
@@ -51,8 +53,9 @@ const CHAPTERS: readonly ChapterSpec[] = [
   {
     id: 1,
     tabLabel: "02 Intake",
+    shortHint: "Manual, OCR or post",
     shortTitle: "02 Add Leads",
-    routeLabel: "/dashboard · Add Leads",
+    routeLabel: "Dashboard · Add Leads",
     caption:
       "Add leads manually, from Image/PDF OCR or by pasting a raw job description.",
     startMs: 5000,
@@ -61,6 +64,7 @@ const CHAPTERS: readonly ChapterSpec[] = [
   {
     id: 2,
     tabLabel: "03 Models",
+    shortHint: "5-provider cascade",
     shortTitle: "03 AI Models",
     routeLabel: "AI Engine Switcher · 5 Providers",
     caption:
@@ -71,6 +75,7 @@ const CHAPTERS: readonly ChapterSpec[] = [
   {
     id: 3,
     tabLabel: "04 Routing",
+    shortHint: "0-token vs live AI",
     shortTitle: "04 Smart Route",
     routeLabel: "Template Reuse vs Live AI Generation",
     caption:
@@ -81,8 +86,9 @@ const CHAPTERS: readonly ChapterSpec[] = [
   {
     id: 4,
     tabLabel: "05 Gmail",
+    shortHint: "Attached PDF send",
     shortTitle: "05 Gmail Send",
-    routeLabel: "/contacts · Smart Composer",
+    routeLabel: "Contacts · Smart Composer",
     caption:
       "Auto-attaches your role PDF, includes phone & links in signature and sends via Gmail.",
     startMs: 20000,
@@ -91,8 +97,9 @@ const CHAPTERS: readonly ChapterSpec[] = [
   {
     id: 5,
     tabLabel: "06 Analytics",
+    shortHint: "Charts & 2-page PDF",
     shortTitle: "06 Analytics",
-    routeLabel: "/analytics · Velocity & Reports",
+    routeLabel: "Analytics · Velocity & Reports",
     caption:
       "Track every dispatched email in Analytics across Day/Week/Month charts & 2-Page PDF.",
     startMs: 25000,
@@ -324,7 +331,6 @@ export default function WalkthroughVideo({
     CHAPTERS.find((c) => elapsedMs >= c.startMs && elapsedMs < c.endMs) ??
     CHAPTERS[0]
   const sceneElapsed = elapsedMs - activeChapter.startMs
-  const progressPct = (elapsedMs / TOTAL_DURATION_MS) * 100
   const cursor = getSmoothCursorForScene(activeChapter.id, sceneElapsed)
 
   // Chapter 1: staggered input highlight + typing + extraction
@@ -369,15 +375,6 @@ export default function WalkthroughVideo({
     (d, i) => (d + (weekBars[i] - d) * weekBlend) * enterGrow,
   )
 
-  const handleSeekBar = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const ratio = Math.max(
-      0,
-      Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)),
-    )
-    setElapsedMs(ratio * TOTAL_DURATION_MS)
-  }
-
   const jumpToChapter = (chapter: ChapterSpec) => {
     setElapsedMs(chapter.startMs + 40)
     setIsPlaying(true)
@@ -393,47 +390,24 @@ export default function WalkthroughVideo({
           isExpanded ? "max-h-[calc(100vh-32px)] max-w-6xl shadow-2xl" : ""
         }`}
       >
-        {/* Single-Row Interactive Header (Never Wraps Or Collides) */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-card-border bg-background/80 px-4 py-2 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-orange shadow-2xs">
-              <Send className="h-3 w-3 text-stone-50!" strokeWidth={2.4} />
+        {/* Minimal Quiet Top Header */}
+        <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-card-border bg-card px-4 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2 font-mono text-[11px]">
+            <span className="shrink-0 font-bold text-stone-900">
+              0{activeChapter.id + 1}/06
             </span>
-            <span className="shrink-0 text-xs font-black tracking-tight text-stone-900">
-              OUTREACH AI
-            </span>
+            <span className="hidden text-stone-300 sm:inline">·</span>
             <span
               key={`route-${activeChapter.id}`}
-              className="wv-slide-right hidden max-w-44 truncate rounded-md border border-card-border bg-card px-2 py-0.5 font-mono text-[10px] font-semibold text-stone-600 xl:inline-block"
+              className="wv-slide-right truncate font-medium text-stone-500"
             >
               {activeChapter.routeLabel}
             </span>
           </div>
 
-          {/* Desktop Inline Chapter Tabs */}
-          <div className="hidden shrink-0 items-center gap-0.5 rounded-xl border border-card-border bg-card p-1 lg:flex">
-            {CHAPTERS.map((chapter) => {
-              const isActive = chapter.id === activeChapter.id
-              return (
-                <button
-                  key={chapter.id}
-                  type="button"
-                  onClick={() => jumpToChapter(chapter)}
-                  className={`rounded-lg px-2 py-1 font-mono text-[10px] font-bold transition-colors ${
-                    isActive
-                      ? "bg-orange text-stone-50! shadow-2xs"
-                      : "text-stone-500 hover:bg-background hover:text-stone-900"
-                  }`}
-                >
-                  {chapter.tabLabel}
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Playback Controls */}
-          <div className="flex shrink-0 items-center gap-1.5">
-            <span className="mr-1 hidden font-mono text-[11px] font-semibold text-stone-500 tabular-nums sm:inline">
+          {/* Quiet Ghost Playback Controls */}
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="mr-1.5 hidden font-mono text-[11px] font-medium text-stone-400 tabular-nums sm:inline">
               {formatClock(elapsedMs)} / 00:30
             </span>
 
@@ -441,7 +415,7 @@ export default function WalkthroughVideo({
               type="button"
               onClick={() => setIsPlaying(!isPlaying)}
               aria-label={isPlaying ? "Pause walkthrough" : "Play walkthrough"}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-card-border bg-card text-stone-700 transition-colors hover:border-orange/50 hover:text-orange"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-stone-600 transition-colors hover:bg-background hover:text-orange"
             >
               {isPlaying ? (
                 <Pause className="h-3.5 w-3.5" />
@@ -457,7 +431,7 @@ export default function WalkthroughVideo({
                 setIsPlaying(true)
               }}
               aria-label="Restart walkthrough"
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-card-border bg-card text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-900"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-background hover:text-stone-900"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>
@@ -465,10 +439,15 @@ export default function WalkthroughVideo({
             <button
               type="button"
               onClick={() => setPlaybackRate(playbackRate === 1 ? 1.5 : 1)}
-              className="h-7 rounded-lg border border-card-border bg-card px-2 font-mono text-[10px] font-bold text-stone-700 transition-colors hover:border-stone-300 hover:text-stone-900"
+              className="inline-flex h-7 w-10 items-center justify-center rounded-md font-mono text-[11px] font-bold text-stone-600 tabular-nums transition-colors hover:bg-background hover:text-stone-900"
             >
               {playbackRate}x
             </button>
+
+            <span
+              aria-hidden="true"
+              className="mx-1 h-3.5 w-px bg-card-border"
+            />
 
             <button
               type="button"
@@ -476,7 +455,7 @@ export default function WalkthroughVideo({
               aria-label={
                 isExpanded ? "Exit theater view" : "Expand theater view"
               }
-              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-card-border bg-card text-stone-600 transition-colors hover:border-orange/50 hover:text-orange"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-background hover:text-orange"
             >
               {isExpanded ? (
                 <Minimize2 className="h-3.5 w-3.5" />
@@ -487,37 +466,10 @@ export default function WalkthroughVideo({
           </div>
         </div>
 
-        {/* Seamless Scrubber Hairline Flush Under Header */}
-        <div
-          role="slider"
-          tabIndex={0}
-          aria-label="Walkthrough video progress"
-          aria-valuemin={0}
-          aria-valuemax={30}
-          aria-valuenow={Math.round(elapsedMs / 1000)}
-          onClick={handleSeekBar}
-          className="relative h-1.5 w-full shrink-0 cursor-pointer overflow-hidden bg-secondary"
-        >
-          <div
-            className="h-full w-full origin-left bg-orange will-change-transform"
-            style={{
-              transform: `scaleX(${Math.max(0, Math.min(1, progressPct / 100))})`,
-            }}
-          />
-          {[16.666, 33.333, 50, 66.666, 83.333].map((markPct) => (
-            <span
-              key={markPct}
-              aria-hidden="true"
-              className="pointer-events-none absolute top-0 bottom-0 w-px bg-card-border"
-              style={{ left: `${markPct}%` }}
-            />
-          ))}
-        </div>
-
         {/* Unobstructed 16:9 / 16:10 Animated Stage */}
         <div
           className={`relative aspect-16/10 w-full min-h-0 flex-1 overflow-hidden bg-background sm:aspect-video ${
-            isExpanded ? "max-h-[calc(100vh-140px)]" : "max-h-145"
+            isExpanded ? "max-h-[calc(100vh-148px)]" : "max-h-145"
           }`}
         >
           {/* Warm Paper Dot Grid & Ambient Spotlight */}
@@ -1299,43 +1251,61 @@ export default function WalkthroughVideo({
           </div>
         </div>
 
-        {/* Clean Uncluttered Caption & Mobile Chapter Footer */}
-        <div className="flex shrink-0 flex-col gap-2 border-t border-card-border bg-background/80 px-4 py-2.5 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div
-              key={`caption-${activeChapter.id}`}
-              className="wv-pop-in flex min-w-0 items-center gap-2.5 text-xs"
-            >
-              <span className="shrink-0 rounded-md bg-orange/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-orange">
-                {activeChapter.shortTitle}
-              </span>
-              <span className="truncate font-medium text-stone-700">
-                {activeChapter.caption}
-              </span>
-            </div>
-
-            <span className="hidden items-center gap-1.5 font-mono text-[10px] font-semibold text-success sm:inline-flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-success" />
-              Gmail Connected
-            </span>
-          </div>
-
-          {/* Mobile / Tablet Compact Chapter Strip */}
-          <div className="flex items-center gap-1 overflow-x-auto pb-0.5 lg:hidden">
+        {/* Single-Tier Interactive Chapter Dock With Live Bottom Progress Edge */}
+        <div className="shrink-0 border-t border-card-border bg-background/75 p-2 sm:p-2.5">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-6">
             {CHAPTERS.map((chapter) => {
               const isActive = chapter.id === activeChapter.id
+              const fillRatio =
+                elapsedMs >= chapter.endMs
+                  ? 1
+                  : elapsedMs <= chapter.startMs
+                    ? 0
+                    : (elapsedMs - chapter.startMs) /
+                      (chapter.endMs - chapter.startMs)
               return (
                 <button
                   key={chapter.id}
                   type="button"
                   onClick={() => jumpToChapter(chapter)}
-                  className={`shrink-0 rounded-lg px-2.5 py-1 font-mono text-[10px] font-bold transition-colors ${
+                  aria-current={isActive ? "step" : undefined}
+                  title={chapter.caption}
+                  className={`relative overflow-hidden rounded-xl px-3 py-2 text-left transition-colors ${
                     isActive
-                      ? "bg-orange text-stone-50!"
-                      : "border border-card-border bg-card text-stone-600"
+                      ? "border border-card-border bg-card shadow-2xs"
+                      : "border border-transparent hover:bg-card/65"
                   }`}
                 >
-                  {chapter.tabLabel}
+                  <span
+                    className={`block truncate font-mono text-[10.5px] font-bold ${
+                      isActive ? "text-stone-900" : "text-stone-500"
+                    }`}
+                  >
+                    {chapter.tabLabel}
+                  </span>
+                  <span
+                    className={`mt-0.5 block truncate text-[11px] ${
+                      isActive
+                        ? "font-medium text-stone-600"
+                        : "text-stone-400"
+                    }`}
+                  >
+                    {chapter.shortHint}
+                  </span>
+
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute right-0 bottom-0 left-0 h-0.5 bg-secondary"
+                    >
+                      <span
+                        className="block h-full w-full origin-left bg-orange will-change-transform"
+                        style={{
+                          transform: `scaleX(${Math.max(0, Math.min(1, fillRatio))})`,
+                        }}
+                      />
+                    </span>
+                  )}
                 </button>
               )
             })}
