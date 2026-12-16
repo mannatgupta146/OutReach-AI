@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
+import { Layers } from "lucide-react"
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -143,105 +144,56 @@ export const AI_PROVIDERS: readonly ProviderSpec[] = [
   },
 ]
 
-const ENGINE_MECHANICS: readonly {
-  index: string
-  kicker: string
-  title: string
-  detail: string
-}[] = [
-  {
-    index: "A",
-    kicker: "Zero-Token Cache",
-    title: "Exact role matches skip the LLM completely",
-    detail:
-      "When a parsed job title matches one of your saved Settings Role Templates, subject, copy and Role PDF populate locally at zero cost.",
-  },
-  {
-    index: "B",
-    kicker: "Catalog Safety",
-    title: "15-minute live :free sync with 404 eviction",
-    detail:
-      "Refreshes active zero-cost OpenRouter endpoints automatically without ever stripping :free suffixes into paid usage.",
-  },
-  {
-    index: "C",
-    kicker: "Workspace Control",
-    title: "One-click primary engine switcher in header",
-    detail:
-      "Set OpenRouter, Gemini, Groq, Cohere or Mistral as your primary writer directly inside the app navbar at any time.",
-  },
-  {
-    index: "D",
-    kicker: "Live Diagnostics",
-    title: "Real-time 5-key latency & JSON probe",
-    detail:
-      "Run live checks inside AI Models & Debugger to inspect HTTP status, active model resolution and response latency across keys.",
-  },
-]
-
 /**
- * Scroll-choreographed dual-track editorial card showcase for OutReach AI's
- * 5-provider cascade and zero-cost routing guarantees.
- * Top track glides right-to-left and bottom track glides left-to-right on scroll.
+ * Full-visibility 3x2 Bento grid showing all 5 AI providers and
+ * zero-token Settings template reuse simultaneously,
+ * settling cleanly from opposite left/right directions on scroll.
  */
 export default function AIModelsShowcase() {
   const sectionRef = useRef<HTMLElement>(null)
-  const providerViewportRef = useRef<HTMLDivElement>(null)
-  const providerTrackRef = useRef<HTMLDivElement>(null)
-  const mechanicsViewportRef = useRef<HTMLDivElement>(null)
-  const mechanicsTrackRef = useRef<HTMLDivElement>(null)
+  const topRowRef = useRef<HTMLDivElement>(null)
+  const midRowRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const ctx = gsap.context(() => {
       if (
         !sectionRef.current ||
-        !providerViewportRef.current ||
-        !providerTrackRef.current ||
-        !mechanicsViewportRef.current ||
-        !mechanicsTrackRef.current
+        !topRowRef.current ||
+        !midRowRef.current
       ) {
         return
       }
 
-      const sectionEl = sectionRef.current
-      const pViewport = providerViewportRef.current
-      const pTrack = providerTrackRef.current
-      const mViewport = mechanicsViewportRef.current
-      const mTrack = mechanicsTrackRef.current
-
-      const getProviderTravel = () =>
-        Math.max(80, pTrack.scrollWidth - (pViewport.clientWidth - 48))
-      const getMechanicsTravel = () =>
-        Math.max(80, mTrack.scrollWidth - (mViewport.clientWidth - 48))
-
       gsap.fromTo(
-        pTrack,
-        { x: 32 },
+        topRowRef.current,
+        { x: -64, opacity: 0.25 },
         {
-          x: () => -getProviderTravel(),
-          ease: "none",
+          x: 0,
+          opacity: 1,
+          ease: "power2.out",
           scrollTrigger: {
-            trigger: sectionEl,
-            start: "top 88%",
-            end: "bottom 18%",
-            scrub: 0.7,
-            invalidateOnRefresh: true,
+            trigger: topRowRef.current,
+            start: "top 95%",
+            end: "top 48%",
+            scrub: 0.6,
+            fastScrollEnd: true,
           },
         },
       )
 
       gsap.fromTo(
-        mTrack,
-        { x: () => -getMechanicsTravel() },
+        midRowRef.current,
+        { x: 64, opacity: 0.25 },
         {
-          x: 24,
-          ease: "none",
+          x: 0,
+          opacity: 1,
+          ease: "power2.out",
           scrollTrigger: {
-            trigger: sectionEl,
-            start: "top 88%",
-            end: "bottom 18%",
-            scrub: 0.7,
-            invalidateOnRefresh: true,
+            trigger: midRowRef.current,
+            start: "top 95%",
+            end: "top 48%",
+            scrub: 0.6,
+            fastScrollEnd: true,
           },
         },
       )
@@ -250,128 +202,126 @@ export default function AIModelsShowcase() {
     return () => ctx.revert()
   }, [])
 
+  const firstRowProviders = AI_PROVIDERS.slice(0, 3)
+  const secondRowProviders = AI_PROVIDERS.slice(3)
+
+  const renderProviderCard = (provider: ProviderSpec, numberLabel: string) => (
+    <article
+      key={provider.id}
+      className="group flex flex-col justify-between rounded-2xl border border-card-border bg-card p-6 shadow-[0_18px_45px_-30px_rgba(28,25,23,0.14)] transition-colors duration-300 hover:border-stone-300"
+    >
+      <div>
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-card-border bg-background">
+              {provider.logo}
+            </span>
+            <div>
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-orange">
+                {provider.badge}
+              </span>
+              <h3 className="text-base font-extrabold tracking-tight text-stone-900">
+                {provider.name}
+              </h3>
+            </div>
+          </div>
+
+          <span className="font-mono text-2xl font-black leading-none tracking-tighter text-stone-200 transition-colors group-hover:text-orange/35">
+            {numberLabel}
+          </span>
+        </div>
+
+        <div className="mb-5 space-y-1.5">
+          {provider.models.map((modelId) => (
+            <code
+              key={modelId}
+              className="block w-full rounded-lg border border-card-border bg-background px-3 py-1.5 font-mono text-[11px] font-semibold text-stone-800"
+            >
+              {modelId}
+            </code>
+          ))}
+        </div>
+      </div>
+
+      <p className="border-t border-dashed border-card-border pt-3.5 text-xs leading-relaxed text-stone-600">
+        {provider.note}
+      </p>
+    </article>
+  )
+
   return (
     <section
       ref={sectionRef}
       id="models"
-      className="scroll-mt-20 overflow-x-clip bg-background py-14 lg:py-20"
+      className="scroll-mt-20 overflow-x-clip bg-background px-6 py-14 lg:py-20"
     >
-      <div className="mx-auto mb-9 max-w-6xl px-6">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div className="max-w-2xl">
-            <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
-              5-Provider AI Engine
-            </p>
-            <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 md:text-4xl">
-              Live models under the hood, zero-cost reuse when matched.
-            </h2>
-          </div>
-
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-            Scroll to glide cascade tracks
+      <div className="mx-auto max-w-6xl">
+        <div className="mb-9 max-w-2xl">
+          <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
+            5-Provider AI Engine
           </p>
+          <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 md:text-4xl">
+            Live models under the hood, zero-cost reuse when matched.
+          </h2>
         </div>
-      </div>
 
-      {/* Track 1: 5 Provider Index Plates (glides right-to-left on downward scroll) */}
-      <div
-        ref={providerViewportRef}
-        className="mx-auto max-w-7xl overflow-hidden px-6"
-        style={{
-          maskImage:
-            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
-        }}
-      >
+        {/* Row 1 (Glides Left -> Center on Scroll Down): Providers 01–03 */}
         <div
-          ref={providerTrackRef}
-          className="flex w-max gap-5 will-change-transform"
+          ref={topRowRef}
+          className="grid grid-cols-1 gap-4 md:grid-cols-3 will-change-transform"
         >
-          {AI_PROVIDERS.map((provider, idx) => (
-            <article
-              key={provider.id}
-              className="group flex w-80 shrink-0 flex-col justify-between rounded-2xl border border-card-border bg-card p-6 shadow-[0_18px_45px_-30px_rgba(28,25,23,0.16)] transition-colors duration-300 hover:border-stone-300 sm:w-84"
-            >
-              <div>
-                <div className="mb-5 flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-card-border bg-background">
-                      {provider.logo}
-                    </span>
-                    <div>
-                      <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-orange">
-                        {provider.badge}
-                      </span>
-                      <h3 className="text-base font-extrabold tracking-tight text-stone-900">
-                        {provider.name}
-                      </h3>
-                    </div>
-                  </div>
+          {firstRowProviders.map((provider, idx) =>
+            renderProviderCard(provider, `0${idx + 1}`),
+          )}
+        </div>
 
-                  <span className="font-mono text-2xl font-black leading-none tracking-tighter text-stone-200 transition-colors group-hover:text-orange/35">
-                    0{idx + 1}
+        {/* Row 2 (Glides Right -> Center on Scroll Down): Providers 04–05 + 0-Token Reuse Plate */}
+        <div
+          ref={midRowRef}
+          className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3 will-change-transform"
+        >
+          {secondRowProviders.map((provider, idx) =>
+            renderProviderCard(provider, `0${idx + 4}`),
+          )}
+
+          {/* 6th Plate Completing Uniform 3x2 Grid: Zero-Token Template Reuse */}
+          <article className="group flex flex-col justify-between rounded-2xl border border-card-border bg-card p-6 shadow-[0_18px_45px_-30px_rgba(28,25,23,0.14)] transition-colors duration-300 hover:border-stone-300">
+            <div>
+              <div className="mb-5 flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-card-border bg-orange/10 text-orange">
+                    <Layers className="h-5 w-5" />
                   </span>
+                  <div>
+                    <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-success">
+                      0 AI TOKENS
+                    </span>
+                    <h3 className="text-base font-extrabold tracking-tight text-stone-900">
+                      Saved Role Match
+                    </h3>
+                  </div>
                 </div>
 
-                <div className="mb-5 space-y-1.5">
-                  {provider.models.map((modelId) => (
-                    <code
-                      key={modelId}
-                      className="block w-full rounded-lg border border-card-border bg-background px-3 py-1.5 font-mono text-[11px] font-semibold text-stone-800"
-                    >
-                      {modelId}
-                    </code>
-                  ))}
-                </div>
-              </div>
-
-              <p className="border-t border-dashed border-card-border pt-3.5 text-xs leading-relaxed text-stone-600">
-                {provider.note}
-              </p>
-            </article>
-          ))}
-        </div>
-      </div>
-
-      {/* Track 2: 4 Engine Mechanics Plates (glides left-to-right on downward scroll) */}
-      <div
-        ref={mechanicsViewportRef}
-        className="mx-auto mt-5 max-w-7xl overflow-hidden px-6"
-        style={{
-          maskImage:
-            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%)",
-        }}
-      >
-        <div
-          ref={mechanicsTrackRef}
-          className="flex w-max gap-5 will-change-transform"
-        >
-          {ENGINE_MECHANICS.map((item) => (
-            <article
-              key={item.index}
-              className="flex w-80 shrink-0 flex-col justify-between gap-3 rounded-2xl border border-card-border bg-card/85 p-5 shadow-2xs sm:w-96"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-stone-500">
-                  {item.kicker}
-                </span>
-                <span className="font-mono text-xs font-black text-orange">
-                  /{item.index}
+                <span className="font-mono text-2xl font-black leading-none tracking-tighter text-stone-200 transition-colors group-hover:text-success/40">
+                  00
                 </span>
               </div>
 
-              <h4 className="text-sm font-extrabold leading-snug text-stone-900">
-                {item.title}
-              </h4>
+              <div className="mb-5 space-y-1.5">
+                <code className="block w-full rounded-lg border border-card-border bg-background px-3 py-1.5 font-mono text-[11px] font-semibold text-stone-800">
+                  settings.roleTemplate -&gt; instant copy
+                </code>
+                <code className="block w-full rounded-lg border border-card-border bg-background px-3 py-1.5 font-mono text-[11px] font-semibold text-stone-800">
+                  role.resumePdf -&gt; auto-attached
+                </code>
+              </div>
+            </div>
 
-              <p className="text-xs leading-relaxed text-stone-600">
-                {item.detail}
-              </p>
-            </article>
-          ))}
+            <p className="border-t border-dashed border-card-border pt-3.5 text-xs leading-relaxed text-stone-600">
+              When an extracted role matches a saved Settings template, subject,
+              copy and Role PDF populate locally at zero cost.
+            </p>
+          </article>
         </div>
       </div>
     </section>

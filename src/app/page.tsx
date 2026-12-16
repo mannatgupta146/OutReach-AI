@@ -297,22 +297,13 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
         className="animate-on-scroll scroll-mt-20 bg-background px-6 pt-10 pb-16 lg:pt-14 lg:pb-20"
       >
         <div className="mx-auto max-w-6xl">
-          <div className="mb-8 flex flex-col justify-between gap-3 md:flex-row md:items-end">
-            <div>
-              <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
-                Interactive Simulator
-              </p>
-              <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 md:text-3xl">
-                Test role matching and drafting before opening the app.
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => scrollToSection("flow")}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-stone-700 transition-colors hover:text-orange"
-            >
-              See end-to-end flow <ArrowRight className="h-4 w-4" />
-            </button>
+          <div className="mb-8">
+            <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
+              Interactive Simulator
+            </p>
+            <h2 className="text-2xl font-extrabold tracking-tight text-stone-900 md:text-3xl">
+              Test role matching and drafting before opening the app.
+            </h2>
           </div>
 
           <StudioDemo />
@@ -328,22 +319,13 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
         className="animate-on-scroll scroll-mt-20 bg-background px-6 py-16 lg:py-20"
       >
         <div className="mx-auto max-w-6xl">
-          <div className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
-                End-to-End Flow
-              </p>
-              <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 md:text-4xl">
-                Built to go from post to inbox without friction.
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => scrollToSection("craft")}
-              className="inline-flex items-center gap-1.5 text-sm font-bold text-stone-700 transition-colors hover:text-orange"
-            >
-              See standards <ArrowRight className="h-4 w-4" />
-            </button>
+          <div className="mb-10">
+            <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
+              End-to-End Flow
+            </p>
+            <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 md:text-4xl">
+              Built to go from post to inbox without friction.
+            </h2>
           </div>
 
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">

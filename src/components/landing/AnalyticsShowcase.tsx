@@ -1,8 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import Link from "next/link"
-import { ArrowRight, BarChart3, Download, PieChart } from "lucide-react"
+import { BarChart3, Download, PieChart } from "lucide-react"
 
 type TimeHorizon = "day" | "week" | "month"
 
@@ -73,7 +72,7 @@ export default function AnalyticsShowcase() {
               older history to edits.
             </p>
 
-            <div className="mb-7 space-y-3">
+            <div className="space-y-3">
               <div className="flex items-start gap-3 rounded-xl border border-card-border bg-card p-3.5">
                 <BarChart3 className="mt-0.5 h-4 w-4 shrink-0 text-orange" />
                 <p className="text-xs leading-relaxed text-stone-600">
@@ -107,13 +106,6 @@ export default function AnalyticsShowcase() {
                 </p>
               </div>
             </div>
-
-            <Link
-              href="/analytics"
-              className="inline-flex items-center gap-2 rounded-xl border border-card-border bg-card px-5 py-3 text-sm font-bold text-stone-800 shadow-xs transition-colors hover:border-stone-300 hover:text-orange"
-            >
-              Open Analytics Workspace <ArrowRight className="h-4 w-4" />
-            </Link>
           </div>
 
           {/* Right Column: Interactive Velocity & Role Distribution Preview */}
