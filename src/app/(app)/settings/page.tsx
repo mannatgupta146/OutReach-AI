@@ -37,7 +37,7 @@ import AISelector from '@/components/AISelector';
 import HighlightedTextarea, { renderBracketHighlights } from '@/components/HighlightedTextarea';
 import RoleTemplateModal, { type RoleTemplateDraft } from '@/components/modals/RoleTemplateModal';
 import ConfirmModal from '@/components/ConfirmModal';
-import { isHRRole, isNonTechnicalOrHr, classifyRoleCategory } from '@/lib/roleUtils';
+import { isHRRole, isNonTechnicalOrHr, classifyRoleCategory, normalizeRoleLiteralKey } from '@/lib/roleUtils';
 
 const PHONE_COUNTRIES = [
   { code: '+91', name: 'India', flag: '🇮🇳' },
@@ -592,10 +592,12 @@ function SettingsContent() {
     }
   };
 
-  const normalizeCategoryKey = (cat?: string): string => {
-    if (!cat) return '';
-    return (classifyRoleCategory(cat) || cat).toLowerCase().trim();
-  };
+  /**
+   * Deduplicate saved role templates strictly by literal role title rather than
+   * broad analytics buckets so specialized tracks (e.g. "MERN Stack Developer")
+   * can coexist alongside "Fullstack Engineer".
+   */
+  const normalizeCategoryKey = (cat?: string): string => normalizeRoleLiteralKey(cat);
 
   const quickSelectCategoryList = useMemo(() => {
     return detectedDbRoles.length > 0

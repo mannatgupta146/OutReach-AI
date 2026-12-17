@@ -460,6 +460,25 @@ export const getRoleTrackAndLevel = (roleStr?: string | null): {
 };
 
 /**
+ * Normalizes a role title or template category into a canonical literal comparison key.
+ * Collapses superficial spacing, ampersands, template labels and developer/engineer synonyms
+ * without merging distinct specializations into broad buckets (e.g. "MERN Stack Developer"
+ * remains distinct from "Fullstack Engineer").
+ */
+export const normalizeRoleLiteralKey = (rawRole?: string | null): string => {
+  if (!rawRole) return '';
+  return rawRole
+    .toLowerCase()
+    .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
+    .replace(/\s*\([^)]*\)/g, ' ') // Strip parenthetical annotations like "(SDE)", "(Contract)"
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\b(engineering|developer|programmer|dev)\b/g, 'engineer') // developer == engineer
+    .replace(/\b(full\s*stack|full-stack)\b/g, 'fullstack')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+/**
  * Checks if contact role is an EXACT match for a predefined template category or name.
  * A predefined match applies ONLY when the contact's role literally matches the predefined template,
  * without stripping away seniority, level, or trainee qualifiers.
@@ -471,20 +490,8 @@ export const getRoleTrackAndLevel = (roleStr?: string | null): {
 export const isLiteralRoleMatch = (contactRole?: string, targetRoleOrName?: string): boolean => {
   if (!contactRole || !targetRoleOrName) return false;
 
-  const normalizeClean = (str: string) => {
-    return str
-      .toLowerCase()
-      .replace(/\b(email\s*(&|and)?\s*resume\s*template|resume\s*template|email\s*template|template|pitch)\b/gi, '')
-      .replace(/\s*\([^)]*\)/g, ' ') // Strip parenthetical annotations like "(SDE)", "(Contract)"
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\b(engineering|developer|programmer|dev)\b/g, 'engineer') // developer == engineer
-      .replace(/\b(full\s*stack|full-stack)\b/g, 'fullstack')
-      .replace(/\s+/g, ' ')
-      .trim();
-  };
-
-  const cNorm = normalizeClean(contactRole);
-  const tNorm = normalizeClean(targetRoleOrName);
+  const cNorm = normalizeRoleLiteralKey(contactRole);
+  const tNorm = normalizeRoleLiteralKey(targetRoleOrName);
 
   return !!cNorm && !!tNorm && cNorm === tNorm;
 };

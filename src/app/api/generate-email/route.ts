@@ -4,7 +4,7 @@ import Contact from '@/models/Contact';
 import Profile from '@/models/Profile';
 import { updateOutboundStatusMarkdown } from '@/lib/tracker';
 import { generateStructuredData } from '@/lib/ai';
-import { calculateRoleMatchScore, isRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, resolveOptimalTargetRole, sanitizeTargetRole, resolveRecruiterName, isPersonalRecruiterName, isPublicFreeEmailDomain, isNameExplicitlyInContext } from '@/lib/roleUtils';
+import { calculateRoleMatchScore, isRoleMatch, isLiteralRoleMatch, isExactRoleMatch, inferCompanyFromEmail, deduplicateEmailBody, isGenericCompany, GENERIC_EMAIL_DOMAINS, formatOptimalSubject, stripDiacriticsAndAccents, stripPreConjunctionCommas, formatRecruiterName, resolveOptimalTargetRole, sanitizeTargetRole, resolveRecruiterName, isPersonalRecruiterName, isPublicFreeEmailDomain, isNameExplicitlyInContext } from '@/lib/roleUtils';
 
 export async function POST(req: NextRequest) {
   try {
@@ -72,15 +72,29 @@ export async function POST(req: NextRequest) {
     let subjectToUse: string | null = null;
     let is100PercentMatch = false;
 
-    // STEP 1: Search saved resumeTemplates FIRST for a 100% exact match
+    // STEP 1: Search saved resumeTemplates FIRST for a literal role match, then discipline-level exact match
     if (contact.role && profile?.resumeTemplates && profile.resumeTemplates.length > 0) {
       const contactRoleText = (contact.role || '').toLowerCase();
       const contextText = (contact.rawContext || '').toLowerCase();
       const fullTextLower = `${contactRoleText} ${contextText}`.trim();
       let bestScore = 0;
 
+      const literalMatch = profile.resumeTemplates.find(
+        (tpl: any) =>
+          isLiteralRoleMatch(contact.role, tpl.roleCategory) ||
+          isLiteralRoleMatch(contact.role, tpl.name)
+      );
+      if (literalMatch) {
+        matchedTpl = literalMatch;
+        templateToUse = literalMatch.template || literalMatch.bioHook || profile?.defaultTemplate || null;
+        subjectToUse = literalMatch.subject || (literalMatch.roleCategory ? `${literalMatch.roleCategory} Role - ${candidateName}` : null);
+        is100PercentMatch = true;
+      }
+
       for (const tpl of profile.resumeTemplates) {
-        // Check if 100% exact match against saved role category or template name
+        if (is100PercentMatch) break;
+
+        // Check if discipline/exact match against saved role category or template name
         if (isExactRoleMatch(contact.role, tpl.roleCategory) || isExactRoleMatch(contact.role, tpl.name)) {
           matchedTpl = tpl;
           templateToUse = tpl.template || tpl.bioHook || profile?.defaultTemplate || null;

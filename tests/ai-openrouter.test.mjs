@@ -873,6 +873,27 @@ test('requestOpenRouter sends minimal reasoning effort and recovers when a reaso
   assert.notEqual(bodies[1].models[0], 'meta/muse-ember-1.1:free');
 });
 
+test('normalizeRoleLiteralKey allows specialized role templates alongside broad canonical buckets', async () => {
+  const roleUtils = await import('../src/lib/roleUtils.ts');
+
+  assert.notEqual(
+    roleUtils.normalizeRoleLiteralKey('MERN Stack Developer'),
+    roleUtils.normalizeRoleLiteralKey('Fullstack Engineer')
+  );
+  assert.notEqual(
+    roleUtils.normalizeRoleLiteralKey('Next.js Developer'),
+    roleUtils.normalizeRoleLiteralKey('Frontend Developer')
+  );
+  assert.equal(
+    roleUtils.normalizeRoleLiteralKey('Full Stack Developer'),
+    roleUtils.normalizeRoleLiteralKey('Fullstack Engineer')
+  );
+  assert.equal(
+    roleUtils.normalizeRoleLiteralKey('Software Engineer (SDE)'),
+    roleUtils.normalizeRoleLiteralKey('Software Developer')
+  );
+});
+
 
 
 
