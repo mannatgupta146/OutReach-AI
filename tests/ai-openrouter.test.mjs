@@ -894,6 +894,150 @@ test('normalizeRoleLiteralKey allows specialized role templates alongside broad 
   );
 });
 
+test('Gemini sends bounded thinkingConfig, skips thought parts, and recovers/rejects MAX_TOKENS truncation', async () => {
+  process.env.GEMINI_API_KEY = 'test-gemini';
+  process.env.GEMINI_MODEL = 'gemini-3-flash-preview';
+
+  const sentBodies = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    sentBodies.push(body);
+    if (sentBodies.length === 1) {
+      return jsonResponse({
+        candidates: [
+          {
+            finishReason: 'MAX_TOKENS',
+            content: { parts: [{ text: 'Hi [Recruiter Name], partial AI-' }] }
+          }
+        ]
+      });
+    }
+    return jsonResponse({
+      candidates: [
+        {
+          finishReason: 'STOP',
+          content: {
+            parts: [
+              { thought: true, text: 'internal reasoning' },
+              { text: 'Complete Gemini email body.' }
+            ]
+          }
+        }
+      ]
+    });
+  };
+
+  const out = await ai.generateText('Write an email', false, 'gemini');
+  assert.equal(out, 'Complete Gemini email body.');
+  assert.equal(sentBodies.length, 2);
+  assert.equal(sentBodies[0].generationConfig.maxOutputTokens, 4096);
+  assert.deepEqual(sentBodies[0].generationConfig.thinkingConfig, { thinkingLevel: 'minimal' });
+  assert.equal(sentBodies[1].generationConfig.maxOutputTokens, 8192);
+
+  // If Gemini still ends in MAX_TOKENS after retry, it throws so fallback providers take over
+  globalThis.fetch = async () =>
+    jsonResponse({
+      candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Still half-' }] } }]
+    });
+  await assert.rejects(
+    () => ai.generateText('Write an email', false, 'gemini'),
+    /truncated output \(finishReason: MAX_TOKENS\)/
+  );
+});
+
+test('Cohere bounds thinking token_budget and recovers/rejects MAX_TOKENS truncation', async () => {
+  process.env.COHERE_API_KEY = 'test-cohere';
+  process.env.COHERE_MODEL = 'command-a-plus-05-2026';
+
+  const sentBodies = [];
+  globalThis.fetch = async (_url, init) => {
+    const body = JSON.parse(init.body);
+    sentBodies.push(body);
+    if (sentBodies.length === 1) {
+      return jsonResponse({
+        message: { role: 'assistant', content: [{ type: 'text', text: 'Hi [Recruiter Name],\n\nI am reaching out to' }] },
+        finish_reason: 'MAX_TOKENS'
+      });
+    }
+    return jsonResponse({
+      message: {
+        role: 'assistant',
+        content: [
+          { type: 'thinking', thinking: 'Planning crisp two paragraphs...' },
+          { type: 'text', text: 'Full complete Cohere email response.' }
+        ]
+      },
+      finish_reason: 'COMPLETE'
+    });
+  };
+
+  const out = await ai.generateText('Write an email', false, 'cohere');
+  assert.equal(out, 'Full complete Cohere email response.');
+  assert.equal(sentBodies.length, 2);
+  assert.deepEqual(sentBodies[0].thinking, { type: 'enabled', token_budget: 512 });
+  assert.equal(sentBodies[0].max_tokens, 4096);
+  assert.equal(sentBodies[1].max_tokens, 6144);
+
+  // Repeated MAX_TOKENS fails cleanly so fallback providers take over
+  globalThis.fetch = async () =>
+    jsonResponse({
+      message: { role: 'assistant', content: [{ type: 'text', text: 'Half cut' }] },
+      finish_reason: 'MAX_TOKENS'
+    });
+  await assert.rejects(
+    () => ai.generateText('Write an email', false, 'cohere'),
+    /Cohere truncated output \(finish_reason: MAX_TOKENS\)/
+  );
+});
+
+test('OpenRouter skips toolcall-only models and cools down stalled models so subsequent routing picks fast alternatives', async () => {
+  ai.resetOpenRouterDynamicState();
+  process.env.OPENROUTER_MODEL = 'auto';
+  delete process.env.OPENROUTER_FALLBACK_MODELS;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('/api/v1/models')) {
+      return jsonResponse({
+        data: [
+          {
+            id: 'scaledown/toolcall-fast:free',
+            context_length: 100000,
+            pricing: { prompt: '0', completion: '0' },
+            supported_parameters: ['tools', 'tool_choice'],
+            architecture: { modality: 'text->text' }
+          },
+          {
+            id: 'vendor/stalled-slow:free',
+            context_length: 262144,
+            pricing: { prompt: '0', completion: '0' },
+            supported_parameters: ['structured_outputs', 'response_format'],
+            architecture: { modality: 'text->text' }
+          },
+          {
+            id: 'vendor/fast-healthy:free',
+            context_length: 256000,
+            pricing: { prompt: '0', completion: '0' },
+            supported_parameters: ['response_format'],
+            architecture: { modality: 'text->text' }
+          }
+        ]
+      });
+    }
+    return openRouterResponse('ok');
+  };
+
+  await ai.syncOpenRouterFreeModels(true);
+  const initial = ai.resolveOpenRouterModels('text');
+  assert.equal(initial.includes('scaledown/toolcall-fast:free'), false);
+  assert.equal(initial[0], 'vendor/stalled-slow:free');
+
+  ai.markOpenRouterModelCooldown('vendor/stalled-slow:free');
+  const afterCooldown = ai.resolveOpenRouterModels('text');
+  assert.equal(afterCooldown[0], 'vendor/fast-healthy:free');
+  assert.equal(afterCooldown.includes('vendor/stalled-slow:free'), false);
+});
+
 
 
 

@@ -30,8 +30,8 @@ const DEFAULT_FALLBACK_FREE_TEXT_MODELS = [
   'meta/muse-ember-1.1:free',
   'recursive/flint-v1.1:free',
   'nvidia/nemotron-3.5-super-vl:free',
-  'google/gemma-4-31b-it:free',
-  'liquid/lfm-3-1.7b:free'
+  'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+  'google/gemma-4-31b-it:free'
 ];
 
 const DEFAULT_FALLBACK_FREE_VISION_MODELS = [
@@ -41,10 +41,44 @@ const DEFAULT_FALLBACK_FREE_VISION_MODELS = [
   'google/gemma-4-26b-a4b-it:free'
 ];
 
+interface ModelHealthEntry {
+  penaltyUntil: number;
+  avgLatencyMs: number;
+}
+
 let runtimeDiscontinuedModels = new Set<string>(KNOWN_DISCONTINUED_FREE_MODELS);
+let runtimeModelHealth = new Map<string, ModelHealthEntry>();
 let cachedCatalogModels: DynamicOpenRouterModel[] = [];
 let catalogLastFetchedAt = 0;
 let inflightCatalogSync: Promise<DynamicOpenRouterModel[]> | null = null;
+
+function isModelInCooldown(modelId: string): boolean {
+  const entry = runtimeModelHealth.get(modelId.trim());
+  return Boolean(entry && entry.penaltyUntil > Date.now());
+}
+
+export function markOpenRouterModelCooldown(modelId: string, cooldownMs = 10 * 60 * 1000): void {
+  const trimmed = (modelId || '').trim();
+  if (!trimmed || trimmed === 'none' || trimmed === 'unknown') return;
+  const prev = runtimeModelHealth.get(trimmed);
+  runtimeModelHealth.set(trimmed, {
+    penaltyUntil: Date.now() + cooldownMs,
+    avgLatencyMs: prev?.avgLatencyMs || 0
+  });
+}
+
+function recordOpenRouterModelSuccess(modelId: string, latencyMs: number): void {
+  const trimmed = (modelId || '').trim();
+  if (!trimmed || trimmed === 'none' || trimmed === 'unknown') return;
+  const prev = runtimeModelHealth.get(trimmed);
+  const smoothed = prev && prev.avgLatencyMs > 0
+    ? Math.round(prev.avgLatencyMs * 0.6 + latencyMs * 0.4)
+    : Math.round(latencyMs);
+  runtimeModelHealth.set(trimmed, {
+    penaltyUntil: 0,
+    avgLatencyMs: smoothed
+  });
+}
 
 function isRetiredFreeModel(modelId: string): boolean {
   const normalized = modelId.trim();
@@ -67,6 +101,7 @@ export function getDiscontinuedOpenRouterModels(): string[] {
 
 export function resetOpenRouterDynamicState(): void {
   runtimeDiscontinuedModels = new Set<string>(KNOWN_DISCONTINUED_FREE_MODELS);
+  runtimeModelHealth = new Map<string, ModelHealthEntry>();
   cachedCatalogModels = [];
   catalogLastFetchedAt = 0;
   inflightCatalogSync = null;
@@ -84,6 +119,7 @@ function rankCatalogModelsForTask(
   const scored = [...pool].sort((a, b) => {
     const score = (m: DynamicOpenRouterModel): number => {
       let s = 0;
+      if (!isModelInCooldown(m.id)) s += 1000;
       if (!m.isStealthPreview) s += 100;
       if (taskType === 'structured') {
         if (m.supportsStructured) s += 60;
@@ -94,6 +130,11 @@ function rankCatalogModelsForTask(
       } else {
         if (m.supportsResponseFormat) s += 30;
         if (m.supportsStructured) s += 20;
+      }
+      const health = runtimeModelHealth.get(m.id);
+      if (health && health.avgLatencyMs > 0) {
+        if (health.avgLatencyMs < 5000) s += 50;
+        else if (health.avgLatencyMs < 9000) s += 20;
       }
       // Mild preference for larger context windows within reasonable bounds
       s += Math.min(20, Math.floor((m.contextLength || 0) / 100000));
@@ -146,6 +187,11 @@ export async function syncOpenRouterFreeModels(forceRefresh = false): Promise<Dy
         const params = Array.isArray(item.supported_parameters)
           ? item.supported_parameters.map((p: unknown) => String(p).toLowerCase())
           : [];
+        // Exclude dedicated tool-calling-only endpoints that reject plain text/JSON chat prompts
+        const isToolOnlyEndpoint =
+          /toolcall/i.test(id) ||
+          (params.length > 0 && params.includes('tools') && !params.includes('max_tokens') && !params.includes('temperature'));
+        if (isToolOnlyEndpoint) continue;
         const modality = String(item.architecture?.modality || '').toLowerCase();
         const inputModalities = Array.isArray(item.architecture?.input_modalities)
           ? item.architecture.input_modalities.map((m: unknown) => String(m).toLowerCase())
@@ -191,15 +237,20 @@ export function resolveOpenRouterModels(
     (rawFallbackEnv.trim() === '' || rawFallbackEnv.trim().toLowerCase() === 'none');
 
   const dynamicTaskPool = rankCatalogModelsForTask(cachedCatalogModels, taskType);
-  const fallbackPool = (taskType === 'vision'
+  const rawFallbackPool = (taskType === 'vision'
     ? DEFAULT_FALLBACK_FREE_VISION_MODELS
     : DEFAULT_FALLBACK_FREE_TEXT_MODELS
   ).filter((m) => !isRetiredFreeModel(m));
 
-  const prioritizedPool = Array.from(new Set([...dynamicTaskPool, ...fallbackPool]));
+  const healthyFallbackPool = rawFallbackPool.filter((m) => !isModelInCooldown(m));
+  const fallbackPool = healthyFallbackPool.length > 0 ? healthyFallbackPool : rawFallbackPool;
+
+  const combinedCandidates = Array.from(new Set([...dynamicTaskPool, ...fallbackPool]));
+  const healthyCombined = combinedCandidates.filter((m) => !isModelInCooldown(m));
+  const prioritizedPool = healthyCombined.length > 0 ? healthyCombined : combinedCandidates;
 
   let primary = customModel;
-  // Normalize empty, 'auto', or discontinued/retired free slugs cleanly to the active pool top model
+  // Normalize empty, 'auto', discontinued, or cooled-down auto picks cleanly to an active healthy model
   if (!primary || primary.toLowerCase() === 'auto' || isRetiredFreeModel(primary)) {
     primary = prioritizedPool[0] || (taskType === 'vision' ? 'nvidia/nemotron-3.5-super-vl:free' : 'meta/muse-ember-1.1:free');
   }
@@ -239,7 +290,7 @@ export function resolveOpenRouterModel(rawModel?: string): string {
 }
 
 const OPENROUTER_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
-const OPENROUTER_TIMEOUT_MS = Number(process.env.OPENROUTER_TIMEOUT_MS) || 30000;
+const OPENROUTER_TIMEOUT_MS = Number(process.env.OPENROUTER_TIMEOUT_MS) || 15000;
 const DEFAULT_OPENROUTER_MAX_CONCURRENCY = 2;
 let openRouterActiveRequests = 0;
 const openRouterWaitQueue: (() => void)[] = [];
@@ -343,6 +394,7 @@ export async function requestOpenRouter(
   let payload: Record<string, unknown> = {};
   let attempts = 0;
   let currentModels = [...modelsList];
+  const triedModels = new Set<string>();
   let includeReasoningEffort = true;
   let currentMaxTokens = maxTokens;
 
@@ -355,6 +407,9 @@ export async function requestOpenRouter(
       if (remainingMs <= 0) {
         throw new Error(`OpenRouter request timed out before attempt ${attempt} (total budget: ${timeoutMs}ms)`);
       }
+
+      for (const m of currentModels) triedModels.add(m);
+      const attemptStart = Date.now();
 
       const providerConfig: Record<string, unknown> = {
         require_parameters: Boolean(responseFormat),
@@ -390,7 +445,11 @@ export async function requestOpenRouter(
         requestBody.response_format = responseFormat;
       }
 
-      const attemptTimeout = Math.min(remainingMs, timeoutMs);
+      // Cap single attempt at ~60% of budget (min 8.5s) when alternatives exist so slow upstream stalls leave time to rotate
+      const singleAttemptCap = attempts === 0 && timeoutMs >= 12000
+        ? Math.max(8500, Math.floor(timeoutMs * 0.6))
+        : remainingMs;
+      const attemptTimeout = Math.max(1500, Math.min(remainingMs, singleAttemptCap));
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), attemptTimeout);
 
@@ -406,19 +465,43 @@ export async function requestOpenRouter(
           body: JSON.stringify(requestBody),
           signal: controller.signal
         });
+        // Read body while controller.signal is active and let AbortError propagate instead of swallowing timeouts
+        const rawBodyText = await response.text();
+        if (rawBodyText) {
+          try {
+            payload = JSON.parse(rawBodyText);
+          } catch {
+            payload = {};
+          }
+        } else {
+          payload = {};
+        }
       } catch (fetchErr: any) {
         clearTimeout(timer);
         if (fetchErr.name === 'AbortError') {
+          for (const m of currentModels) {
+            markOpenRouterModelCooldown(m, 10 * 60 * 1000);
+          }
+          attempts++;
+          const timeLeft = deadline - Date.now();
+          const freshPool = resolveOpenRouterModels(taskType).filter((m) => !triedModels.has(m));
+          if (attempts < 2 && timeLeft > 2500 && freshPool.length > 0) {
+            currentModels = freshPool.slice(0, 3);
+            console.warn(`[OpenRouter] ⏱️ Attempt ${attempt} timed out after ${attemptTimeout}ms. Cooled stalled models and rotating to [${currentModels.join(', ')}] (${timeLeft}ms left)...`);
+            continue;
+          }
           throw new Error(`OpenRouter request timed out after ${attemptTimeout}ms on attempt ${attempt}`);
         }
         throw fetchErr;
       }
       clearTimeout(timer);
-
-      payload = await response.json().catch(() => ({}));
+      const attemptLatencyMs = Date.now() - attemptStart;
       attempts++;
 
       if (response.status === 429 && attempts < 2) {
+        for (const m of currentModels) {
+          markOpenRouterModelCooldown(m, 3 * 60 * 1000);
+        }
         const errorPayload = payload.error && typeof payload.error === 'object'
           ? payload.error as Record<string, unknown>
           : {};
@@ -445,8 +528,10 @@ export async function requestOpenRouter(
           ? payload.error as Record<string, unknown>
           : {};
         const errorMsg = String(errorPayload.message || '');
+        const isToolOnlyError = response.status === 400 && /requires a non-empty 'tools' array/i.test(errorMsg);
         const isDiscontinuedFree =
           response.status === 404 ||
+          isToolOnlyError ||
           /no endpoints found|unavailable for free|free.*(?:ended|discontinued)|paid version/i.test(errorMsg);
 
         if (isDiscontinuedFree) {
@@ -458,7 +543,7 @@ export async function requestOpenRouter(
               markOpenRouterModelDiscontinued(deadModel);
             }
           }
-          console.warn(`[OpenRouter] 🗑️ Evicted discontinued free model(s): [${toEvict.join(', ')}]. Refreshing live free model pool...`);
+          console.warn(`[OpenRouter] 🗑️ Evicted unusable free model(s): [${toEvict.join(', ')}]. Refreshing live free model pool...`);
 
           const timeLeft = deadline - Date.now();
           if (timeLeft > 1500) {
@@ -494,7 +579,7 @@ export async function requestOpenRouter(
       }
 
       // If a reasoning model consumes all max_tokens internally (finish_reason === 'length' with empty content),
-      // bump token headroom / rotate away from the stalled model and retry within budget
+      // penalize the stalled model, bump token headroom and rotate cleanly away
       if (response.ok && attempts < 3) {
         const choicesList = Array.isArray(payload.choices) ? payload.choices : [];
         const firstChoice = choicesList[0] && typeof choicesList[0] === 'object'
@@ -508,11 +593,12 @@ export async function requestOpenRouter(
 
         if (firstFinish === 'length' && !textOut) {
           const exhaustedModel = typeof payload.model === 'string' ? payload.model : currentModels[0];
+          markOpenRouterModelCooldown(exhaustedModel, 10 * 60 * 1000);
           const timeLeft = deadline - Date.now();
           if (timeLeft > 2000) {
             currentMaxTokens = Math.min(8192, currentMaxTokens * 2);
-            const remainingModels = currentModels.filter((m) => m !== exhaustedModel);
-            const poolCandidates = resolveOpenRouterModels(taskType).filter((m) => m !== exhaustedModel);
+            const remainingModels = currentModels.filter((m) => m !== exhaustedModel && !isModelInCooldown(m));
+            const poolCandidates = resolveOpenRouterModels(taskType).filter((m) => m !== exhaustedModel && !isModelInCooldown(m));
             const rotated = Array.from(new Set([...remainingModels, ...poolCandidates, exhaustedModel])).slice(0, 3);
             if (rotated.length > 0) {
               currentModels = rotated;
@@ -520,6 +606,9 @@ export async function requestOpenRouter(
             console.warn(`[OpenRouter] ⚠️ "${exhaustedModel}" exhausted ${maxTokens} tokens reasoning with empty content (finish_reason: length). Retrying with max_tokens=${currentMaxTokens} and models=[${currentModels.join(', ')}]...`);
             continue;
           }
+        } else if (textOut && firstFinish !== 'length') {
+          const wonModel = typeof payload.model === 'string' ? payload.model : currentModels[0];
+          recordOpenRouterModelSuccess(wonModel, attemptLatencyMs);
         }
       }
 
@@ -608,7 +697,7 @@ export async function runOpenRouterText(prompt: string, apiKey: string, models: 
     apiKey,
     models,
     [{ role: 'user', content: prompt }],
-    2048,
+    4096,
     undefined,
     OPENROUTER_TIMEOUT_MS,
     false,

@@ -75,6 +75,28 @@ function cleanGeneratedEmailText(text: string): string {
   return deduplicateEmailBody(filtered.join('\n').trim());
 }
 
+function buildSignatureBlock(
+  name: string,
+  phone: string,
+  links: { label: string; url: string }[]
+): string {
+  const formattedLinks = links
+    .filter((l) => l.label)
+    .map((l) => `${l.label}: ${l.url || `[${l.label} URL]`}`)
+    .join('\n');
+
+  let block = `Best regards,\n${name}`;
+  if (phone && phone.trim()) {
+    block += `\n\n${phone.trim()}`;
+  }
+  if (formattedLinks) {
+    block += `\n\n${formattedLinks}`;
+  } else {
+    block += `\n\n[Links]`;
+  }
+  return block;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const { type, bio, targetRole, roleCategory, primaryAI = 'gemini', name = '', links = [], phone = '' } = await req.json();
@@ -82,23 +104,9 @@ export async function POST(req: NextRequest) {
     // Handle Targeted Role Template (Subject + Email Body) generation
     if (type === 'roleTemplate' || type === 'bioHook') {
       const category = roleCategory || targetRole || 'Software Engineer';
-      const signatureLinks = (links as { label: string; url: string }[])
-        .filter(l => l.label)
-        .map(l => `${l.label}: ${l.url || `[${l.label} URL]`}`)
-        .join('\n');
       const signatureName = name || '[Your Name]';
       const candidateBioContext = bio && bio.trim() ? bio.trim() : 'Software Engineer with experience in modern software development.';
-
-      // Construct formatted signature with line breaks between name, contact, and links
-      let signatureBlock = `Best regards,\n${signatureName}`;
-      if (phone && phone.trim()) {
-        signatureBlock += `\n\n${phone.trim()}`;
-      }
-      if (signatureLinks) {
-        signatureBlock += `\n\n${signatureLinks}`;
-      } else {
-        signatureBlock += `\n\n[Links]`;
-      }
+      const signatureBlock = buildSignatureBlock(signatureName, phone, links as { label: string; url: string }[]);
 
       const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
 
@@ -130,6 +138,9 @@ INSTRUCTIONS:
    STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
 6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
 7. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
+8. EXACT SIGNATURE SPACING (MANDATORY BLANK LINES): End the email with the exact signature block below separated from Paragraph 2 by a blank line. Keep blank lines between "Best regards, / ${signatureName}", the phone line and the links block (NEVER collapse them onto consecutive single lines without blank gaps):
+
+${signatureBlock}
 
 Example Output Format:
 
@@ -179,22 +190,9 @@ ${signatureBlock}`;
       return NextResponse.json({ error: 'Biography and Target Role are required' }, { status: 400 });
     }
 
-    const signatureLinks = (links as { label: string; url: string }[])
-      .filter(l => l.label)
-      .map(l => `${l.label}: ${l.url || `[${l.label} URL]`}`)
-      .join('\n');
     const signatureName = name || '[Your Name]';
     const targetRoleName = targetRole || 'Software Engineer';
-
-    let defaultSignatureBlock = `Best regards,\n${signatureName}`;
-    if (phone && phone.trim()) {
-      defaultSignatureBlock += `\n\n${phone.trim()}`;
-    }
-    if (signatureLinks) {
-      defaultSignatureBlock += `\n\n${signatureLinks}`;
-    } else {
-      defaultSignatureBlock += `\n\n[Links]`;
-    }
+    const defaultSignatureBlock = buildSignatureBlock(signatureName, phone, links as { label: string; url: string }[]);
 
     const systemPrompt = `You are an expert tech recruiter and cold email copywriter.
 
@@ -226,6 +224,9 @@ INSTRUCTIONS:
    STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
 6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
 7. Your response MUST start directly with "Subject: ${targetRoleName} Opportunity - ${signatureName}" followed by the email. Do not output any notes or commentary.
+8. EXACT SIGNATURE SPACING (MANDATORY BLANK LINES): End the email with the exact signature block below separated from Paragraph 2 by a blank line. Keep blank lines between "Best regards, / ${signatureName}", the phone line and the links block (NEVER collapse them onto consecutive single lines without blank gaps):
+
+${defaultSignatureBlock}
 
 Example Output Format:
 

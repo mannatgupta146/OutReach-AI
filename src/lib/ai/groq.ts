@@ -53,11 +53,15 @@ export async function runGroqText(prompt: string, apiKey: string, model: string)
     throw new Error(`Groq Error: ${response.status} ${errText}`);
   }
   const data = await response.json();
-  return data.choices?.[0]?.message?.content || '';
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== 'stop') {
+    throw new Error(`Groq truncated output (finish_reason: ${choice.finish_reason})`);
+  }
+  return choice?.message?.content || '';
 }
 
 export async function runGroqStructured(prompt: string, apiKey: string, model: string, _schema?: JsonSchema): Promise<any> {
-  console.log(`[AI Engine: generateStructuredData] ⏳ Querying Groq (${model}, Timeout: 6s)...`);
+  console.log(`[AI Engine: generateStructuredData] ⏳ Querying Groq (${model}, Timeout: 8s)...`);
   const groqPrompt = /json/i.test(prompt) ? prompt : `${prompt}\nRespond in valid JSON format.`;
   let response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
@@ -69,9 +73,9 @@ export async function runGroqStructured(prompt: string, apiKey: string, model: s
       model,
       messages: [{ role: 'user', content: groqPrompt }],
       response_format: { type: 'json_object' },
-      max_tokens: 800
+      max_tokens: 2048
     }),
-    signal: AbortSignal.timeout(6000)
+    signal: AbortSignal.timeout(8000)
   });
 
   if (!response.ok && (response.status === 404 || response.status === 400)) {
@@ -88,9 +92,9 @@ export async function runGroqStructured(prompt: string, apiKey: string, model: s
         model: 'openai/gpt-oss-20b',
         messages: [{ role: 'user', content: groqPrompt }],
         response_format: { type: 'json_object' },
-        max_tokens: 2048
+        max_tokens: 4096
       }),
-      signal: AbortSignal.timeout(6000)
+      signal: AbortSignal.timeout(8000)
     });
     if (!response.ok && (response.status === 404 || response.status === 400)) {
       response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -103,9 +107,9 @@ export async function runGroqStructured(prompt: string, apiKey: string, model: s
           model: 'qwen/qwen3.8-27b',
           messages: [{ role: 'user', content: groqPrompt }],
           response_format: { type: 'json_object' },
-          max_tokens: 2048
+          max_tokens: 4096
         }),
-        signal: AbortSignal.timeout(6000)
+        signal: AbortSignal.timeout(8000)
       });
     }
   }
@@ -116,7 +120,11 @@ export async function runGroqStructured(prompt: string, apiKey: string, model: s
   }
 
   const data = await response.json();
-  const content = data.choices?.[0]?.message?.content;
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== 'stop') {
+    throw new Error(`Groq structured output truncated (finish_reason: ${choice.finish_reason})`);
+  }
+  const content = choice?.message?.content;
   if (content) return cleanAndParseJSON(content);
   return {};
 }
@@ -152,7 +160,11 @@ export async function runGroqVision(prompt: string, base64Image: string, mimeTyp
   }
 
   const data = await response.json();
-  const content = data.choices?.[0]?.message?.content;
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== 'stop') {
+    throw new Error(`Groq Vision output truncated (finish_reason: ${choice.finish_reason})`);
+  }
+  const content = choice?.message?.content;
   if (content) return cleanAndParseJSON(content);
   return {};
 }

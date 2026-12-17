@@ -10,8 +10,8 @@ export async function runMistralText(prompt: string, apiKey: string, model: stri
   let response = await fetch('https://api.mistral.ai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
-    signal: AbortSignal.timeout(7000)
+    body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }], max_tokens: 4096 }),
+    signal: AbortSignal.timeout(9000)
   });
 
   if (!response.ok && response.status === 429) {
@@ -20,8 +20,8 @@ export async function runMistralText(prompt: string, apiKey: string, model: stri
     response = await fetch('https://api.mistral.ai/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: 'mistral-small-latest', messages: [{ role: 'user', content: prompt }], max_tokens: 2048 }),
-      signal: AbortSignal.timeout(5000)
+      body: JSON.stringify({ model: 'mistral-small-latest', messages: [{ role: 'user', content: prompt }], max_tokens: 4096 }),
+      signal: AbortSignal.timeout(6000)
     });
   }
 
@@ -30,7 +30,11 @@ export async function runMistralText(prompt: string, apiKey: string, model: stri
     throw new Error(`Mistral Error: ${response.status} ${errText}`);
   }
   const data = await response.json();
-  return data.choices?.[0]?.message?.content || '';
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== 'stop') {
+    throw new Error(`Mistral truncated output (finish_reason: ${choice.finish_reason})`);
+  }
+  return choice?.message?.content || '';
 }
 
 export async function runMistralStructured(prompt: string, apiKey: string, model: string, _schema?: JsonSchema): Promise<any> {
@@ -69,7 +73,11 @@ export async function runMistralStructured(prompt: string, apiKey: string, model
   }
 
   const data = await response.json();
-  const content = data.choices?.[0]?.message?.content;
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== 'stop') {
+    throw new Error(`Mistral structured output truncated (finish_reason: ${choice.finish_reason})`);
+  }
+  const content = choice?.message?.content;
   if (content) return cleanAndParseJSON(content);
   return {};
 }
@@ -104,7 +112,11 @@ export async function runMistralVision(prompt: string, base64Image: string, mime
   }
 
   const data = await response.json();
-  const content = data.choices?.[0]?.message?.content;
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason && choice.finish_reason !== 'stop') {
+    throw new Error(`Mistral Vision output truncated (finish_reason: ${choice.finish_reason})`);
+  }
+  const content = choice?.message?.content;
   if (content) return cleanAndParseJSON(content);
   return {};
 }

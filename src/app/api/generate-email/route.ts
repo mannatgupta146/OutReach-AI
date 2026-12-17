@@ -333,7 +333,7 @@ WRITING RULES (follow exactly):
 - State that the resume is attached.
 - Keep the two body paragraphs strictly 80-100 words total (Paragraph 1 longer at 55-65 words across 2-3 sentences for telling experience and skills; Paragraph 2 shorter at 25-35 words across 1-2 sentences for closing, resume note and asking next steps, excluding greeting and signature). STRICT STRUCTURE: 1) Greeting ("Hi [Name]," or "Hi there,"), 2) Exactly two body paragraphs (Paragraph 1 longer, Paragraph 2 concise closing + ask), and 3) The sign-off block. Use double line breaks (\\n\\n) between all sections.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
-- STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body separated by a double line break (\\n\\n) after the question mark (?). Ensure it is plain text with clean line breaks:
+- STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body separated by a double line break (\\n\\n) after the question mark (?). Preserve exact blank lines (\\n\\n) between "Best regards, / ${candidateName}", phone number and profile links (NEVER collapse them onto consecutive single lines without blank gaps):
 
 ${signatureBlock}
 
