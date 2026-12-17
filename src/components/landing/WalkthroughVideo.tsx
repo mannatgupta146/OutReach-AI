@@ -285,8 +285,12 @@ function formatClock(ms: number): string {
  */
 export default function WalkthroughVideo({
   autoStart = true,
+  fillViewport = false,
+  onExplore,
 }: {
   autoStart?: boolean
+  fillViewport?: boolean
+  onExplore?: () => void
 }) {
   const [elapsedMs, setElapsedMs] = useState(0)
   const [isPlaying, setIsPlaying] = useState(true)
@@ -386,8 +390,12 @@ export default function WalkthroughVideo({
 
       {/* Light Editorial Showcase Container */}
       <div
-        className={`flex w-full flex-col overflow-hidden rounded-2xl border border-card-border bg-card shadow-[0_24px_70px_-28px_rgba(28,25,23,0.16)] ${
-          isExpanded ? "max-h-[calc(100vh-32px)] max-w-6xl shadow-2xl" : ""
+        className={`flex w-full flex-col overflow-hidden bg-card ${
+          isExpanded
+            ? "max-h-[calc(100vh-32px)] max-w-6xl rounded-2xl border border-card-border shadow-2xl"
+            : fillViewport
+              ? "md:h-full"
+              : "rounded-2xl border border-card-border shadow-[0_24px_70px_-28px_rgba(28,25,23,0.16)]"
         }`}
       >
         {/* Minimal Quiet Top Header */}
@@ -444,32 +452,57 @@ export default function WalkthroughVideo({
               {playbackRate}x
             </button>
 
-            <span
-              aria-hidden="true"
-              className="mx-1 h-3.5 w-px bg-card-border"
-            />
+            {!fillViewport && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="mx-1 h-3.5 w-px bg-card-border"
+                />
 
-            <button
-              type="button"
-              onClick={() => setIsExpanded(!isExpanded)}
-              aria-label={
-                isExpanded ? "Exit theater view" : "Expand theater view"
-              }
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-background hover:text-orange"
-            >
-              {isExpanded ? (
-                <Minimize2 className="h-3.5 w-3.5" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
-              )}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => setIsExpanded(!isExpanded)}
+                  aria-label={
+                    isExpanded ? "Exit theater view" : "Expand theater view"
+                  }
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md text-stone-500 transition-colors hover:bg-background hover:text-orange"
+                >
+                  {isExpanded ? (
+                    <Minimize2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </>
+            )}
+
+            {onExplore && !isExpanded && (
+              <>
+                <span
+                  aria-hidden="true"
+                  className="mx-1 h-3.5 w-px bg-card-border"
+                />
+                <button
+                  type="button"
+                  onClick={onExplore}
+                  className="inline-flex items-center gap-1 rounded-md border border-card-border bg-background px-2.5 py-1 font-mono text-[10.5px] font-bold text-stone-700 transition-colors hover:border-orange/50 hover:text-orange"
+                >
+                  Explore
+                  <ChevronDown className="h-3 w-3 text-orange" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 
-        {/* Unobstructed 16:9 / 16:10 Animated Stage */}
+        {/* Unobstructed Animated Stage */}
         <div
           className={`relative aspect-16/10 w-full min-h-0 flex-1 overflow-hidden bg-background sm:aspect-video ${
-            isExpanded ? "max-h-[calc(100vh-148px)]" : "max-h-145"
+            isExpanded
+              ? "max-h-[calc(100vh-148px)]"
+              : fillViewport
+                ? "md:aspect-auto md:h-full"
+                : "max-h-145"
           }`}
         >
           {/* Warm Paper Dot Grid & Ambient Spotlight */}
@@ -1339,5 +1372,11 @@ export default function WalkthroughVideo({
     )
   }
 
-  return <div className="hero-spec-panel w-full">{playerShell}</div>
+  return (
+    <div
+      className={`hero-spec-panel w-full ${fillViewport ? "flex flex-col md:h-full" : ""}`}
+    >
+      {playerShell}
+    </div>
+  )
 }

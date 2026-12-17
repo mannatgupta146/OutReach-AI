@@ -64,6 +64,8 @@ export default function LandingPage() {
 function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null)
   const heroTlRef = useRef<gsap.core.Timeline | null>(null)
+  const videoSectionRef = useRef<HTMLElement>(null)
+  const videoFrameRef = useRef<HTMLDivElement>(null)
   const lenis = useLenis()
 
   const scrollToSection = useCallback(
@@ -92,7 +94,7 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
-      // Hold hero entrance paused until Preloader begins lifting
+      // Hold fullscreen video panel entrance paused until Preloader lifts
       const tl = gsap.timeline({
         defaults: { ease: "power3.out" },
         paused: true,
@@ -100,37 +102,141 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
       heroTlRef.current = tl
 
       tl.fromTo(
-        ".hero-navbar",
-        { y: -12, opacity: 0 },
+        ".hero-spec-panel",
+        { y: 18, scale: 0.985, opacity: 0 },
         {
           y: 0,
+          scale: 1,
           opacity: 1,
-          duration: 0.55,
-          onComplete: () => {
-            const nav = document.querySelector(".hero-navbar")
-            if (nav) nav.classList.remove("pointer-events-none")
-          },
+          duration: 0.65,
+          ease: "power3.out",
         },
-        0,
+        0.04,
       )
-        .fromTo(
-          ".hero-stagger > *",
-          { y: 16, opacity: 0 },
-          { y: 0, opacity: 1, duration: 0.55, stagger: 0.05, ease: "power2.out" },
-          0.04,
-        )
-        .fromTo(
-          ".hero-spec-panel",
-          { y: 22, scale: 0.985, opacity: 0 },
-          {
-            y: 0,
-            scale: 1,
-            opacity: 1,
-            duration: 0.65,
-            ease: "power3.out",
+
+      let removeTicker: (() => void) | null = null
+
+      // Keep top navbar tucked above fullscreen video until scrolling into short framed mode
+      const navEl = document.querySelector<HTMLElement>(".hero-navbar")
+      const studioEl = document.getElementById("studio")
+      const setNavVisible = (visible: boolean, immediate = false) => {
+        if (!navEl) return
+        gsap.to(navEl, {
+          yPercent: visible ? 0 : -110,
+          opacity: visible ? 1 : 0,
+          pointerEvents: visible ? "auto" : "none",
+          duration: immediate ? 0 : visible ? 0.35 : 0.24,
+          ease: visible ? "power3.out" : "power2.in",
+          overwrite: "auto",
+        })
+      }
+
+      if (navEl) {
+        gsap.set(navEl, {
+          yPercent: -110,
+          opacity: 0,
+          pointerEvents: "none",
+        })
+      }
+
+      if (videoSectionRef.current && videoFrameRef.current) {
+        const sectionEl = videoSectionRef.current
+        const frameEl = videoFrameRef.current
+        let targetT = 0
+        let currentT = 0
+        let navShown = false
+
+        const applyFrame = (t: number) => {
+          const vw = window.innerWidth
+          if (vw < 768) {
+            frameEl.style.transform = "none"
+            frameEl.style.borderRadius = "0px"
+            frameEl.style.borderColor = "transparent"
+            frameEl.style.boxShadow = "none"
+            return
+          }
+
+          // Smooth shrink from 100vw x 100dvh fullscreen (t=0) into framed editorial card (t=1)
+          const eased = 1 - Math.pow(1 - t, 2.2)
+          const scale = 1 - 0.16 * eased
+          const shiftY = 26 * eased
+          frameEl.style.transform = `translate3d(0, ${shiftY.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`
+          frameEl.style.borderRadius = `${(20 * eased).toFixed(1)}px`
+          frameEl.style.borderColor = `rgba(234, 230, 219, ${eased.toFixed(2)})`
+          frameEl.style.boxShadow =
+            eased > 0.02
+              ? `0 28px 75px -30px rgba(28, 25, 23, ${(0.22 * eased).toFixed(2)})`
+              : "none"
+        }
+
+        applyFrame(0)
+
+        const tickerFn = (_time: number, deltaTime: number) => {
+          const dtRatio = Math.min(3, Math.max(0.2, deltaTime / 16.667))
+          const alpha = 1 - Math.pow(1 - 0.24, dtRatio)
+          if (Math.abs(targetT - currentT) > 0.001) {
+            currentT += (targetT - currentT) * alpha
+            applyFrame(currentT)
+          } else if (currentT !== targetT) {
+            currentT = targetT
+            applyFrame(currentT)
+          }
+        }
+
+        gsap.ticker.add(tickerFn)
+        removeTicker = () => gsap.ticker.remove(tickerFn)
+
+        ScrollTrigger.create({
+          trigger: sectionEl,
+          start: "top top",
+          end: () =>
+            `+=${Math.max(120, sectionEl.offsetHeight - window.innerHeight)}`,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            targetT = Math.min(1, self.progress / 0.46)
+            const show =
+              window.innerWidth < 768
+                ? (studioEl?.getBoundingClientRect().top ?? 999) <
+                  window.innerHeight * 0.86
+                : self.progress > 0.14 || window.scrollY > window.innerHeight * 0.18
+            if (show !== navShown) {
+              navShown = show
+              setNavVisible(show)
+            }
           },
-          0.1,
-        )
+          onLeave: () => {
+            targetT = 1
+            if (!navShown) {
+              navShown = true
+              setNavVisible(true)
+            }
+          },
+          onLeaveBack: () => {
+            targetT = 0
+            if (navShown) {
+              navShown = false
+              setNavVisible(false)
+            }
+          },
+          onRefresh: (self) => {
+            const p = Math.min(1, self.progress / 0.46)
+            targetT = p
+            currentT = p
+            applyFrame(currentT)
+            const show =
+              window.scrollY > window.innerHeight * 0.18 || self.progress > 0.14
+            navShown = show
+            setNavVisible(show, true)
+          },
+        })
+      } else if (navEl && studioEl) {
+        ScrollTrigger.create({
+          trigger: studioEl,
+          start: "top 86%",
+          onEnter: () => setNavVisible(true),
+          onLeaveBack: () => setNavVisible(false),
+        })
+      }
 
       gsap.utils
         .toArray<HTMLElement>(".animate-on-scroll")
@@ -151,6 +257,10 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
             },
           )
         })
+
+      return () => {
+        removeTicker?.()
+      }
     }, containerRef)
 
     return () => {
@@ -168,7 +278,7 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
 
   return (
     <main ref={containerRef} className="relative z-10 w-full bg-background">
-      {/* MINIMAL TOP NAVIGATION */}
+      {/* MINIMAL TOP NAVIGATION (Hidden Over First-Screen Video, Slides In On Scroll) */}
       <nav className="hero-navbar pointer-events-none fixed top-0 left-0 z-50 w-full border-b border-card-border/75 bg-background/90 backdrop-blur-md opacity-0">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
           <Link href="/" className="pointer-events-auto flex items-center gap-2.5">
@@ -229,59 +339,29 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
         </div>
       </nav>
 
-      {/* ARCHITECTURAL EDITORIAL HERO */}
-      <section className="relative overflow-x-clip pt-24 pb-10 lg:pt-28 lg:pb-14">
-        {/* Soft warm radial dot grid fading smoothly at perimeter */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-60"
-          style={{
-            backgroundImage: "radial-gradient(#e4dfd3 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-            maskImage:
-              "radial-gradient(ellipse 85% 75% at 50% 35%, rgba(0,0,0,0.9) 20%, transparent 100%)",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 85% 75% at 50% 35%, rgba(0,0,0,0.9) 20%, transparent 100%)",
-          }}
-        />
-
-        <div className="relative z-10 mx-auto max-w-6xl px-6">
-          {/* Clean Centered Editorial Hero Header Aligned With Navbar Pill & Player */}
-          <div className="hero-stagger mx-auto mb-8 max-w-3xl text-center">
-            <h1 className="mb-4 text-4xl font-black leading-[1.03] tracking-[-0.038em] text-stone-900 sm:text-5xl lg:text-[62px]">
-              From job post to{" "}
-              <span className="text-orange">recruiter inbox.</span>
-            </h1>
-
-            <p className="mx-auto mb-6 max-w-2xl text-base leading-relaxed text-stone-600 sm:text-[17px]">
-              Drop hiring screenshots, PDFs or raw posts. Match your best role,
-              attach role-specific resumes and send straight from Gmail.
-            </p>
-
-            <div className="flex justify-center">
-              <Link
-                href="/dashboard"
-                className="group inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange px-7 text-sm font-bold text-stone-50! shadow-md shadow-orange/20 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-105"
-              >
-                Open Workspace
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Cohesive Light-Editorial Walkthrough Player Aligned To Container Grid */}
-          <div className="relative mt-2">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-x-6 -top-6 -bottom-8 opacity-75"
-              style={{
-                background:
-                  "radial-gradient(ellipse 68% 55% at 50% 45%, rgba(249,115,22,0.09), transparent 72%)",
-              }}
+      {/* FIRST SCREEN: EDGE-TO-EDGE FULLSCREEN VIDEO THAT SHRINKS INTO FRAMED CARD ON SCROLL */}
+      <section
+        ref={videoSectionRef}
+        className="relative w-full overflow-x-clip bg-background md:h-[185vh]"
+      >
+        <div className="relative flex w-full items-center justify-center md:sticky md:top-0 md:h-dvh md:overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-50"
+            style={{
+              backgroundImage: "radial-gradient(#e4dfd3 1px, transparent 1px)",
+              backgroundSize: "24px 24px",
+            }}
+          />
+          <div
+            ref={videoFrameRef}
+            className="relative z-10 flex w-full flex-col overflow-hidden border border-transparent bg-card will-change-transform md:h-full"
+          >
+            <WalkthroughVideo
+              autoStart={isPreloaderDone}
+              fillViewport
+              onExplore={() => scrollToSection("studio")}
             />
-            <div className="relative z-10">
-              <WalkthroughVideo autoStart={isPreloaderDone} />
-            </div>
           </div>
         </div>
       </section>
@@ -289,7 +369,7 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
       {/* DEDICATED INTERACTIVE WORKFLOW SIMULATOR SECTION */}
       <section
         id="studio"
-        className="animate-on-scroll scroll-mt-20 bg-background px-6 pt-10 pb-16 lg:pt-14 lg:pb-20"
+        className="animate-on-scroll scroll-mt-20 bg-background px-6 pt-14 pb-16 lg:pt-18 lg:pb-20"
       >
         <div className="mx-auto max-w-6xl">
           <div className="mb-8">
