@@ -1,13 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import {
-  ArrowRight,
-  FileText,
-  Mail,
-  Send,
-  Target,
-} from "lucide-react"
+import { ArrowRight, Send } from "lucide-react"
 import { useCallback, useEffect, useRef, useState } from "react"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
@@ -18,6 +12,7 @@ import SmoothScroller from "@/components/SmoothScroller"
 import AIModelsShowcase from "@/components/landing/AIModelsShowcase"
 import AnalyticsShowcase from "@/components/landing/AnalyticsShowcase"
 import FooterWordmark from "@/components/landing/FooterWordmark"
+import PipelineFlowShowcase from "@/components/landing/PipelineFlowShowcase"
 import Preloader from "@/components/landing/Preloader"
 import StudioDemo from "@/components/landing/StudioDemo"
 import WalkthroughVideo from "@/components/landing/WalkthroughVideo"
@@ -313,81 +308,8 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
       {/* 5-PROVIDER AI ENGINE + ACTIVE MODELS & LOGOS */}
       <AIModelsShowcase />
 
-      {/* CONCISE PIPELINE ARCHITECTURE STRIP */}
-      <section
-        id="flow"
-        className="animate-on-scroll scroll-mt-20 bg-background px-6 py-16 lg:py-20"
-      >
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-10">
-            <p className="mb-2 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
-              End-to-End Flow
-            </p>
-            <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 md:text-4xl">
-              Built to go from post to inbox without friction.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-            <div className="rounded-2xl border border-card-border bg-card p-6 shadow-xs">
-              <div className="mb-4 flex items-center justify-between">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <FileText className="h-5 w-5" />
-                </span>
-                <span className="font-mono text-xs text-stone-400">
-                  CAPTURE
-                </span>
-              </div>
-              <h3 className="mb-2 text-lg font-bold text-stone-900">
-                Screenshots, PDFs, Raw Posts or Manual
-              </h3>
-              <p className="text-sm leading-relaxed text-stone-600">
-                Upload PDFs or job screenshots for OCR, paste raw posts with an
-                interactive Combine toggle or add contacts manually with instant
-                domain MX validation.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-card-border bg-card p-6 shadow-xs">
-              <div className="mb-4 flex items-center justify-between">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange/12 text-orange">
-                  <Target className="h-5 w-5" />
-                </span>
-                <span className="font-mono text-xs text-stone-400">
-                  ROLE MATCH
-                </span>
-              </div>
-              <h3 className="mb-2 text-lg font-bold text-stone-900">
-                Role &amp; Recruiter Resolution
-              </h3>
-              <p className="text-sm leading-relaxed text-stone-600">
-                Picks the single best role for your profile on multi-role posts,
-                preserves explicit job titles and falls back cleanly to Hiring
-                Team when a contact name is uncertain.
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-card-border bg-card p-6 shadow-xs">
-              <div className="mb-4 flex items-center justify-between">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-success/10 text-success">
-                  <Mail className="h-5 w-5" />
-                </span>
-                <span className="font-mono text-xs text-stone-400">
-                  DELIVER
-                </span>
-              </div>
-              <h3 className="mb-2 text-lg font-bold text-stone-900">
-                Templates, Paced Send &amp; Analytics
-              </h3>
-              <p className="text-sm leading-relaxed text-stone-600">
-                Reuses matching Settings templates at zero AI cost, attaches
-                role-specific PDFs, sends paced Gmail batches safely and tracks
-                velocity in Analytics.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* ANIMATED 3-STAGE PIPELINE FLOW */}
+      <PipelineFlowShowcase />
 
       {/* CAMPAIGN ANALYTICS VELOCITY, ROLE MIX & PDF REPORTS */}
       <AnalyticsShowcase />
