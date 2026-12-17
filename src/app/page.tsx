@@ -14,39 +14,9 @@ import AnalyticsShowcase from "@/components/landing/AnalyticsShowcase"
 import FooterWordmark from "@/components/landing/FooterWordmark"
 import PipelineFlowShowcase from "@/components/landing/PipelineFlowShowcase"
 import Preloader from "@/components/landing/Preloader"
+import StandardsShowcase from "@/components/landing/StandardsShowcase"
 import StudioDemo from "@/components/landing/StudioDemo"
 import WalkthroughVideo from "@/components/landing/WalkthroughVideo"
-
-const CRAFT_LEDGER: readonly {
-  tag: string
-  title: string
-  detail: string
-}[] = [
-    {
-      tag: "01 · LENGTH & VOICE",
-      title: "Concise pitches under 150 words",
-      detail:
-        "Generated drafts follow a direct hook, proof, flexible assessment CTA and signature in plain ASCII English with natural salutations instead of robotic Hiring Team greetings.",
-    },
-    {
-      tag: "02 · CLEAN EXTRACTION",
-      title: "Prompt guardrails and identity checks",
-      detail:
-        "System instructions ban semicolons and em dashes without post-hoc rewrites, while extraction ignores bare skill bullets and never guesses names from free webmail handles.",
-    },
-    {
-      tag: "03 · MODEL RELIABILITY",
-      title: "5-Provider cascade with live free sync",
-      detail:
-        "Routes across OpenRouter (auto-syncing active zero-cost :free models with 404 eviction and minimal reasoning), Cohere, Groq, Gemini and Mistral.",
-    },
-    {
-      tag: "04 · SENDING & TRACKING",
-      title: "Zero-cost templates and paced Gmail",
-      detail:
-        "Exact role matches reuse saved Settings templates without AI calls, attach role-specific PDFs, enforce idempotency locks and chart delivery velocity in Analytics.",
-    },
-  ]
 
 export default function LandingPage() {
   const [isPreloaderDone, setIsPreloaderDone] = useState(false)
@@ -394,66 +364,8 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
       {/* CAMPAIGN ANALYTICS VELOCITY, ROLE MIX & PDF REPORTS */}
       <AnalyticsShowcase />
 
-      {/* LIGHT-CONSISTENT ENGINEERING SPEC LEDGER */}
-      <section
-        id="craft"
-        className="animate-on-scroll scroll-mt-20 relative overflow-hidden bg-background px-6 pt-16 pb-8 text-stone-900"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-55"
-          style={{
-            backgroundImage: "radial-gradient(#e4dfd3 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-            maskImage:
-              "radial-gradient(ellipse 85% 75% at 50% 50%, rgba(0,0,0,0.8) 20%, transparent 100%)",
-            WebkitMaskImage:
-              "radial-gradient(ellipse 85% 75% at 50% 50%, rgba(0,0,0,0.8) 20%, transparent 100%)",
-          }}
-        />
-
-        <div className="relative z-10 mx-auto max-w-6xl">
-          <div className="mb-12 max-w-2xl">
-            <p className="mb-3 font-mono text-xs font-bold uppercase tracking-[0.18em] text-orange">
-              Engineering Discipline
-            </p>
-            <h2 className="text-3xl font-extrabold tracking-tight text-stone-900 md:text-5xl">
-              Designed to respect the recruiter&apos;s inbox and your own.
-            </h2>
-          </div>
-
-          <div className="divide-y divide-card-border rounded-2xl border border-card-border bg-card px-6 shadow-xs sm:px-8">
-            {CRAFT_LEDGER.map((row) => (
-              <div
-                key={row.tag}
-                className="grid grid-cols-1 gap-3 py-6 md:grid-cols-12 md:items-center md:gap-8"
-              >
-                <span className="font-mono text-xs font-bold tracking-wider text-orange md:col-span-3">
-                  {row.tag}
-                </span>
-                <h3 className="text-lg font-bold text-stone-900 md:col-span-4">
-                  {row.title}
-                </h3>
-                <p className="text-sm leading-relaxed text-stone-600 md:col-span-5">
-                  {row.detail}
-                </p>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-stone-500">
-              Own your MongoDB, LLM provider keys &amp; Gmail OAuth
-            </p>
-            <Link
-              href="/dashboard"
-              className="inline-flex items-center gap-2 rounded-xl bg-orange px-5 py-3 text-sm font-bold text-white! transition-all hover:brightness-105"
-            >
-              Open Workspace <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* INTERACTIVE 2x2 OUTREACH STANDARDS GRID */}
+      <StandardsShowcase />
 
       {/* EDITORIAL ARCHITECTURAL WORDMARK FOOTER */}
       <FooterWordmark />
