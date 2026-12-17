@@ -40,10 +40,10 @@ const STANDARD_RULES: readonly StandardRule[] = [
     num: "03",
     tag: "EASY NEXT STEPS",
     title: "Never pushes a rushed call",
-    avoid: "Rigid \"Can we do a 15-min call?\" asks",
-    enforce: "Invites a quick chat or technical task",
+    avoid: "Rigid \"15-min call\" asks or assuming a test",
+    enforce: "Ready to move forward with any next steps",
     summary:
-      "Matches how hiring teams move first, making it comfortable to reply with an interview invite or coding challenge.",
+      "Lets hiring teams reply cleanly with whichever stage comes first, from a quick intro chat to an interview or task.",
   },
   {
     num: "04",

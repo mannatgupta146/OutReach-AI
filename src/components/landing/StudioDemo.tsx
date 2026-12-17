@@ -173,8 +173,8 @@ function analyzeDescription(
     : `I noticed ${company} is hiring ${article} ${matchedRole} and wanted to reach out directly. ${proof}`
 
   const closing = isDirect
-    ? "I have attached my resume and would welcome the opportunity to discuss your team goals or complete an initial technical assessment. Would you be open to exploring next steps?"
-    : `I have attached my resume and would welcome the opportunity to discuss how my background fits ${company} or complete an initial technical assessment. Would you be open to exploring next steps?`
+    ? "I have attached my resume and am ready to move forward with any next steps. Would you be open to connecting?"
+    : `I have attached my resume and would welcome contributing to ${company}. Would you be open to moving forward with next steps?`
 
   return {
     recruiter,

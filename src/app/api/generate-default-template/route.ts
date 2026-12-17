@@ -111,18 +111,22 @@ Write a clean, high-converting cold email pitching a recruiter for a ${category}
 INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
-3. Open paragraph 1 with direct interest in the target role at [Company]. Do NOT open with degree recitals or generic student bios (NEVER write "I am a B.E. CSE graduate..."). Frame candidate technical strengths directly around what they build.
-4. Write exactly TWO short paragraphs with clear double line breaks (\n\n) between greeting, paragraph 1, paragraph 2, and signature block. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
-   CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
+3. Open paragraph 1 with direct interest in the target role at [Company]. Do NOT open with degree recitals or generic student bios (NEVER write "I am a B.E. CSE graduate..."). Focus on concrete experience, relevant projects and the top 3-4 role-relevant tools/skills without dumping the entire bio stack.
+4. STRICT WORD LIMIT & 2-PARAGRAPH STRUCTURE (MANDATORY):
+   - Write EXACTLY TWO body paragraphs separated by double line breaks (\n\n): Greeting -> Paragraph 1 -> Paragraph 2 -> Signature block. NEVER add a 3rd body paragraph or merge them into one long block.
+   - Keep the combined word count of Paragraph 1 + Paragraph 2 strictly between 80 and 100 words total (excluding greeting and signature block).
+   - Paragraph 1 (LONGER — 55-68 words, 2-3 sentences): Tell your story for the role — state direct interest and showcase your strongest relevant experience, achievements and 3-4 core technical skills.
+   - Paragraph 2 (SHORTER — 25-32 words, 1-2 sentences): Act strictly as a crisp closing and ask — one brief closing fit statement plus an open-ended next-steps question letting them know you are ready for any stage in their process. Keep Paragraph 2 noticeably shorter than Paragraph 1.
+   CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule, and should avoid assuming every role starts with a technical assessment.
    ❌ FORBIDDEN: "15-minute call", "quick 15-minute call", "quick call", "quick chat", "30-minute call", "call next week", "schedule a call", "meetup".
-   ✅ REQUIRED: "Would you be open to exploring next steps or completing an initial technical assessment?"
+   ✅ REQUIRED: "Would you be open to exploring next steps?" or "I am ready to move forward with any next steps. Would you be open to connecting?"
 5. Use standard hyphens (-) only.
    STRICT NO-SEMICOLON RULE (ZERO SEMICOLONS PERMITTED): NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses or sentences with semicolons.
    CRITICAL: You must NEVER join the second paragraph value proposition to the call to action with a semicolon (;).
    ❌ FORBIDDEN: "...adapts to each visitor; would you be open to a call...?"
    ❌ FORBIDDEN: "...deliver high-impact features; could we connect...?"
    ✅ REQUIRED: The value proposition statement MUST end with a standard period (.). The call to action question MUST begin as a separate sentence with a capital letter:
-   "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"
+   "...adapts to each visitor. Would you be open to exploring next steps in your hiring process?"
    STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
 6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
 7. Your response MUST start directly with "Subject: ${category} Role - ${signatureName}" followed by the email. Do not output any notes or commentary.
@@ -133,9 +137,9 @@ Subject: ${category} Role Opportunity - ${signatureName}
 
 Hi [Recruiter Name],
 
-I am a candidate specializing in ${category} with a strong background in software engineering, modern frameworks and building scalable web applications.
+I am reaching out to express my direct interest in the ${category} role at [Company]. Across six months of hands-on internships and production builds, I have engineered scalable applications, automated core workflows and shipped AI-powered tools with TypeScript, Python, React and Docker. My work consistently focuses on clean execution, fault-tolerant APIs and measurable system reliability.
 
-At [Company], I can help optimize backend systems, scale infrastructure and deliver high-impact features. Would you be open to exploring next steps or completing an initial technical assessment?
+At [Company], I would welcome contributing immediately to your engineering roadmap and product quality. Would you be open to exploring next steps in your hiring process?
 
 ${signatureBlock}`;
 
@@ -148,7 +152,7 @@ ${signatureBlock}`;
 
       if (!raw || !raw.trim()) {
         const fallbackSubject = `${category} Role Opportunity - ${signatureName}`;
-        const fallbackTemplate = `Hi [Recruiter Name],\n\nHope you're well. I'm reaching out to express my strong interest in ${category} engineering opportunities at [Company].\n\nWith solid technical experience and expertise tailored for ${category} roles, I am confident in bringing immediate value to your engineering team. Would you be open to exploring next steps or completing an initial technical assessment?\n\n${signatureBlock}`;
+        const fallbackTemplate = `Hi [Recruiter Name],\n\nHope you're well. I'm reaching out to express my strong interest in ${category} engineering opportunities at [Company].\n\nWith solid technical experience and expertise tailored for ${category} roles, I am ready to bring immediate value to your engineering team. Would you be open to exploring next steps in your hiring process?\n\n${signatureBlock}`;
         return NextResponse.json({ subject: cleanGeneratedEmailText(fallbackSubject), template: cleanGeneratedEmailText(fallbackTemplate), bioHook: cleanGeneratedEmailText(fallbackTemplate) });
       }
 
@@ -203,18 +207,22 @@ Write a clean, professional default cold email template for this candidate pitch
 INSTRUCTIONS:
 1. Write flowing prose paragraphs ONLY. Do NOT use bullet points, asterisks (*), markdown bold (**), or attribute labels (such as "Degree:", "Skills:", "Key achievements:").
 2. Use exact placeholders [Recruiter Name] and [Company].
-3. Open paragraph 1 with direct interest in the target role at [Company]. Do NOT open with degree recitals or generic student bios (NEVER write "I am a B.E. CSE graduate..."). Frame candidate technical strengths directly around what they build.
-4. Write exactly TWO short paragraphs with clear double line breaks (\n\n) between greeting, paragraph 1, paragraph 2, and signature block. End paragraph 2 with a polite, flexible call to action asking to explore next steps or an initial technical assessment.
-   CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
+3. Open paragraph 1 with direct interest in the target role at [Company]. Do NOT open with degree recitals or generic student bios (NEVER write "I am a B.E. CSE graduate..."). Focus on concrete experience, relevant projects and the top 3-4 role-relevant tools/skills without dumping the entire bio stack.
+4. STRICT WORD LIMIT & 2-PARAGRAPH STRUCTURE (MANDATORY):
+   - Write EXACTLY TWO body paragraphs separated by double line breaks (\n\n): Greeting -> Paragraph 1 -> Paragraph 2 -> Signature block. NEVER add a 3rd body paragraph or merge them into one long block.
+   - Keep the combined word count of Paragraph 1 + Paragraph 2 strictly between 80 and 100 words total (excluding greeting and signature block).
+   - Paragraph 1 (LONGER — 55-68 words, 2-3 sentences): Tell your story for the role — state direct interest and showcase your strongest relevant experience, achievements and 3-4 core technical skills.
+   - Paragraph 2 (SHORTER — 25-32 words, 1-2 sentences): Act strictly as a crisp closing and ask — one brief closing fit statement plus an open-ended next-steps question letting them know you are ready for any stage in their process. Keep Paragraph 2 noticeably shorter than Paragraph 1.
+   CRITICAL CTA CONSTRAINT: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule, and should avoid assuming every role starts with a technical assessment.
    ❌ FORBIDDEN: "15-minute call", "quick 15-minute call", "quick call", "quick chat", "30-minute call", "call next week", "schedule a call", "meetup".
-   ✅ REQUIRED: "Would you be open to exploring next steps or completing an initial technical assessment?"
+   ✅ REQUIRED: "Would you be open to exploring next steps?" or "I am ready to move forward with any next steps. Would you be open to connecting?"
 5. Use standard hyphens (-) only.
    STRICT NO-SEMICOLON RULE (ZERO SEMICOLONS PERMITTED): NEVER use semicolons (;) anywhere in the subject or body. Do not join clauses or sentences with semicolons.
    CRITICAL: You must NEVER join the second paragraph value proposition to the call to action with a semicolon (;).
    ❌ FORBIDDEN: "...adapts to each visitor; would you be open to a call...?"
    ❌ FORBIDDEN: "...deliver high-impact features; could we connect...?"
    ✅ REQUIRED: The value proposition statement MUST end with a standard period (.). The call to action question MUST begin as a separate sentence with a capital letter:
-   "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"
+   "...adapts to each visitor. Would you be open to exploring next steps in your hiring process?"
    STRICT NO-COMMA BEFORE "AND" / "BUT" RULE: Do not use commas before "and" or "but" (no Oxford commas). For example, write "Kubernetes and AI/LLM" never "Kubernetes, and AI/LLM".
 6. STRICT PLAIN ASCII ENGLISH: Write in standard plain ASCII English without any accented characters or diacritics (e.g. write "resume" instead of "résumé").
 7. Your response MUST start directly with "Subject: ${targetRoleName} Opportunity - ${signatureName}" followed by the email. Do not output any notes or commentary.
@@ -225,9 +233,9 @@ Subject: ${targetRoleName} Opportunity - ${signatureName}
 
 Hi [Recruiter Name],
 
-I am a candidate specializing in ${targetRoleName} with experience building scalable applications and reliable software solutions.
+I am writing to express my interest in the ${targetRoleName} role at [Company]. Across engineering internships and full-stack builds, I have developed scalable web applications, resilient REST APIs and automated workflows using Next.js, Node.js, Python and PostgreSQL. I enjoy solving complex backend bottlenecks and building reliable software that performs cleanly under real production workloads.
 
-At [Company], I can help deliver impactful features and drive engineering efficiency. Would you be open to exploring next steps or completing an initial technical assessment?
+I look forward to bringing this hands-on execution and ownership mindset to your team at [Company]. Would you be open to exploring next steps in your hiring process?
 
 ${defaultSignatureBlock}`;
 

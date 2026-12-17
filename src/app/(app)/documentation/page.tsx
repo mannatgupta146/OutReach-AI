@@ -806,7 +806,7 @@ MISTRAL_MODEL=mistral-medium-latest`;
                     <div className="space-y-2 text-stone-650 leading-relaxed font-sans">
                       <p>Hi [Recruiter Name],</p>
                       <p>I noticed your team is looking for a [Role Name] at [Company] and wanted to reach out. My background spans scalable full-stack web systems, cloud APIs and production TypeScript tooling.</p>
-                      <p>Previously I reduced query latency by 30% across high-traffic services and shipped end-to-end product features. I would welcome the opportunity to discuss how my background fits your team or complete an initial technical assessment. Would you be open to exploring next steps?</p>
+                      <p>Previously I reduced query latency by 30% across high-traffic services and shipped end-to-end product features. I am ready to move forward with any next steps. Would you be open to connecting?</p>
                       <p>Best regards,<br />[Your Name]<br /><br />[Phone Number]<br /><br />[Signature Links]</p>
                     </div>
                   </div>

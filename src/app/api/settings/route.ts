@@ -30,13 +30,42 @@ const resolveTemplateCreatedAt = (t: any, fallbackDate?: Date | string): string 
   return '';
 };
 
-const sortTemplatesNewestFirst = (templates: any[]) => {
-  return [...templates].sort((a, b) => {
-    const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-    const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-    return tb - ta;
-  });
+const resolveTemplateUpdatedAt = (t: any): string => {
+  if (t?.updatedAt) {
+    const parsed = new Date(t.updatedAt);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return '';
 };
+
+const getTemplateActivityMs = (t: any): number => {
+  const primary = t?.updatedAt || t?.createdAt;
+  if (primary) {
+    const ms = new Date(primary).getTime();
+    if (!Number.isNaN(ms)) return ms;
+  }
+  return 0;
+};
+
+const sortTemplatesNewestFirst = (templates: any[]) => {
+  return [...templates].sort((a, b) => getTemplateActivityMs(b) - getTemplateActivityMs(a));
+};
+
+const serializeResumeTemplates = (templates: any[], fallbackDate?: Date | string) =>
+  sortTemplatesNewestFirst(
+    (templates || []).map((t: any) => ({
+      id: t.id || t._id?.toString(),
+      name: t.name,
+      roleCategory: t.roleCategory,
+      subject: t.subject || '',
+      template: t.template || t.bioHook || '',
+      resumeName: t.resumeName,
+      hasResume: !!t.resumeBase64,
+      bioHook: t.bioHook || t.template || '',
+      createdAt: resolveTemplateCreatedAt(t, fallbackDate),
+      updatedAt: resolveTemplateUpdatedAt(t),
+    }))
+  );
 
 // GET: Fetch candidate settings/profile
 export async function GET() {
@@ -73,19 +102,7 @@ export async function GET() {
       links: profile.links || [],
       resumeName: profile.resumeName,
       hasResume: !!profile.resumeBase64,
-      resumeTemplates: sortTemplatesNewestFirst(
-        (profile.resumeTemplates || []).map((t: any) => ({
-          id: t.id || t._id?.toString(),
-          name: t.name,
-          roleCategory: t.roleCategory,
-          subject: t.subject || '',
-          template: t.template || t.bioHook || '',
-          resumeName: t.resumeName,
-          hasResume: !!t.resumeBase64,
-          bioHook: t.bioHook || t.template || '',
-          createdAt: resolveTemplateCreatedAt(t, profile.createdAt)
-        }))
-      ),
+      resumeTemplates: serializeResumeTemplates(profile.resumeTemplates || [], profile.createdAt),
       defaultSubject: profile.defaultSubject || '',
       defaultTemplate: profile.defaultTemplate || '',
       authProvider: profile.authProvider || (process.env.SMTP_PASS ? 'smtp' : 'google'),
@@ -155,7 +172,8 @@ export async function POST(req: NextRequest) {
             subject: stripPreConjunctionCommas(t.subject || ''),
             template: deduplicateEmailBody(t.template || t.bioHook || ''),
             bioHook: deduplicateEmailBody(t.bioHook || t.template || ''),
-            createdAt: resolveTemplateCreatedAt(t) || new Date().toISOString()
+            createdAt: resolveTemplateCreatedAt(t) || new Date().toISOString(),
+            updatedAt: resolveTemplateUpdatedAt(t),
           }))
         );
       } catch (err) {
@@ -188,19 +206,7 @@ export async function POST(req: NextRequest) {
         links: profile.links,
         resumeName: profile.resumeName,
         hasResume: !!profile.resumeBase64,
-        resumeTemplates: sortTemplatesNewestFirst(
-          (profile.resumeTemplates || []).map((t: any) => ({
-            id: t.id || t._id?.toString(),
-            name: t.name,
-            roleCategory: t.roleCategory,
-            subject: t.subject || '',
-            template: t.template || t.bioHook || '',
-            resumeName: t.resumeName,
-            hasResume: !!t.resumeBase64,
-            bioHook: t.bioHook || t.template || '',
-            createdAt: resolveTemplateCreatedAt(t, profile.createdAt)
-          }))
-        ),
+        resumeTemplates: serializeResumeTemplates(profile.resumeTemplates || [], profile.createdAt),
         defaultSubject: profile.defaultSubject || '',
         defaultTemplate: profile.defaultTemplate || '',
         authProvider: profile.authProvider || (process.env.SMTP_PASS ? 'smtp' : 'google'),

@@ -251,18 +251,19 @@ YOUR TASKS:
    - Lead Name vs Email Greeting:
      - In the JSON output "name" field, extract ONLY an individual human name explicitly named in the context (inferring from separated email prefixes like "jane.doe@" ONLY on corporate/company domains—NEVER guess from @gmail.com / @yahoo.com / free email handles when unstated in text), or use "Hiring Team" when no personal name exists. Never put team/department designations like "Talent Acquisition Team" or "Recruitment Team" as a personal name.
      - CRITICAL SALUTATION CONSTRAINT: NEVER start the email body with "Hi Hiring Team,", "Dear Hiring Team,", "Hi Talent Acquisition Team,", "Hi Recruitment Team,", "Hi HR Team,", or any organizational/team greeting. If a recruiter's personal name is available (e.g. "Prabal", "Aqsa"), greet them by first name ("Hi [Name],"). If NO personal recruiter name is known (or if Lead Name is a team/department designation such as "Hiring Team", "Talent Acquisition Team", or "Not provided"), open the email body naturally with "Hi there," or "Hello,".
-2. Write a short, punchy cold outreach email (50-80 words max) pitching the candidate specifically for the Target Job Role with these strict rules:
+2. Write a sharp, well-paced cold outreach email (strictly 80-100 words across the TWO body paragraphs combined, excluding greeting and signature) pitching the candidate specifically for the Target Job Role with these strict rules:
 
 WRITING RULES (follow exactly):
 - MANDATORY PARAGRAPH BREAKS WITH DOUBLE NEWLINES (\\n\\n):
   The "body" JSON string value MUST contain escaped double newlines ("\\n\\n") separating each section cleanly:
   1) Greeting line (e.g. "${hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,'}")
   \\n\\n
-  2) Direct hook and relevant technical proof.
+  2) Paragraph 1 (LONGER — 55-65 words, 2-3 sentences): For telling your story — direct hook for the role plus concrete experience, projects and top 3-4 role-relevant tools/skills (never dump the entire bio stack).
   \\n\\n
-  3) Concrete value proposition and flexible call to action.
+  3) Paragraph 2 (SHORTER — 25-35 words, 1-2 sentences): Crisp closing and asking — brief closing value tie-in, resume attachment note and flexible call-to-action question. Keep Paragraph 2 clearly shorter than Paragraph 1.
   \\n\\n
   4) Exact candidate signature block with clean line breaks.
+  NEVER write a 3rd body paragraph or merge Paragraph 1 and Paragraph 2 into one long paragraph.
   ❌ STRICTLY FORBIDDEN: Outputting labels or section headers like "Paragraph 1:", "Paragraph 2:", "Hook:", "Value Prop:", "Body:", or "Subject:" inside the email body. Output pure, natural email text only.
   ❌ STRICTLY FORBIDDEN: Writing in any language other than English. Strictly no Chinese (CJK), Cyrillic, or non-English characters or apologies.
   ❌ STRICTLY FORBIDDEN: Writing the entire email as a single continuous block of text or merging paragraphs without "\\n\\n".
@@ -275,22 +276,22 @@ WRITING RULES (follow exactly):
   CRITICAL SUBJECT LINE CONSTRAINTS:
   - NEVER prepend field labels like "Role - ", "Role: ", "Position - ", "Job Title: " (NEVER write "Role - Software Engineer", write "Software Engineer").
   - NEVER include trailing hiring noise, joining tags, or employment metadata (NEVER write "- Entry Level Role", "- Immediate Joiner").
-  - If the role contains a specialization track, format it cleanly in parentheses (e.g. "Engineering Intern (Applied AI Agents) at Karvo - ${candidateName}"), NEVER with multiple confusing hyphens.
+  - If the role contains a specialization track, format it cleanly in parentheses (e.g. "Engineering Intern (Applied AI Agents) at Acme Corp - ${candidateName}"), NEVER with multiple confusing hyphens.
   - CRITICAL: NEVER use a different role title or the candidate's personal bio role in the subject line. You MUST use "${tplRole}".
 - MULTI-ROLE CONTEXT ALIGNMENT: If the Recruiter / Job Context lists multiple open positions or vacancies, pitch specifically for "${tplRole}", which is the optimal matched role for this candidate. Do NOT pitch for unrelated or secondary roles mentioned in the context.
 - INTELLIGENT SENIORITY & LEVEL ADAPTATION: Dynamically detect the seniority level and role track (e.g. Trainee, Intern, Junior, Associate, Mid-level, Senior, Lead, Architect, Director) directly from the Target Job Role ("${tplRole}") and Context. Tailor the tone and positioning accordingly: for Trainee or Intern roles, emphasize rapid learning speed, foundational technical rigor, and eagerness to contribute; for Junior/Associate roles, highlight hands-on development capability and agility; for Senior/Lead roles, emphasize technical ownership, scalable architecture, and leadership.
 - DYNAMIC ROLE ADAPTATION: Adapt the candidate description and key skills dynamically to fit the target job role context. For example, if the candidate's bio describes them as a "Full Stack Developer" but the recruiter's target role is something else like a "Forward Deployed Engineer", "Solution Architect", or "Integration Engineer", translate and frame the candidate's experience and description to directly address the requirements of that target role.
-- SELECTIVE TECH STACK: Only mention specific programming languages, frameworks, or tech stack details if they are directly relevant to the target job/company context described. Do NOT automatically dump the candidate's entire tech stack if it's not requested or relevant to the context. Keep tech mentions focused and sparse.
+- SELECTIVE TECH STACK (MAX 3-4 TOOLS): Highlight ONLY 3-4 specific programming languages, frameworks or tools directly relevant to the target job/company context. NEVER dump the candidate's full resume tech stack or list 6+ tools in one sentence.
 - STRICT DASH RULE: DO NOT use em dashes (—) or en dashes (–) anywhere in the email or subject line. ONLY use a standard keyboard hyphen (-) or commas. Example subject: "Application - Mannat Gupta", NEVER "Application – Mannat Gupta".
 - STRICT NO-SEMICOLON RULE (ZERO SEMICOLONS PERMITTED): NEVER use semicolons (;) anywhere in the subject line or email body. Do not join compound clauses or sentences with semicolons. CRITICAL: You must NEVER join the second paragraph value proposition to the call to action with a semicolon (;).
   ❌ FORBIDDEN: "...adapts to each visitor; would you be open to a call...?"
   ❌ FORBIDDEN: "...deliver high-impact features; could we connect...?"
   ✅ REQUIRED: The value proposition statement MUST end with a standard period (.). The call to action question MUST begin as a separate sentence with a capital letter:
-  "...adapts to each visitor. Would you be open to exploring next steps or completing an initial technical assessment?"
+  "...adapts to each visitor. Would you be open to exploring next steps in your hiring process?"
 - STRICT PLAIN ASCII ENGLISH RULE: Write exclusively in standard plain ASCII English. Strictly no foreign characters, Cyrillic, Chinese, CJK or non-English text anywhere in the subject or body. NEVER use accented letters, acute marks, or diacritics anywhere in the subject or body (e.g. write "resume" NEVER "résumé", "role" NEVER "rôle", "facade" NEVER "façade", "naive" NEVER "naïve", "cafe" NEVER "café"). All text must be pure standard ASCII English.
 - STRICT NO-COMMA BEFORE "AND" / "BUT" RULE (ZERO OXFORD COMMAS): NEVER put a comma before "and" or "but" anywhere in the email body or subject line. For example, write "Kubernetes and AI/LLM" (NEVER "Kubernetes, and AI/LLM"), write "Python, Go and AWS" (NEVER "Python, Go, and AWS"), write "challenging but exciting" (NEVER "challenging, but exciting"). Strip out any comma before "and" or "but" from candidate bio or context.
-- CALL TO ACTION (NO TIME LIMITS & NO DIRECT CALL DEMANDS): Conclude the second body paragraph with a polite, flexible call to action asking about next steps, mutual fit, or an initial technical assessment/coding test.
-  CRITICAL: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule.
+- CALL TO ACTION (NO TIME LIMITS, NO RIGID CALLS, NO ASSUMED STAGE): Conclude the second body paragraph with a polite, confident close letting the recruiter know the candidate is ready for any next steps in their process without demanding a timed meeting or assuming a specific interview/test stage. Avoid deferential phrasing like "whatever works best for you" or "for your team".
+  CRITICAL: Recruiter outreach must NEVER request a phone call, video chat, or meeting with a fixed duration or schedule, and should avoid assuming every role starts with a technical assessment.
   ❌ FORBIDDEN PHRASES (STRICTLY PROHIBITED):
   - "15-minute call"
   - "quick 15-minute call"
@@ -302,21 +303,21 @@ WRITING RULES (follow exactly):
   - "hop on a call"
   - "schedule a call"
   - "meetup"
-  Recruiter outreach often leads to asynchronous reviews, portfolio evaluations, or initial technical assessments before any phone call.
+  Hiring teams move differently across roles, so keep the closing open and flexible so any reply path feels natural.
   ✅ REQUIRED EXAMPLES:
-  - "Would you be open to exploring next steps or completing an initial technical assessment?"
-  - "Would you be open to exploring next steps or discussing how my background fits your team?"
+  - "Would you be open to exploring next steps in your hiring process?"
+  - "I am ready to move forward with any next steps. Would you be open to connecting?"
 - PARAGRAPH 2 STRUCTURE & FORMAT (MANDATORY):
   Paragraph 2 must consist of:
   1) A concrete value statement tailored to the role/company ending with a period (.).
-  2) Followed by a flexible, low-friction call-to-action question ending with a question mark (?).
+  2) Followed by an open, flexible next-steps call-to-action question ending with a question mark (?).
   Example:
-  "At [Company], I can help build responsive interfaces, cut load times and implement scalable features. Would you be open to exploring next steps or completing an initial technical assessment?"
+  "At [Company], I can help build responsive interfaces, cut load times and implement scalable features. Would you be open to exploring next steps in your hiring process?"
 - Write in first-person, natural, human voice. Not robotic or formal.
 - Pitch the candidate specifically for the Target Job Role (e.g. "I am writing to express my interest in the [Target Role] opening"). When a specific verified company name is present, mention it naturally. If no company name is provided (such as freelance work, contract gigs, or stealth initiatives), reference "your team", "your project", or simply "the [Target Role] role" without awkwardly forcing the phrase "your company".
 - Briefly connect the candidate's background to the opportunity's potential needs.
 - State that the resume is attached.
-- Keep it extremely brief and skimmable (50-80 words). STRICT STRUCTURE: 1) Greeting ("Hi [Name]," or "Hi there,"), 2) Exactly two short body paragraphs, and 3) The sign-off block. Use double line breaks (\\n\\n) between all sections.
+- Keep the two body paragraphs strictly 80-100 words total (Paragraph 1 longer at 55-65 words across 2-3 sentences for telling experience and skills; Paragraph 2 shorter at 25-35 words across 1-2 sentences for closing, resume note and asking next steps, excluding greeting and signature). STRICT STRUCTURE: 1) Greeting ("Hi [Name]," or "Hi there,"), 2) Exactly two body paragraphs (Paragraph 1 longer, Paragraph 2 concise closing + ask), and 3) The sign-off block. Use double line breaks (\\n\\n) between all sections.
 - Do NOT include placeholders like [Your Name] or [Position]. Write actual values.
 - STRICT SIGNATURE RULE: You MUST append the following exact signature block at the very end of the email body separated by a double line break (\\n\\n) after the question mark (?). Ensure it is plain text with clean line breaks:
 
@@ -328,7 +329,7 @@ EXAMPLE OF DESIRED JSON FORMATTING (Observe the escaped \\n\\n double newlines i
   "company": "${effectiveCompany || ''}",
   "role": "${tplRole}",
   "subject": "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}",
-  "body": "${hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,'}\\n\\nI noticed ${effectiveCompany || 'your team'} is looking for a ${tplRole}, and I am writing to express my interest in the opening. In my recent work, I have built scalable backend systems and high-throughput APIs using Python.\\n\\nAt ${effectiveCompany || 'your team'}, I can help design reliable data services and reduce endpoint latency. My resume is attached for your review. Would you be open to exploring next steps or completing an initial technical assessment?\\n\\n${signatureBlock.replace(/\r?\n/g, '\\n')}"
+  "body": "${hasPersonalRecruiterName ? `Hi ${displayRecruiterName},` : 'Hi there,'}\\n\\nI noticed ${effectiveCompany || 'your team'} is looking for a ${tplRole}, and I am writing to share how my engineering background aligns with the role. Across recent internships and shipped AI systems, I built resilient backend services, automated data pipelines and full-stack web features using Python, TypeScript and Docker to boost system reliability and delivery speed.\\n\\nAt ${effectiveCompany || 'your team'}, I can help ship core architecture cleanly. My resume is attached for your review. Would you be open to exploring next steps in your hiring process?\\n\\n${signatureBlock.replace(/\r?\n/g, '\\n')}"
 }
 
 Return ONLY valid JSON matching the schema below.`;
@@ -340,7 +341,7 @@ Return ONLY valid JSON matching the schema below.`;
         company: { type: "STRING", minLength: 0, description: "Company Name (or empty string if not provided)" },
         role: { type: "STRING", minLength: 1, description: `Target Job Role: ${tplRole}` },
         subject: { type: "STRING", minLength: 1, description: `Subject line explicitly including "${tplRole}" and "${candidateName}" (e.g. "${tplRole}${effectiveCompany ? ` at ${effectiveCompany}` : ''} - ${candidateName}")` },
-        body: { type: "STRING", minLength: 60, description: "Full email body text. MUST use double newlines (\\n\\n) between salutation, paragraph 1, paragraph 2, and signature block. Strictly ZERO semicolons (;). No commas before 'and' or 'but'. Never start with degree or student bio; open with direct hook for target role. Flexible call to action without time demands." }
+        body: { type: "STRING", minLength: 80, description: "Full email body text. Strictly 80-100 words across EXACTLY two body paragraphs (excluding greeting and signature), separated by \\n\\n. Paragraph 1 longer (55-65 words, 2-3 sentences) telling role fit, experience and 3-4 curated skills; Paragraph 2 shorter (25-35 words, 1-2 sentences) closing, resume note and asking flexible next steps. Zero semicolons (;). No commas before 'and' or 'but'." }
       },
       required: ["name", "company", "role", "subject", "body"]
     };

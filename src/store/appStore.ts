@@ -13,6 +13,7 @@ export interface ResumeTemplate {
   hasResume?: boolean;
   bioHook?: string;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Profile {

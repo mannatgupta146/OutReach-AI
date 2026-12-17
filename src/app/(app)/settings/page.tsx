@@ -366,11 +366,13 @@ function SettingsContent() {
     isDefault?: boolean;
     bioHook?: string;
     createdAt?: string;
+    updatedAt?: string;
   }[]>([]);
 
-  const getTemplateTimestampMs = (tpl: { createdAt?: string; id?: string }): number => {
-    if (tpl.createdAt) {
-      const ms = new Date(tpl.createdAt).getTime();
+  const getTemplateTimestampMs = (tpl: { createdAt?: string; updatedAt?: string; id?: string }): number => {
+    const raw = tpl.updatedAt || tpl.createdAt;
+    if (raw) {
+      const ms = new Date(raw).getTime();
       if (!Number.isNaN(ms)) return ms;
     }
     const idStr = String(tpl.id || '').trim();
@@ -378,21 +380,28 @@ function SettingsContent() {
     return 0;
   };
 
-  const formatTemplateAddedDate = (tpl: { createdAt?: string; id?: string }): string => {
-    const ms = getTemplateTimestampMs(tpl);
+  /**
+   * Formats card activity metadata: shows "Last changed ..." when edited after
+   * creation, or "Added ..." when untouched since initial creation.
+   */
+  const formatTemplateTimestampLabel = (tpl: { createdAt?: string; updatedAt?: string; id?: string }): string => {
+    const updatedMs = tpl.updatedAt ? new Date(tpl.updatedAt).getTime() : NaN;
+    const hasUpdate = !Number.isNaN(updatedMs) && updatedMs > 0;
+    const ms = hasUpdate ? updatedMs : getTemplateTimestampMs(tpl);
     if (!ms) return '';
     const d = new Date(ms);
     const now = new Date();
     const timeStr = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const prefix = hasUpdate ? 'Last changed' : 'Added';
     if (d.toDateString() === now.toDateString()) {
-      return `Added Today, ${timeStr}`;
+      return `${prefix} Today, ${timeStr}`;
     }
     const dateStr = d.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
       ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {})
     });
-    return `Added ${dateStr}, ${timeStr}`;
+    return `${prefix} ${dateStr}, ${timeStr}`;
   };
 
   const sortedResumeTemplates = useMemo(
@@ -675,20 +684,27 @@ function SettingsContent() {
 
     let updatedTemplates;
     if (targetId) {
-      updatedTemplates = resumeTemplates.map((t) =>
-        t.id === targetId
-          ? {
-            ...t,
-            name: finalName,
-            roleCategory: finalCategory,
-            subject: finalSubject,
-            template: finalTemplate,
-            bioHook: finalTemplate,
-            resumeName: resumeFile ? resumeFile.name : t.resumeName || 'Default Resume',
-            createdAt: t.createdAt || (/^\d{13}$/.test(String(t.id)) ? new Date(Number(t.id)).toISOString() : undefined)
-          }
-          : t
-      );
+      const changeIso = new Date().toISOString();
+      updatedTemplates = resumeTemplates.map((t) => {
+        if (t.id !== targetId) return t;
+        const hasChanges =
+          finalName !== (t.name || '').trim() ||
+          finalCategory !== (t.roleCategory || '').trim() ||
+          finalSubject !== (t.subject || '').trim() ||
+          finalTemplate !== (t.template || t.bioHook || '').trim() ||
+          Boolean(resumeFile);
+        return {
+          ...t,
+          name: finalName,
+          roleCategory: finalCategory,
+          subject: finalSubject,
+          template: finalTemplate,
+          bioHook: finalTemplate,
+          resumeName: resumeFile ? resumeFile.name : t.resumeName || 'Default Resume',
+          createdAt: t.createdAt || (/^\d{13}$/.test(String(t.id)) ? new Date(Number(t.id)).toISOString() : undefined),
+          updatedAt: hasChanges ? changeIso : t.updatedAt
+        };
+      });
     } else {
       const nowMs = Date.now();
       updatedTemplates = [
@@ -700,7 +716,8 @@ function SettingsContent() {
           template: finalTemplate,
           resumeName: resumeFile ? resumeFile.name : profile.resumeName || 'Default Resume',
           bioHook: finalTemplate,
-          createdAt: new Date(nowMs).toISOString()
+          createdAt: new Date(nowMs).toISOString(),
+          updatedAt: ''
         },
         ...resumeTemplates
       ];
@@ -1654,7 +1671,7 @@ function SettingsContent() {
                   <div className="space-y-3">
                     {sortedResumeTemplates.map((tpl) => {
                       const isExpanded = expandedTplId === tpl.id;
-                      const addedLabel = formatTemplateAddedDate(tpl);
+                      const timestampLabel = formatTemplateTimestampLabel(tpl);
                       const bodyText = (tpl.template || tpl.bioHook || '').trim();
                       const subjectText =
                         tpl.subject?.trim() ||
@@ -1757,10 +1774,10 @@ function SettingsContent() {
                               <FileText className="w-3 h-3 text-stone-400 shrink-0" />
                               <span className="truncate">{tpl.resumeName || 'Default Resume Attached'}</span>
                             </span>
-                            {addedLabel && (
+                            {timestampLabel && (
                               <span className="inline-flex items-center gap-1 text-stone-400 font-normal shrink-0 ml-auto">
                                 <Clock className="w-3 h-3 shrink-0" />
-                                <span>{addedLabel}</span>
+                                <span>{timestampLabel}</span>
                               </span>
                             )}
                           </div>
