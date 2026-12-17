@@ -240,11 +240,11 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
   }, [])
 
   useEffect(() => {
-    if (isPreloaderDone) {
-      heroTlRef.current?.play()
-      ScrollTrigger.refresh()
-    }
-  }, [isPreloaderDone])
+    if (!isPreloaderDone) return
+    heroTlRef.current?.play()
+    lenis?.resize()
+    ScrollTrigger.refresh()
+  }, [lenis, isPreloaderDone])
 
   return (
     <main ref={containerRef} className="relative z-10 w-full bg-background">
@@ -330,7 +330,6 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
             <WalkthroughVideo
               autoStart={isPreloaderDone}
               fillViewport
-              onExplore={() => scrollToSection("studio")}
             />
           </div>
         </div>

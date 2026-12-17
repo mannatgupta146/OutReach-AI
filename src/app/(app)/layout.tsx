@@ -16,7 +16,7 @@ export default function AppLayout({
         </Suspense>
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 h-[calc(100vh-(--spacing(16)))] md:h-screen overflow-y-auto bg-background p-4 md:px-6 md:py-5 lg:px-7 lg:py-6">
+        <main className="flex-1 min-w-0 h-[calc(100vh-(--spacing(16)))] md:h-screen overflow-y-auto scroll-smooth bg-background p-4 md:px-6 md:py-5 lg:px-7 lg:py-6">
           <div className="max-w-7xl mx-auto h-full flex flex-col">
             {children}
           </div>

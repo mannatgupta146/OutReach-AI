@@ -286,11 +286,9 @@ function formatClock(ms: number): string {
 export default function WalkthroughVideo({
   autoStart = true,
   fillViewport = false,
-  onExplore,
 }: {
   autoStart?: boolean
   fillViewport?: boolean
-  onExplore?: () => void
 }) {
   const [elapsedMs, setElapsedMs] = useState(0)
   const [isPlaying, setIsPlaying] = useState(true)
@@ -472,23 +470,6 @@ export default function WalkthroughVideo({
                   ) : (
                     <Maximize2 className="h-3.5 w-3.5" />
                   )}
-                </button>
-              </>
-            )}
-
-            {onExplore && !isExpanded && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="mx-1 h-3.5 w-px bg-card-border"
-                />
-                <button
-                  type="button"
-                  onClick={onExplore}
-                  className="inline-flex items-center gap-1 rounded-md border border-card-border bg-background px-2.5 py-1 font-mono text-[10.5px] font-bold text-stone-700 transition-colors hover:border-orange/50 hover:text-orange"
-                >
-                  Explore
-                  <ChevronDown className="h-3 w-3 text-orange" />
                 </button>
               </>
             )}

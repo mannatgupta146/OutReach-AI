@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import gsap from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
-import { ArrowRight, Check, X } from "lucide-react"
-import Link from "next/link"
+import { Check, X } from "lucide-react"
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -169,7 +168,7 @@ export default function StandardsShowcase() {
     <section
       ref={sectionRef}
       id="craft"
-      className="scroll-mt-20 relative overflow-x-clip bg-background px-6 pt-16 pb-8 text-stone-900"
+      className="scroll-mt-20 relative overflow-x-clip bg-background px-6 pt-16 pb-14 text-stone-900"
     >
       <div
         aria-hidden="true"
@@ -206,18 +205,6 @@ export default function StandardsShowcase() {
           className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 will-change-transform"
         >
           {STANDARD_RULES.slice(2).map((rule, i) => renderCard(rule, i + 2))}
-        </div>
-
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-stone-500">
-            Own your MongoDB, LLM provider keys &amp; Gmail OAuth
-          </p>
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-xl bg-orange px-5 py-3 text-sm font-bold text-stone-50! transition-all hover:brightness-105"
-          >
-            Open Workspace <ArrowRight className="h-4 w-4" />
-          </Link>
         </div>
       </div>
     </section>

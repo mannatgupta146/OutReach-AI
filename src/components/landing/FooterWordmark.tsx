@@ -1,8 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import Link from "next/link"
 import { Inter } from "next/font/google"
+import gsap from "gsap"
+import { ScrollTrigger } from "gsap/ScrollTrigger"
+
+gsap.registerPlugin(ScrollTrigger)
 
 const interDisplay = Inter({
   subsets: ["latin"],
@@ -31,41 +35,54 @@ const FLIGHT_PATH = "M 920 212 C 1075 188, 1225 118, 1390 26"
  */
 export default function FooterWordmark() {
   const containerRef = useRef<HTMLDivElement>(null)
-  const svgRef = useRef<SVGSVGElement>(null)
-  const [hasFlown, setHasFlown] = useState(false)
+  const pathRef = useRef<SVGPathElement>(null)
+  const maskPathRef = useRef<SVGPathElement>(null)
+  const planeRef = useRef<SVGGElement>(null)
 
   useEffect(() => {
     const el = containerRef.current
-    if (!el || hasFlown) return
+    const pathEl = pathRef.current
+    const maskPathEl = maskPathRef.current
+    const planeEl = planeRef.current
+    if (!el || !pathEl || !maskPathEl || !planeEl) return
 
-    const triggerFlight = () => {
-      setHasFlown(true)
-      const svg = svgRef.current
-      if (!svg) return
-      const smilNodes = svg.querySelectorAll("animate, animateMotion")
-      smilNodes.forEach((node) => {
-        const anim = node as SVGAnimationElement
-        if (typeof anim.beginElement === "function") {
-          try {
-            anim.beginElement()
-          } catch {}
-        }
-      })
+    const totalLen = pathEl.getTotalLength()
+    const progress = { t: 0 }
+
+    const positionPlaneAt = (t: number) => {
+      const clamped = Math.max(0, Math.min(1, t))
+      const dist = clamped * totalLen
+      const pt = pathEl.getPointAtLength(dist)
+      const ptPrev = pathEl.getPointAtLength(Math.max(0, dist - 2))
+      const ptNext = pathEl.getPointAtLength(Math.min(totalLen, dist + 2))
+      const angleDeg =
+        (Math.atan2(ptNext.y - ptPrev.y, ptNext.x - ptPrev.x) * 180) / Math.PI
+      planeEl.setAttribute(
+        "transform",
+        `translate(${pt.x.toFixed(2)}, ${pt.y.toFixed(2)}) rotate(${angleDeg.toFixed(2)})`,
+      )
+      maskPathEl.style.strokeDashoffset = `${(1 - clamped).toFixed(4)}`
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          triggerFlight()
-          observer.disconnect()
-        }
-      },
-      { threshold: 0.25 },
-    )
+    positionPlaneAt(0)
 
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [hasFlown])
+    const ctx = gsap.context(() => {
+      gsap.to(progress, {
+        t: 1,
+        ease: "none",
+        onUpdate: () => positionPlaneAt(progress.t),
+        scrollTrigger: {
+          trigger: el,
+          start: "top 86%",
+          end: "bottom bottom",
+          scrub: 0.45,
+          fastScrollEnd: true,
+        },
+      })
+    }, containerRef)
+
+    return () => ctx.revert()
+  }, [])
 
   return (
     <div
@@ -74,16 +91,25 @@ export default function FooterWordmark() {
     >
       <style>{`
         @keyframes footerPlaneHover {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-4px); }
+          0%, 100% { transform: translateY(0px) rotate(0deg); }
+          50% { transform: translateY(-9px) rotate(-2deg); }
         }
         @keyframes footerWaveDrift {
           0% { stroke-dashoffset: 0; }
           100% { stroke-dashoffset: -260; }
         }
+        @keyframes footerTrailStream {
+          0% { stroke-dashoffset: 0; }
+          100% { stroke-dashoffset: -30; }
+        }
         .footer-plane-hover {
-          animation: footerPlaneHover 3.8s ease-in-out infinite;
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: footerPlaneHover 2.8s ease-in-out infinite;
           animation-delay: 1.5s;
+        }
+        .footer-trail-stream {
+          animation: footerTrailStream 1.4s linear infinite;
         }
         .footer-wave-drift {
           stroke-dasharray: 220 40;
@@ -111,36 +137,24 @@ export default function FooterWordmark() {
         className="pointer-events-none select-none relative z-10 mx-auto w-full max-w-6xl px-6"
       >
         <svg
-          ref={svgRef}
           viewBox="0 0 1440 296"
           className="block h-auto w-full overflow-visible"
           preserveAspectRatio="xMidYMid meet"
         >
           <defs>
-            <path id="footerFlightPath" d={FLIGHT_PATH} />
+            <path ref={pathRef} id="footerFlightPath" d={FLIGHT_PATH} />
 
             <mask id="footer-trail-mask">
               <path
+                ref={maskPathRef}
                 d={FLIGHT_PATH}
                 pathLength="1"
                 fill="none"
                 stroke="white"
-                strokeWidth="10"
+                strokeWidth="12"
                 strokeDasharray="1"
                 strokeDashoffset="1"
-              >
-                <animate
-                  attributeName="stroke-dashoffset"
-                  from="1"
-                  to="0"
-                  begin="indefinite"
-                  dur="1.5s"
-                  fill="freeze"
-                  calcMode="spline"
-                  keyTimes="0;1"
-                  keySplines="0.22 1 0.36 1"
-                />
-              </path>
+              />
             </mask>
 
             <linearGradient
@@ -251,54 +265,36 @@ export default function FooterWordmark() {
           </g>
 
           {/* Animated Dashed Flight Trail & Paper Plane flying onto Centered Perch Above "I" */}
-          <g
-            className={`transition-opacity duration-300 ${
-              hasFlown ? "opacity-100" : "opacity-0"
-            }`}
-          >
+          <g>
             <use
               href="#footerFlightPath"
               fill="none"
               stroke="#f97316"
               strokeWidth="2"
               strokeDasharray="6 9"
-              strokeOpacity="0.48"
+              strokeOpacity="0.55"
+              className="footer-trail-stream"
               mask="url(#footer-trail-mask)"
             />
 
-            <g className={hasFlown ? "footer-plane-hover" : undefined}>
-              <g>
-                <g transform="scale(1.18) rotate(45) translate(-12, -12)">
-                  <path
-                    d="m22 2-7 20-4-9-9-4Z"
-                    fill="#f9731633"
-                    stroke="#f97316"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M22 2 11 13"
-                    fill="none"
-                    stroke="#f97316"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </g>
-
-                <animateMotion
-                  begin="indefinite"
-                  dur="1.5s"
-                  repeatCount="1"
-                  rotate="auto"
-                  fill="freeze"
-                  calcMode="spline"
-                  keyTimes="0;1"
-                  keySplines="0.22 1 0.36 1"
-                >
-                  <mpath href="#footerFlightPath" />
-                </animateMotion>
+            <g ref={planeRef}>
+              <g transform="scale(1.18) rotate(45) translate(-12, -12)">
+                <path
+                  d="m22 2-7 20-4-9-9-4Z"
+                  fill="#f9731633"
+                  stroke="#f97316"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M22 2 11 13"
+                  fill="none"
+                  stroke="#f97316"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
               </g>
             </g>
           </g>

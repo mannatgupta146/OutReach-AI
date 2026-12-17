@@ -55,6 +55,10 @@
   --text-base: var(--font-base);
 }
 
+html:not(.lenis) {
+  scroll-behavior: smooth;
+}
+
 html {
   font-size: 14.5px;
 }
