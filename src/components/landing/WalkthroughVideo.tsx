@@ -341,9 +341,9 @@ export default function WalkthroughVideo({
   const typedChars =
     activeChapter.id === 1 && sceneElapsed > 1850
       ? Math.min(
-          SAMPLE_PASTED_POST.length,
-          Math.floor(((sceneElapsed - 1850) / 1450) * SAMPLE_PASTED_POST.length),
-        )
+        SAMPLE_PASTED_POST.length,
+        Math.floor(((sceneElapsed - 1850) / 1450) * SAMPLE_PASTED_POST.length),
+      )
       : activeChapter.id === 1
         ? 0
         : SAMPLE_PASTED_POST.length
@@ -388,13 +388,12 @@ export default function WalkthroughVideo({
 
       {/* Light Editorial Showcase Container */}
       <div
-        className={`flex w-full flex-col overflow-hidden bg-card ${
-          isExpanded
+        className={`flex w-full flex-col overflow-hidden bg-card ${isExpanded
             ? "max-h-[calc(100vh-32px)] max-w-6xl rounded-2xl border border-card-border shadow-2xl"
             : fillViewport
               ? "md:h-full"
               : "rounded-2xl border border-card-border shadow-[0_24px_70px_-28px_rgba(28,25,23,0.16)]"
-        }`}
+          }`}
       >
         {/* Minimal Quiet Top Header */}
         <div className="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-card-border bg-card px-4 sm:px-5">
@@ -478,13 +477,12 @@ export default function WalkthroughVideo({
 
         {/* Unobstructed Animated Stage */}
         <div
-          className={`relative aspect-16/10 w-full min-h-0 flex-1 overflow-hidden bg-background sm:aspect-video ${
-            isExpanded
+          className={`relative aspect-16/10 w-full min-h-0 flex-1 overflow-hidden bg-background sm:aspect-video ${isExpanded
               ? "max-h-[calc(100vh-148px)]"
               : fillViewport
                 ? "md:aspect-auto md:h-full"
                 : "max-h-145"
-          }`}
+            }`}
         >
           {/* Warm Paper Dot Grid & Ambient Spotlight */}
           <div
@@ -505,11 +503,10 @@ export default function WalkthroughVideo({
                 className="wv-scene-enter grid w-full max-w-4xl grid-cols-1 items-stretch gap-4 sm:grid-cols-12 sm:gap-5"
               >
                 <div
-                  className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-all duration-500 sm:col-span-6 sm:p-5 ${
-                    sceneElapsed < 2200
+                  className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-all duration-500 sm:col-span-6 sm:p-5 ${sceneElapsed < 2200
                       ? "border-orange/60 shadow-[0_14px_34px_-18px_rgba(249,115,22,0.28)] ring-2 ring-orange/15"
                       : "border-card-border"
-                  }`}
+                    }`}
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -522,11 +519,10 @@ export default function WalkthroughVideo({
                         </h4>
                       </div>
                       <span
-                        className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-bold transition-colors ${
-                          sceneElapsed > 700
+                        className={`rounded-full px-2 py-0.5 font-mono text-[9.5px] font-bold transition-colors ${sceneElapsed > 700
                             ? "bg-success/12 text-success"
                             : "bg-secondary text-stone-500"
-                        }`}
+                          }`}
                       >
                         {sceneElapsed > 700 ? "Verified ✓" : "Configuring"}
                       </span>
@@ -567,11 +563,10 @@ export default function WalkthroughVideo({
                   </div>
 
                   <div
-                    className={`rounded-xl border border-dashed px-3 py-2 font-mono text-[10.5px] leading-relaxed transition-colors duration-300 ${
-                      sceneElapsed > 1700
+                    className={`rounded-xl border border-dashed px-3 py-2 font-mono text-[10.5px] leading-relaxed transition-colors duration-300 ${sceneElapsed > 1700
                         ? "border-orange/45 bg-orange/5 text-stone-700"
                         : "border-card-border bg-background/70 text-stone-500"
-                    }`}
+                      }`}
                   >
                     <span className="block text-[9.5px] font-bold uppercase tracking-wider text-stone-400">
                       Live Email Footer
@@ -581,11 +576,10 @@ export default function WalkthroughVideo({
                 </div>
 
                 <div
-                  className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-all duration-500 sm:col-span-6 sm:p-5 ${
-                    sceneElapsed >= 2200
+                  className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-all duration-500 sm:col-span-6 sm:p-5 ${sceneElapsed >= 2200
                       ? "border-orange/60 shadow-[0_14px_34px_-18px_rgba(249,115,22,0.28)] ring-2 ring-orange/15"
                       : "border-card-border"
-                  }`}
+                    }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
@@ -613,11 +607,10 @@ export default function WalkthroughVideo({
                     </div>
 
                     <div
-                      className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-all duration-500 ${
-                        sceneElapsed > 3150
+                      className={`flex items-center justify-between rounded-xl border px-3 py-2.5 transition-all duration-500 ${sceneElapsed > 3150
                           ? "translate-y-0 border-success/55 bg-success/8 shadow-2xs"
                           : "-translate-y-0.5 border-dashed border-orange/50 bg-orange/6"
-                      }`}
+                        }`}
                     >
                       <div className="min-w-0">
                         <span className="inline-flex items-center gap-2 text-xs font-bold text-stone-900">
@@ -629,11 +622,10 @@ export default function WalkthroughVideo({
                         </span>
                       </div>
                       <span
-                        className={`rounded px-2 py-0.5 font-mono text-[9.5px] font-bold ${
-                          sceneElapsed > 3150
+                        className={`rounded px-2 py-0.5 font-mono text-[9.5px] font-bold ${sceneElapsed > 3150
                             ? "bg-success text-stone-50!"
                             : "bg-card text-orange"
-                        }`}
+                          }`}
                       >
                         {sceneElapsed > 3150 ? "Role PDF ✓" : "Attach PDF"}
                       </span>
@@ -645,11 +637,10 @@ export default function WalkthroughVideo({
                       Role PDF auto-replaces Default
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-[11px] font-bold transition-all duration-300 ${
-                        sceneElapsed > 4000
+                      className={`inline-flex items-center gap-1 rounded-lg px-3.5 py-1.5 text-[11px] font-bold transition-all duration-300 ${sceneElapsed > 4000
                           ? "scale-105 bg-success text-stone-50!"
                           : "bg-orange text-stone-50!"
-                      }`}
+                        }`}
                     >
                       {sceneElapsed > 4000 ? (
                         <>
@@ -699,22 +690,19 @@ export default function WalkthroughVideo({
                         className="relative z-10 flex items-center justify-center gap-2 rounded-lg px-2 py-2 transition-colors duration-300"
                       >
                         <Icon
-                          className={`h-3.5 w-3.5 shrink-0 ${
-                            active ? "text-stone-50!" : "text-stone-500"
-                          }`}
+                          className={`h-3.5 w-3.5 shrink-0 ${active ? "text-stone-50!" : "text-stone-500"
+                            }`}
                         />
                         <div className="min-w-0 text-left">
                           <span
-                            className={`block truncate text-[11px] font-bold ${
-                              active ? "text-stone-50!" : "text-stone-700"
-                            }`}
+                            className={`block truncate text-[11px] font-bold ${active ? "text-stone-50!" : "text-stone-700"
+                              }`}
                           >
                             {label}
                           </span>
                           <span
-                            className={`hidden truncate font-mono text-[9.5px] sm:block ${
-                              active ? "text-stone-100!" : "text-stone-400"
-                            }`}
+                            className={`hidden truncate font-mono text-[9.5px] sm:block ${active ? "text-stone-100!" : "text-stone-400"
+                              }`}
                           >
                             {sub}
                           </span>
@@ -781,11 +769,10 @@ export default function WalkthroughVideo({
 
                     <div className="flex justify-end pt-1">
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11px] font-bold transition-all duration-300 ${
-                          sceneElapsed >= 3900
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11px] font-bold transition-all duration-300 ${sceneElapsed >= 3900
                             ? "scale-105 bg-success text-stone-50!"
                             : "bg-orange text-stone-50!"
-                        }`}
+                          }`}
                       >
                         {sceneElapsed >= 3900 ? (
                           <>
@@ -818,19 +805,17 @@ export default function WalkthroughVideo({
                       </span>
                       <span>{selectedProvider.name}</span>
                       <ChevronDown
-                        className={`h-3.5 w-3.5 text-stone-400 transition-transform duration-300 ${
-                          menuOpen ? "rotate-180" : ""
-                        }`}
+                        className={`h-3.5 w-3.5 text-stone-400 transition-transform duration-300 ${menuOpen ? "rotate-180" : ""
+                          }`}
                       />
                     </div>
                   </div>
 
                   <div
-                    className={`mt-2 overflow-hidden rounded-xl border border-card-border bg-card shadow-sm transition-all duration-400 ${
-                      menuOpen || sceneElapsed >= 3850
+                    className={`mt-2 overflow-hidden rounded-xl border border-card-border bg-card shadow-sm transition-all duration-400 ${menuOpen || sceneElapsed >= 3850
                         ? "translate-y-0 opacity-100"
                         : "-translate-y-2 opacity-60"
-                    }`}
+                      }`}
                   >
                     <div className="divide-y divide-card-border">
                       {AI_PROVIDERS.map((provider, idx) => {
@@ -840,13 +825,12 @@ export default function WalkthroughVideo({
                           <div
                             key={provider.id}
                             style={{ animationDelay: `${idx * 45}ms` }}
-                            className={`wv-slide-right flex items-center justify-between px-4 py-2.5 transition-colors duration-200 ${
-                              isHovered
+                            className={`wv-slide-right flex items-center justify-between px-4 py-2.5 transition-colors duration-200 ${isHovered
                                 ? "bg-orange/10"
                                 : isSelected
                                   ? "bg-success/6"
                                   : "bg-card"
-                            }`}
+                              }`}
                           >
                             <div className="flex items-center gap-2.5">
                               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border border-card-border bg-background [&>svg]:h-3.5 [&>svg]:w-3.5">
@@ -949,11 +933,10 @@ export default function WalkthroughVideo({
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
                   <div
-                    className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 transition-all duration-500 sm:p-5 ${
-                      sceneElapsed >= 600 && sceneElapsed < 2550
+                    className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 transition-all duration-500 sm:p-5 ${sceneElapsed >= 600 && sceneElapsed < 2550
                         ? "border-success/65 shadow-[0_14px_34px_-18px_rgba(22,163,74,0.28)] ring-2 ring-success/15"
                         : "border-card-border shadow-xs"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-success">
@@ -997,11 +980,10 @@ export default function WalkthroughVideo({
                   </div>
 
                   <div
-                    className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 transition-all duration-500 sm:p-5 ${
-                      sceneElapsed >= 2550
+                    className={`flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 transition-all duration-500 sm:p-5 ${sceneElapsed >= 2550
                         ? "border-orange/65 shadow-[0_14px_34px_-18px_rgba(249,115,22,0.28)] ring-2 ring-orange/15"
                         : "border-card-border shadow-xs"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-orange">
@@ -1085,11 +1067,10 @@ export default function WalkthroughVideo({
                     to exploring next steps?
                   </p>
                   <div
-                    className={`rounded-xl border border-dashed px-3.5 py-2.5 font-mono text-[10.5px] transition-colors duration-300 ${
-                      sceneElapsed < 2000
+                    className={`rounded-xl border border-dashed px-3.5 py-2.5 font-mono text-[10.5px] transition-colors duration-300 ${sceneElapsed < 2000
                         ? "border-orange/50 bg-orange/5 text-stone-800 ring-1 ring-orange/15"
                         : "border-card-border bg-background/80 text-stone-700"
-                    }`}
+                      }`}
                   >
                     <span className="block font-semibold text-stone-900">
                       Best regards, Your Name · +91 98765 43210
@@ -1110,11 +1091,10 @@ export default function WalkthroughVideo({
                   </div>
 
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition-all duration-300 ${
-                      emailDispatched
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-1.5 text-xs font-bold transition-all duration-300 ${emailDispatched
                         ? "scale-105 bg-success text-stone-50! shadow-sm"
                         : "bg-orange text-stone-50!"
-                    }`}
+                      }`}
                   >
                     {emailDispatched ? (
                       <>
@@ -1149,22 +1129,20 @@ export default function WalkthroughVideo({
                       {["Day", "Week", "Month"].map((tab) => (
                         <span
                           key={tab}
-                          className={`rounded-md px-2.5 py-0.5 transition-colors duration-300 ${
-                            tab === (sceneElapsed > 1250 ? "Week" : "Day")
+                          className={`rounded-md px-2.5 py-0.5 transition-colors duration-300 ${tab === (sceneElapsed > 1250 ? "Week" : "Day")
                               ? "bg-orange text-stone-50!"
                               : "text-stone-500"
-                          }`}
+                            }`}
                         >
                           {tab}
                         </span>
                       ))}
                     </div>
                     <span
-                      className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold transition-all duration-300 ${
-                        sceneElapsed >= 3600
+                      className={`rounded-lg border px-2.5 py-1 font-mono text-[10px] font-bold transition-all duration-300 ${sceneElapsed >= 3600
                           ? "border-orange bg-orange/10 text-orange"
                           : "border-card-border bg-background text-stone-700"
-                      }`}
+                        }`}
                     >
                       2-Page PDF
                     </span>
@@ -1187,11 +1165,10 @@ export default function WalkthroughVideo({
                           className="flex h-full flex-1 flex-col items-center justify-end gap-1"
                         >
                           <div
-                            className={`w-full rounded-t-md transition-colors duration-300 ${
-                              i === 6
+                            className={`w-full rounded-t-md transition-colors duration-300 ${i === 6
                                 ? "bg-orange shadow-[0_0_16px_rgba(249,115,22,0.3)]"
                                 : "bg-stone-300/90"
-                            }`}
+                              }`}
                             style={{ height: `${Math.max(4, h)}%` }}
                           />
                           <span className="font-mono text-[8.5px] text-stone-400">
@@ -1276,7 +1253,7 @@ export default function WalkthroughVideo({
                   : elapsedMs <= chapter.startMs
                     ? 0
                     : (elapsedMs - chapter.startMs) /
-                      (chapter.endMs - chapter.startMs)
+                    (chapter.endMs - chapter.startMs)
               return (
                 <button
                   key={chapter.id}
@@ -1284,25 +1261,22 @@ export default function WalkthroughVideo({
                   onClick={() => jumpToChapter(chapter)}
                   aria-current={isActive ? "step" : undefined}
                   title={chapter.caption}
-                  className={`relative overflow-hidden rounded-xl px-3 py-2 text-left transition-colors ${
-                    isActive
+                  className={`relative overflow-hidden rounded-xl px-3 py-2 text-left transition-colors ${isActive
                       ? "border border-card-border bg-card shadow-2xs"
                       : "border border-transparent hover:bg-card/65"
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`block truncate font-mono text-[10.5px] font-bold ${
-                      isActive ? "text-stone-900" : "text-stone-500"
-                    }`}
+                    className={`block truncate font-mono text-[10.5px] font-bold ${isActive ? "text-stone-900" : "text-stone-500"
+                      }`}
                   >
                     {chapter.tabLabel}
                   </span>
                   <span
-                    className={`mt-0.5 block truncate text-[11px] ${
-                      isActive
+                    className={`mt-0.5 block truncate text-[11px] ${isActive
                         ? "font-medium text-stone-600"
                         : "text-stone-400"
-                    }`}
+                      }`}
                   >
                     {chapter.shortHint}
                   </span>

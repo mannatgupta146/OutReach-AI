@@ -18,6 +18,14 @@ import StandardsShowcase from "@/components/landing/StandardsShowcase"
 import StudioDemo from "@/components/landing/StudioDemo"
 import WalkthroughVideo from "@/components/landing/WalkthroughVideo"
 
+const NAV_SECTIONS = [
+  { id: "studio", label: "Simulator" },
+  { id: "models", label: "Models" },
+  { id: "flow", label: "Pipeline" },
+  { id: "analytics", label: "Analytics" },
+  { id: "craft", label: "Standards" },
+] as const
+
 export default function LandingPage() {
   const [isPreloaderDone, setIsPreloaderDone] = useState(false)
 
@@ -36,18 +44,22 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
   const heroTlRef = useRef<gsap.core.Timeline | null>(null)
   const videoSectionRef = useRef<HTMLElement>(null)
   const videoFrameRef = useRef<HTMLDivElement>(null)
+  const navProgressRef = useRef<HTMLSpanElement>(null)
+  const [activeNav, setActiveNav] = useState<string>("studio")
+  const [isNavCompact, setIsNavCompact] = useState(false)
   const lenis = useLenis()
 
   const scrollToSection = useCallback(
     (sectionId: string) => {
       const target = document.getElementById(sectionId)
       if (!target) return
+      setActiveNav(sectionId)
       if (lenis) {
-        lenis.scrollTo(target, { offset: -72, duration: 1.05 })
+        lenis.scrollTo(target, { offset: -84, duration: 1.05 })
         return
       }
       const top =
-        target.getBoundingClientRect().top + window.scrollY - 72
+        target.getBoundingClientRect().top + window.scrollY - 84
       window.scrollTo({ top, behavior: "smooth" })
     },
     [lenis],
@@ -86,16 +98,17 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
 
       let removeTicker: (() => void) | null = null
 
-      // Keep top navbar tucked above fullscreen video until scrolling into short framed mode
+      // Keep top navbar tucked above fullscreen video until scrolling into framed mode
       const navEl = document.querySelector<HTMLElement>(".hero-navbar")
       const studioEl = document.getElementById("studio")
       const setNavVisible = (visible: boolean, immediate = false) => {
         if (!navEl) return
         gsap.to(navEl, {
-          yPercent: visible ? 0 : -110,
+          y: visible ? 0 : -28,
+          scale: visible ? 1 : 0.96,
           opacity: visible ? 1 : 0,
           pointerEvents: visible ? "auto" : "none",
-          duration: immediate ? 0 : visible ? 0.35 : 0.24,
+          duration: immediate ? 0 : visible ? 0.38 : 0.24,
           ease: visible ? "power3.out" : "power2.in",
           overwrite: "auto",
         })
@@ -103,11 +116,37 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
 
       if (navEl) {
         gsap.set(navEl, {
-          yPercent: -110,
+          y: -28,
+          scale: 0.96,
           opacity: 0,
           pointerEvents: "none",
         })
       }
+
+      // Track active section pill + compact floating state + page scroll progress bar
+      ScrollTrigger.create({
+        trigger: containerRef.current,
+        start: "top top",
+        end: "bottom bottom",
+        onUpdate: (self) => {
+          if (navProgressRef.current) {
+            navProgressRef.current.style.transform = `scaleX(${self.progress.toFixed(4)})`
+          }
+          setIsNavCompact(window.scrollY > window.innerHeight * 0.95)
+        },
+      })
+
+      NAV_SECTIONS.forEach(({ id }) => {
+        const sec = document.getElementById(id)
+        if (!sec) return
+        ScrollTrigger.create({
+          trigger: sec,
+          start: "top 48%",
+          end: "bottom 48%",
+          onEnter: () => setActiveNav(id),
+          onEnterBack: () => setActiveNav(id),
+        })
+      })
 
       if (videoSectionRef.current && videoFrameRef.current) {
         const sectionEl = videoSectionRef.current
@@ -248,54 +287,48 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
 
   return (
     <main ref={containerRef} className="relative z-10 w-full bg-background">
-      {/* MINIMAL TOP NAVIGATION (Hidden Over First-Screen Video, Slides In On Scroll) */}
-      <nav className="hero-navbar pointer-events-none fixed top-0 left-0 z-50 w-full border-b border-card-border/75 bg-background/90 backdrop-blur-md opacity-0">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-3">
+      {/* FLOATING CAPSULE NAVIGATION (Hidden Over First-Screen Video, Morphs & Tracks Section On Scroll) */}
+      <nav className="hero-navbar pointer-events-none fixed top-0 left-0 z-50 w-full px-4 pt-3 opacity-0 sm:px-6">
+        <div
+          className={`relative mx-auto flex items-center justify-between gap-4 overflow-hidden border border-card-border/85 bg-background/90 backdrop-blur-md transition-all duration-300 ${
+            isNavCompact
+              ? "max-w-4xl rounded-2xl px-4 py-2.5 shadow-[0_14px_38px_-18px_rgba(28,25,23,0.18)]"
+              : "max-w-6xl rounded-2xl px-5 py-3 shadow-[0_10px_30px_-20px_rgba(28,25,23,0.12)]"
+          }`}
+        >
           <Link href="/" className="pointer-events-auto flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-orange shadow-xs">
               <Send className="h-4 w-4 text-white!" strokeWidth={2.4} />
             </span>
-            <span className="text-[16px] font-black tracking-tight text-stone-900">
+            <span className="text-[15px] font-black tracking-tight text-stone-900">
               OUTREACH <span className="text-orange">AI</span>
             </span>
           </Link>
 
-          <div className="pointer-events-auto hidden items-center gap-1 rounded-full border border-card-border bg-card/85 p-1 text-xs font-semibold text-stone-600 md:flex">
-            <button
-              type="button"
-              onClick={() => scrollToSection("studio")}
-              className="rounded-full px-3 py-1.5 transition-colors hover:bg-secondary hover:text-stone-900"
-            >
-              Simulator
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("models")}
-              className="rounded-full px-3 py-1.5 transition-colors hover:bg-secondary hover:text-stone-900"
-            >
-              Models
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("flow")}
-              className="rounded-full px-3 py-1.5 transition-colors hover:bg-secondary hover:text-stone-900"
-            >
-              Pipeline
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("analytics")}
-              className="rounded-full px-3 py-1.5 transition-colors hover:bg-secondary hover:text-stone-900"
-            >
-              Analytics
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection("craft")}
-              className="rounded-full px-3 py-1.5 transition-colors hover:bg-secondary hover:text-stone-900"
-            >
-              Standards
-            </button>
+          <div className="pointer-events-auto hidden items-center gap-6 text-xs font-semibold text-stone-500 md:flex">
+            {NAV_SECTIONS.map(({ id, label }) => {
+              const isCurrent = activeNav === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => scrollToSection(id)}
+                  className={`relative py-1 transition-colors duration-200 cursor-pointer ${
+                    isCurrent
+                      ? "font-bold text-stone-900"
+                      : "hover:text-stone-900"
+                  }`}
+                >
+                  {label}
+                  <span
+                    aria-hidden="true"
+                    className={`absolute right-0 -bottom-0.5 left-0 h-0.5 rounded-full bg-orange transition-transform duration-200 origin-center ${
+                      isCurrent ? "scale-x-100" : "scale-x-0"
+                    }`}
+                  />
+                </button>
+              )
+            })}
           </div>
 
           <div className="pointer-events-auto flex items-center gap-2.5">
@@ -306,6 +339,13 @@ function LandingCanvas({ isPreloaderDone }: { isPreloaderDone: boolean }) {
               Open App <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
+
+          {/* Subtle Bottom Reading Progress Indicator */}
+          <span
+            ref={navProgressRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-0 left-0 h-0.5 w-full origin-left scale-x-0 bg-orange/80"
+          />
         </div>
       </nav>
 
