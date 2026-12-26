@@ -1045,13 +1045,23 @@ function ContactsWorkspaceContent() {
                 body: sanitizeDisplayEmailText(nextContact.body)
               });
             } else {
-              // If no more contacts remain in this queue, stay anchored on the sent contact
-              setSelectedContact(freshSentContact);
-              localStorage.setItem('jobreach_contacts_selected', freshSentContact._id);
-              setEmailFields({
-                subject: sanitizeDisplayEmailText(freshSentContact.subject),
-                body: sanitizeDisplayEmailText(freshSentContact.body)
-              });
+              const remainingExtracted = updatedList.filter((c: Contact) => c.status === 'extracted');
+              if (statusFilter === 'generated' && remainingExtracted.length > 0) {
+                const nextExtracted = [...remainingExtracted].sort(
+                  (a, b) => getContactEffectiveTime(b) - getContactEffectiveTime(a)
+                )[0];
+                setStatusFilter('extracted');
+                localStorage.setItem('jobreach_contacts_status', 'extracted');
+                handleSelectContact(nextExtracted);
+              } else {
+                // If no more contacts remain in this queue (and no extracted leads wait), stay anchored on the sent contact
+                setSelectedContact(freshSentContact);
+                localStorage.setItem('jobreach_contacts_selected', freshSentContact._id);
+                setEmailFields({
+                  subject: sanitizeDisplayEmailText(freshSentContact.subject),
+                  body: sanitizeDisplayEmailText(freshSentContact.body)
+                });
+              }
             }
           }
         } else {
@@ -1172,14 +1182,21 @@ function ContactsWorkspaceContent() {
             const freshContacts = (useAppStore.getState().contacts as Contact[]) || [];
             syncContacts(freshContacts);
 
-            // If all generated leads have been sent, switch to 'sent'
+            // If all generated leads have been sent, return to 'extracted' when leads wait, else switch to 'sent'
             const remainingDrafts = freshContacts.filter(c => c.status === 'generated');
             if (remainingDrafts.length === 0) {
-              setStatusFilter('sent');
-              localStorage.setItem('jobreach_contacts_status', 'sent');
-              const sentLeads = freshContacts.filter(c => c.status === 'sent');
-              if (sentLeads.length > 0) {
-                handleSelectContact(sentLeads[0]);
+              const remainingExtracted = freshContacts.filter(c => c.status === 'extracted');
+              if (remainingExtracted.length > 0) {
+                setStatusFilter('extracted');
+                localStorage.setItem('jobreach_contacts_status', 'extracted');
+                handleSelectContact(remainingExtracted[0]);
+              } else {
+                setStatusFilter('sent');
+                localStorage.setItem('jobreach_contacts_status', 'sent');
+                const sentLeads = freshContacts.filter(c => c.status === 'sent');
+                if (sentLeads.length > 0) {
+                  handleSelectContact(sentLeads[0]);
+                }
               }
             }
 
