@@ -42,6 +42,7 @@ const openRouterResponse = (content, finishReason = 'stop', status = 200, model 
 
 before(() => {
   ai.resetOpenRouterDynamicState();
+  ai.resetProviderCooldowns();
   process.env.OPENROUTER_API_KEY = 'test-openrouter';
   process.env.OPENROUTER_MODEL = 'meta/muse-ember-1.1:free';
   process.env.GEMINI_API_KEY = '';
@@ -52,6 +53,7 @@ before(() => {
 
 beforeEach(() => {
   ai.resetOpenRouterDynamicState();
+  ai.resetProviderCooldowns();
   process.env.OPENROUTER_API_KEY = 'test-openrouter';
   process.env.OPENROUTER_MODEL = 'meta/muse-ember-1.1:free';
   process.env.GEMINI_API_KEY = '';
@@ -1036,6 +1038,68 @@ test('OpenRouter skips toolcall-only models and cools down stalled models so sub
   const afterCooldown = ai.resolveOpenRouterModels('text');
   assert.equal(afterCooldown[0], 'vendor/fast-healthy:free');
   assert.equal(afterCooldown.includes('vendor/stalled-slow:free'), false);
+});
+
+test('Provider cooldown skips a failed primary provider on subsequent requests and jumps directly to the next healthy provider', async () => {
+  ai.resetProviderCooldowns();
+  process.env.OPENROUTER_API_KEY = 'test-openrouter';
+  process.env.COHERE_API_KEY = 'test-cohere';
+  process.env.GROQ_API_KEY = 'test-groq';
+
+  let openRouterCalls = 0;
+  let cohereCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      openRouterCalls++;
+      return jsonResponse({ error: { message: 'Service unavailable' } }, 503);
+    }
+    if (urlStr.includes('cohere.com')) {
+      cohereCalls++;
+      return jsonResponse({
+        message: { role: 'assistant', content: [{ type: 'text', text: 'Direct Cohere response' }] },
+        finish_reason: 'COMPLETE'
+      });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+
+  // First call: OpenRouter fails -> Cohere succeeds; OpenRouter enters cooldown
+  const first = await ai.generateText('hello 1', true, 'openrouter');
+  assert.equal(first, 'Direct Cohere response');
+  assert.equal(openRouterCalls, 1);
+  assert.equal(cohereCalls, 1);
+  assert.equal(ai.isProviderInCooldown('openrouter'), true);
+
+  // Second call: OpenRouter is skipped with ZERO network calls; Cohere answers directly
+  const second = await ai.generateText('hello 2', true, 'openrouter');
+  assert.equal(second, 'Direct Cohere response');
+  assert.equal(openRouterCalls, 1, 'Cooled provider must not be called while healthy provider exists');
+  assert.equal(cohereCalls, 2);
+
+  // If ALL configured providers enter cooldown, pipeline still attempts them instead of returning nothing
+  ai.markProviderCooldown('cohere', 'rate limit');
+  ai.markProviderCooldown('groq', 'rate limit');
+  let retriedCohere = false;
+  globalThis.fetch = async (url) => {
+    const urlStr = String(url);
+    if (urlStr.includes('openrouter.ai')) {
+      return jsonResponse({ error: { message: 'Still down' } }, 503);
+    }
+    if (urlStr.includes('cohere.com')) {
+      retriedCohere = true;
+      return jsonResponse({
+        message: { role: 'assistant', content: [{ type: 'text', text: 'Recovered when all cooled' }] },
+        finish_reason: 'COMPLETE'
+      });
+    }
+    throw new Error(`Unexpected URL: ${urlStr}`);
+  };
+  const third = await ai.generateText('hello 3', true, 'openrouter');
+  assert.equal(third, 'Recovered when all cooled');
+  assert.equal(retriedCohere, true);
+  assert.equal(ai.isProviderInCooldown('cohere'), false, 'Successful recovery clears cooldown');
 });
 
 
